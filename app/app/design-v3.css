@@ -59,3 +59,26 @@
 /* headings across pages get a little more presence */
 .section-title h1 { letter-spacing: -0.035em; }
 .page > .section-title:first-child h1 { font-size: clamp(28px, 2.6vw, 38px) !important; }
+
+/* inner pages */
+.card.stat { position: relative; overflow: hidden; }
+.card.stat::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--brand-grad); }
+.card.stat b { font-size: 28px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.t tbody tr { transition: background 0.2s; }
+.t tbody tr:hover { background: color-mix(in srgb, var(--brand) 6%, transparent); }
+.t th { text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
+.c-head { min-height: 380px; box-shadow: 0 30px 60px rgba(40, 18, 100, 0.22); }
+.c-head img { animation: kenburns 26s ease-in-out infinite alternate; }
+.c-head h1 { font-size: clamp(30px, 3.4vw, 48px); letter-spacing: -0.035em; }
+.c-grid { grid-template-columns: minmax(0, 1fr) clamp(340px, 26vw, 420px); }
+.verdict { border: 1px solid transparent; }
+.verdict.hold { border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+.verdict.fair { border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+.inv { border-left: 4px solid transparent; }
+.signer { transition: border-color 0.2s, background 0.2s, transform 0.2s var(--ease); }
+.signer:hover { transform: translateY(-2px); }
+.step { transition: transform 0.25s var(--ease), box-shadow 0.25s; }
+.step.next { box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 14%, transparent), var(--shadow); }
+.badge { padding-top: 26px; }
+.input, select.input { transition: border-color 0.2s, box-shadow 0.2s; }
+.input:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 15%, transparent); }
