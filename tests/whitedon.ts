@@ -1,10 +1,13 @@
-import * as anchor from "@anchor-lang/core";
-import { BN } from "@anchor-lang/core";
+import anchorPkg from "@anchor-lang/core";
+import { createHash } from "crypto";
+const anchor: any = anchorPkg;
+const BN = anchor.BN;
 import {
   createMint,
   getOrCreateAssociatedTokenAccount,
   mintTo,
   getAccount,
+  TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 import { Keypair, PublicKey } from "@solana/web3.js";
 import { expect } from "chai";
@@ -12,9 +15,9 @@ import { expect } from "chai";
 describe("whitedon", () => {
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
-  const program = anchor.workspace.whitedon as anchor.Program<any>;
+  const program = anchor.workspace.whitedon as any;
   const conn = provider.connection;
-  const payer = (provider.wallet as anchor.Wallet).payer;
+  const payer = (provider.wallet as any).payer;
 
   const signers = [Keypair.generate(), Keypair.generate(), Keypair.generate()];
   const auditor = Keypair.generate();
@@ -39,7 +42,7 @@ describe("whitedon", () => {
       program.programId
     )[0];
   const hashOf = (s: string) =>
-    require("crypto").createHash("sha256").update(s).digest() as Buffer;
+    createHash("sha256").update(s).digest() as Buffer;
 
   async function expectErr(p: Promise<any>, name: string) {
     try {
@@ -64,7 +67,7 @@ describe("whitedon", () => {
   it("creates a campaign", async () => {
     await program.methods
       .createCampaign(id, 0, true, new BN(5000e6), "Quake relief", signers.map((s) => s.publicKey), 2, auditor.publicKey)
-      .accounts({ authority: payer.publicKey, mint })
+      .accounts({ authority: payer.publicKey, mint, tokenProgram: TOKEN_PROGRAM_ID })
       .rpc();
     const c: any = await program.account.campaign.fetch(campaign);
     expect(c.title).to.eq("Quake relief");
@@ -74,7 +77,7 @@ describe("whitedon", () => {
   it("takes a donation and writes a receipt", async () => {
     await program.methods
       .donate(new BN(1000e6))
-      .accounts({ donor: donor.publicKey, campaign, mint, vault, donorToken: donorAta })
+      .accounts({ donor: donor.publicKey, campaign, mint, vault, donorToken: donorAta, tokenProgram: TOKEN_PROGRAM_ID })
       .signers([donor])
       .rpc();
     const c: any = await program.account.campaign.fetch(campaign);
@@ -95,11 +98,11 @@ describe("whitedon", () => {
     await program.methods.approve().accounts({ signer: signers[1].publicKey, campaign, invoice: inv }).signers([signers[1]]).rpc();
     // not audited yet
     await expectErr(
-      program.methods.execute().accounts({ payer: payer.publicKey, campaign, invoice: inv, mint, vault, payeeToken: supplierAta }).rpc(),
+      program.methods.execute().accounts({ payer: payer.publicKey, campaign, invoice: inv, mint, vault, payeeToken: supplierAta, tokenProgram: TOKEN_PROGRAM_ID }).rpc(),
       "NotAudited"
     );
     await program.methods.audit(12, false).accounts({ auditor: auditor.publicKey, campaign, invoice: inv }).signers([auditor]).rpc();
-    await program.methods.execute().accounts({ payer: payer.publicKey, campaign, invoice: inv, mint, vault, payeeToken: supplierAta }).rpc();
+    await program.methods.execute().accounts({ payer: payer.publicKey, campaign, invoice: inv, mint, vault, payeeToken: supplierAta, tokenProgram: TOKEN_PROGRAM_ID }).rpc();
     expect(Number((await getAccount(conn, supplierAta)).amount)).to.eq(300e6);
     const c: any = await program.account.campaign.fetch(campaign);
     expect(c.spent.toNumber()).to.eq(300e6);
@@ -128,7 +131,7 @@ describe("whitedon", () => {
     for (const s of signers.slice(0, 2))
       await program.methods.approve().accounts({ signer: s.publicKey, campaign, invoice: inv }).signers([s]).rpc();
     await expectErr(
-      program.methods.execute().accounts({ payer: payer.publicKey, campaign, invoice: inv, mint, vault, payeeToken: supplierAta }).rpc(),
+      program.methods.execute().accounts({ payer: payer.publicKey, campaign, invoice: inv, mint, vault, payeeToken: supplierAta, tokenProgram: TOKEN_PROGRAM_ID }).rpc(),
       "NotEnoughApprovals"
     );
     // a third signer vetoes instead
