@@ -4,6 +4,7 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { metaById } from "@/lib/catalog";
 import { usd } from "@/lib/chain";
+import { confirmTx } from "@/lib/chain";
 import { buildDonateTx, preflight } from "@/lib/donate";
 import { programError } from "@/lib/errors";
 import { refreshChain } from "@/lib/useChain";
@@ -71,7 +72,7 @@ export default function DonationAssistant() {
         return;
       }
       const sig = await sendTransaction(tx, connection);
-      await connection.confirmTransaction(sig, "confirmed");
+      await confirmTx(connection, sig);
       setMsgs((m) => [...m, { role: "bot", text: `Done! ${usd(total)} went to ${plan.filter((a) => a.amount > 0).length} campaigns in one transaction. Each one has a public receipt.`, sig }]);
       refreshChain();
     } catch (e) {

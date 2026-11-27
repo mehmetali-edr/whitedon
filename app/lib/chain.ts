@@ -42,6 +42,23 @@ export function connection() {
   return new Connection(RPC, "confirmed");
 }
 
+/**
+ * Waits for a transaction over plain HTTP. `confirmTransaction` opens a
+ * websocket subscription, and RPC websockets drop often on devnet, which
+ * web3.js reports as "ws error". Polling never opens a socket.
+ */
+export async function confirmTx(conn: Connection, sig: string, timeoutMs = 60_000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const { value } = await conn.getSignatureStatuses([sig]);
+    const s = value[0];
+    if (s?.err) throw new Error(`Transaction failed: ${JSON.stringify(s.err)}`);
+    if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) return;
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  throw new Error("Devnet is slow to confirm. Check the transaction in the explorer in a moment.");
+}
+
 export const toUnits = (usd: number) => new BN(Math.round(usd * 10 ** DECIMALS));
 export const fromUnits = (v: { toString(): string } | number) => Number(v.toString()) / 10 ** DECIMALS;
 export const usd = (n: number, digits = 0) =>

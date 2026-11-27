@@ -6,6 +6,7 @@ import { PublicKey, Transaction, Keypair } from "@solana/web3.js";
 import { AnchorProvider } from "@anchor-lang/core";
 import { BADGES, CATEGORIES, LEVELS, levelFor, metaById } from "@/lib/catalog";
 import { badgePda, campaignPda, getProgram, short, usd } from "@/lib/chain";
+import { confirmTx } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { programError } from "@/lib/errors";
 import { AddrLink, TxLink } from "@/components/Bits";
@@ -39,7 +40,7 @@ export default function Badges() {
         .accounts({ donor: publicKey, campaign: campaignPda(receipt.campaign), donation: new PublicKey(receipt.pda), badge: badgePda(publicKey, category) })
         .instruction();
       const sig = await sendTransaction(new Transaction().add(ix), connection);
-      await connection.confirmTransaction(sig, "confirmed");
+      await confirmTx(connection, sig);
       setMsg({ ok: true, text: `${BADGES[category].name} badge minted to your wallet. It can never be transferred.`, sig });
       refreshChain();
     } catch (e) {

@@ -10,6 +10,7 @@ import {
   CHAIN,
   MINT,
   connection,
+  confirmTx,
   getProgram,
   fromUnits,
   vaultPda,
@@ -195,7 +196,8 @@ export async function sendTx(tx: Transaction, signers: Keypair[]) {
   tx.recentBlockhash = blockhash;
   tx.sign(...signers);
   const sig = await conn.sendRawTransaction(tx.serialize(), { maxRetries: 5 });
-  await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+  void lastValidBlockHeight;
+  await confirmTx(conn, sig);
   invalidate();
   return sig;
 }
