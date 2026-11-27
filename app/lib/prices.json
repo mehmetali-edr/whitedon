@@ -1,18 +1,18 @@
 {
-  "_note": "Reference unit prices in USD (fair market range) used by the AI Auditor. Demo data.",
+  "_note": "Reference unit prices in USD (fair market range) used by the AI Auditor. Demo data. `match` covers English and Turkish item names.",
   "items": [
-    { "match": "thermal blanket|blanket", "name": "Thermal blanket", "min": 10, "max": 22 },
-    { "match": "hot meal|meal", "name": "Hot meal", "min": 2.5, "max": 6 },
-    { "match": "family tent|tent", "name": "Family tent (4-person)", "min": 120, "max": 220 },
-    { "match": "hygiene kit", "name": "Hygiene kit", "min": 12, "max": 25 },
-    { "match": "food parcel|food package", "name": "Food parcel (family, 1 week)", "min": 30, "max": 55 },
-    { "match": "bookshelf", "name": "Bookshelf (oak)", "min": 90, "max": 180 },
-    { "match": "children'?s book|book", "name": "Children's book", "min": 4, "max": 12 },
-    { "match": "roof tile", "name": "Roof tile bundle", "min": 15, "max": 30 },
-    { "match": "insulation", "name": "Roof insulation (m²)", "min": 8, "max": 18 },
-    { "match": "kennel", "name": "Insulated kennel", "min": 30, "max": 65 },
-    { "match": "pet food|dog food|cat food", "name": "Pet food (15 kg bag)", "min": 25, "max": 45 },
-    { "match": "sapling", "name": "Pine / oak sapling", "min": 0.6, "max": 1.8 },
-    { "match": "stipend", "name": "Monthly student stipend", "min": 100, "max": 200 }
+    { "match": "thermal blanket|blanket|battaniye", "name": "Thermal blanket", "tr": "Termal battaniye", "min": 10, "max": 22 },
+    { "match": "hot meal|meal|sıcak yemek|yemek", "name": "Hot meal", "tr": "Sıcak yemek", "min": 2.5, "max": 6 },
+    { "match": "family tent|tent|çadır", "name": "Family tent (4-person)", "tr": "Aile çadırı (4 kişilik)", "min": 120, "max": 220 },
+    { "match": "hygiene kit|hijyen", "name": "Hygiene kit", "tr": "Hijyen kiti", "min": 12, "max": 25 },
+    { "match": "food parcel|food package|gıda koli|gıda paketi", "name": "Food parcel (family, 1 week)", "tr": "Gıda kolisi (aile, 1 hafta)", "min": 30, "max": 55 },
+    { "match": "bookshelf|kitaplık|raf", "name": "Bookshelf (oak)", "tr": "Kitaplık (meşe)", "min": 90, "max": 180 },
+    { "match": "children'?s book|book|kitap", "name": "Children's book", "tr": "Çocuk kitabı", "min": 4, "max": 12 },
+    { "match": "roof tile|kiremit", "name": "Roof tile bundle", "tr": "Kiremit paketi", "min": 15, "max": 30 },
+    { "match": "insulation|yalıtım|izolasyon", "name": "Roof insulation (m²)", "tr": "Çatı yalıtımı (m²)", "min": 8, "max": 18 },
+    { "match": "kennel|kulübe", "name": "Insulated kennel", "tr": "Yalıtımlı kulübe", "min": 30, "max": 65 },
+    { "match": "pet food|dog food|cat food|mama", "name": "Pet food (15 kg bag)", "tr": "Mama (15 kg çuval)", "min": 25, "max": 45 },
+    { "match": "sapling|fidan", "name": "Pine / oak sapling", "tr": "Çam / meşe fidanı", "min": 0.6, "max": 1.8 },
+    { "match": "stipend|burs", "name": "Monthly student stipend", "tr": "Aylık öğrenci bursu", "min": 100, "max": 200 }
   ]
 }

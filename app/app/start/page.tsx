@@ -5,19 +5,28 @@ import { CATEGORIES, CATEGORY_PHOTO, type CampaignMeta } from "@/lib/catalog";
 import { usd } from "@/lib/chain";
 import { refreshChain } from "@/lib/useChain";
 import { TxLink } from "@/components/Bits";
+import { useLang } from "@/lib/lang";
 
 type Draft = {
   title: string; category: number; urgent: boolean; goalUsd: number; location: string; org: string; blurb: string;
   lines: { item: string; qty: number; unit: number }[]; mode: "claude" | "rules";
 };
 
-const EXAMPLES = [
-  "Flash floods hit Rize tonight, 80 families need tents, blankets and hot meals",
-  "Our village school in Van needs a library for 150 kids",
-  "Plant 3,000 saplings on the burned hills of Antalya this spring",
-];
+const EXAMPLES = {
+  en: [
+    "Flash floods hit Rize tonight, 80 families need tents, blankets and hot meals",
+    "Our village school in Van needs a library for 150 kids",
+    "Plant 3,000 saplings on the burned hills of Antalya this spring",
+  ],
+  tr: [
+    "Rize'de bu gece sel oldu, 80 aileye çadır, battaniye ve sıcak yemek lazım",
+    "Van'daki köy okulumuza 150 çocuk için kütüphane gerekiyor",
+    "Antalya'da yanan tepelere bu bahar 3.000 fidan dikelim",
+  ],
+};
 
 export default function Start() {
+  const lang = useLang();
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState<"draft" | "open" | null>(null);
@@ -36,7 +45,7 @@ export default function Start() {
     setErr(null);
     setOpened(null);
     try {
-      setDraft(await call({ action: "draft", text: t }));
+      setDraft(await call({ action: "draft", text: t, lang }));
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -77,10 +86,10 @@ export default function Start() {
       </div>
 
       <div className="card pad grid" style={{ gap: 12 }}>
-        <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Flash floods hit Rize tonight, 80 families need tents and hot meals" />
+        <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={lang === "tr" ? "ör. Rize'de bu gece sel oldu, 80 aileye çadır ve sıcak yemek lazım" : "e.g. Flash floods hit Rize tonight, 80 families need tents and hot meals"} />
         <div className="row wrap between">
           <div className="filter">
-            {EXAMPLES.map((e) => <button key={e} onClick={() => makeDraft(e)} disabled={busy !== null}>{e.slice(0, 42)}…</button>)}
+            {EXAMPLES[lang].map((e) => <button key={e} onClick={() => makeDraft(e)} disabled={busy !== null}>{e.slice(0, 42)}…</button>)}
           </div>
           <button className="btn" disabled={!text.trim() || busy !== null} onClick={() => makeDraft()}>
             {busy === "draft" ? "Drafting…" : "Draft campaign"}

@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import DonationAssistant from "./DonationAssistant";
 import { Aurora } from "./Motion";
+import { setLang, useLang } from "@/lib/lang";
 import {
   IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark,
   IconWallet, IconMedal, IconPen, IconSpark, IconPlay,
@@ -31,6 +32,7 @@ const NAV = [
 
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const lang = useLang();
   const [theme, setTheme] = useState<"light" | "dark">("light");
   useEffect(() => {
     const t = (localStorage.getItem("whitedon-theme") as "light" | "dark") || "light";
@@ -81,6 +83,11 @@ export default function Shell({ children }: { children: ReactNode }) {
           </label>
           <div className="top-actions">
             <span className="chip brand" title="All transactions run on Solana devnet">Devnet</span>
+            <div className="lang-switch top-lang" role="group" aria-label="Language" translate="no">
+              {(["en", "tr"] as const).map((l) => (
+                <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
+              ))}
+            </div>
             <button className="icon-btn" onClick={toggle} aria-label="Toggle theme">
               {theme === "light" ? <IconMoon /> : <IconSun />}
             </button>

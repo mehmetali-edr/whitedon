@@ -25,13 +25,14 @@ export type Draft = {
 };
 
 const CAT_WORDS: [RegExp, number][] = [
-  [/quake|flood|fire|storm|disaster|evacu|refugee|tent|relief/i, 0],
-  [/librar|book|school|educat|classroom/i, 1],
-  [/mosque|masjid/i, 2],
-  [/animal|dog|cat|shelter|vet/i, 3],
-  [/tree|forest|sapling|plant/i, 4],
-  [/scholar|student|stipend|university/i, 5],
+  [/quake|flood|fire|storm|disaster|evacu|refugee|tent|relief|deprem|sel\b|yangın|afet|çadır/i, 0],
+  [/librar|book|school|educat|classroom|kütüphane|kitap|okul|eğitim/i, 1],
+  [/mosque|masjid|cami/i, 2],
+  [/animal|dog|cat|shelter|vet|hayvan|köpek|kedi|barınak/i, 3],
+  [/tree|forest|sapling|plant|ağaç|orman|fidan/i, 4],
+  [/scholar|student|stipend|university|burs|öğrenci|üniversite/i, 5],
 ];
+const KIND_TR = ["Afet yardımı", "Kütüphane ve eğitim", "Cami", "Hayvanlar", "Ağaçlandırma", "Burs"];
 const LINES_BY_CAT: string[][] = [
   ["Family tent (4-person)", "Thermal blanket", "Hot meal", "Hygiene kit"],
   ["Bookshelf (oak)", "Children's book"],
@@ -41,26 +42,33 @@ const LINES_BY_CAT: string[][] = [
   ["Monthly student stipend"],
 ];
 
-function ruleDraft(text: string): Draft {
+function ruleDraft(text: string, lang: "en" | "tr" = "en"): Draft {
+  const tr = lang === "tr";
   const category = CAT_WORDS.find(([re]) => re.test(text))?.[1] ?? 0;
-  const people = Number(text.match(/(\d[\d,]*)\s*(famil|people|kids|children|students|dogs|animals|trees|saplings)/i)?.[1]?.replace(/,/g, "")) || 100;
-  const place = text.match(/\b(?:in|at|near|hit|hits)\s+([A-Z][\w-]+)/)?.[1] ?? "Türkiye";
-  const kind = /flood/i.test(text) ? "Flood relief" : /quake/i.test(text) ? "Earthquake relief" : /fire/i.test(text) ? "Wildfire relief" : CATEGORIES[category].label;
+  const people =
+    Number(text.match(/(\d[\d,.]*)\s*(famil|people|kids|children|students|dogs|animals|trees|saplings|aile|kişi|çocuk|öğrenci|köpek|hayvan|ağaç|fidan)/i)?.[1]?.replace(/[,.]/g, "")) || 100;
+  const place =
+    text.match(/\b(?:in|at|near|hit|hits)\s+([A-Z][\w-]+)/)?.[1] ??
+    text.match(/([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)['’]?(?:de|da|te|ta|deki|daki)(?![a-zçğıöşü])/)?.[1] ??
+    "Türkiye";
+  const kind = tr
+    ? /flood|sel\b/i.test(text) ? "Sel yardımı" : /quake|deprem/i.test(text) ? "Deprem yardımı" : /fire|yangın/i.test(text) ? "Yangın yardımı" : KIND_TR[category]
+    : /flood/i.test(text) ? "Flood relief" : /quake/i.test(text) ? "Earthquake relief" : /fire/i.test(text) ? "Wildfire relief" : CATEGORIES[category].label;
   const lines = LINES_BY_CAT[category].map((name) => {
     const p = prices.items.find((x) => x.name === name)!;
     const unit = Math.round(((p.min + p.max) / 2) * 100) / 100;
     const qty = category === 4 ? people : category === 5 ? people * 10 : Math.max(1, Math.round(people / (name.includes("tent") ? 1 : 0.5)));
-    return { item: name, qty, unit };
+    return { item: tr ? p.tr : name, qty, unit };
   });
   const goal = Math.ceil(lines.reduce((s, l) => s + l.qty * l.unit, 0) / 100) * 100;
-  const urgent = category === 0 && /urgent|now|tonight|today|emergency|quake|flood/i.test(text);
+  const urgent = category === 0 && /urgent|now|tonight|today|emergency|quake|flood|acil|bu gece|bugün|deprem|sel\b/i.test(text);
   return {
-    title: `${kind} in ${place}`.slice(0, 64),
+    title: (tr ? `${kind}: ${place}` : `${kind} in ${place}`).slice(0, 64),
     category,
     urgent,
     goalUsd: goal,
     location: place,
-    org: "Verified local partner",
+    org: tr ? "Doğrulanmış yerel ortak" : "Verified local partner",
     blurb: text.slice(0, 220),
     lines,
     mode: "rules",
@@ -77,8 +85,8 @@ const DraftSchema = z.object({
   lines: z.array(z.object({ item: z.string(), qty: z.number().int(), unit_usd: z.number() })).describe("2-4 budget lines using the reference price list"),
 });
 
-export async function draftCampaign(text: string): Promise<Draft> {
-  const fallback = ruleDraft(text);
+export async function draftCampaign(text: string, lang: "en" | "tr" = "en"): Promise<Draft> {
+  const fallback = ruleDraft(text, lang);
   if (!process.env.ANTHROPIC_API_KEY) return fallback;
   try {
     const client = new Anthropic();
@@ -88,7 +96,8 @@ export async function draftCampaign(text: string): Promise<Draft> {
       max_tokens: 4000,
       output_config: { effort: "low", format: zodOutputFormat(DraftSchema) },
       system:
-        "You turn one sentence from a charity organiser into a WhiteDon campaign draft. Use realistic quantities and unit prices inside the reference ranges. Do not invent organisations or facts that are not in the sentence. Mark urgent only for active disasters.",
+        "You turn one sentence from a charity organiser into a WhiteDon campaign draft. Use realistic quantities and unit prices inside the reference ranges. Do not invent organisations or facts that are not in the sentence. Mark urgent only for active disasters." +
+        (lang === "tr" ? " Write the title, organiser, story and line item names in Turkish." : " Write in English."),
       messages: [{ role: "user", content: `Reference prices (USD per unit):\n${ref}\n\nOrganiser: "${text.slice(0, 600)}"` }],
     });
     const d = res.stop_reason === "refusal" ? null : res.parsed_output;

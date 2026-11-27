@@ -7,7 +7,8 @@ import { usd, confirmTx } from "@/lib/chain";
 import { buildDonateTx, preflight } from "@/lib/donate";
 import { programError } from "@/lib/errors";
 import { refreshChain } from "@/lib/useChain";
-import { T, TITLE_TR, looksTurkish, pageLang, type Lang } from "@/lib/i18n";
+import { T, TITLE_TR, looksTurkish, type Lang } from "@/lib/i18n";
+import { setLang, useLang } from "@/lib/lang";
 import { TxLink } from "./Bits";
 
 type Allocation = { campaignId: number; amount: number; reason: string };
@@ -28,7 +29,7 @@ function trReason(s: string, lang: Lang) {
 
 export default function DonationAssistant() {
   const [open, setOpen] = useState(false);
-  const [lang, setLang] = useState<Lang>("en");
+  const lang = useLang();
   const t = T[lang];
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -37,15 +38,6 @@ export default function DonationAssistant() {
   const { connection } = useConnection();
   const { publicKey, sendTransaction } = useWallet();
   const { setVisible } = useWalletModal();
-
-  // Follow the browser translation: Chrome sets <html lang="tr"> when translating.
-  useEffect(() => {
-    const sync = () => setLang((l) => (pageLang() === "tr" ? "tr" : l));
-    sync();
-    const mo = new MutationObserver(sync);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "class"] });
-    return () => mo.disconnect();
-  }, []);
 
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
