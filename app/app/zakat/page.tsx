@@ -29,7 +29,7 @@ export default function Zakat() {
   const { publicKey, sendTransaction } = useWallet();
   const { setVisible } = useWalletModal();
 
-  const [vals, setVals] = useState<Record<string, number>>({ cash: 4000, gold: 1500, invest: 2500, business: 0, owed: 0 });
+  const [vals, setVals] = useState<Record<string, number>>({ cash: 9000, gold: 1500, invest: 2500, business: 0, owed: 0 });
   const [debts, setDebts] = useState(1000);
   const [basis, setBasis] = useState<"gold" | "silver">("gold");
   const [pricePerGram, setPricePerGram] = useState(85);
