@@ -1,0 +1,98 @@
+// Shared (browser + server) chain helpers. No secrets here.
+import { AnchorProvider, Program, BN } from "@anchor-lang/core";
+import { Connection, PublicKey } from "@solana/web3.js";
+import idl from "./idl/whitedon.json";
+import cfg from "./chain-config.json";
+
+export const PROGRAM_ID = new PublicKey(idl.address);
+export const MINT = new PublicKey(cfg.mint);
+export const DECIMALS = 6;
+export const RPC = process.env.NEXT_PUBLIC_WHITEDON_RPC || cfg.rpc;
+export const CHAIN = cfg;
+
+export const explorer = (kind: "tx" | "address", v: string) =>
+  `https://explorer.solana.com/${kind}/${v}?cluster=devnet`;
+
+export function campaignPda(id: number) {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("campaign"), new BN(id).toArrayLike(Buffer, "le", 8)],
+    PROGRAM_ID
+  )[0];
+}
+export function vaultPda(campaign: PublicKey) {
+  return PublicKey.findProgramAddressSync([Buffer.from("vault"), campaign.toBuffer()], PROGRAM_ID)[0];
+}
+export function donationPda(campaign: PublicKey, index: number) {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("donation"), campaign.toBuffer(), new BN(index).toArrayLike(Buffer, "le", 8)],
+    PROGRAM_ID
+  )[0];
+}
+export function invoicePda(campaign: PublicKey, hash: Uint8Array) {
+  return PublicKey.findProgramAddressSync([Buffer.from("invoice"), campaign.toBuffer(), Buffer.from(hash)], PROGRAM_ID)[0];
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function getProgram(provider: AnchorProvider): any {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return new Program(idl as any, provider);
+}
+
+export function connection() {
+  return new Connection(RPC, "confirmed");
+}
+
+export const toUnits = (usd: number) => new BN(Math.round(usd * 10 ** DECIMALS));
+export const fromUnits = (v: { toString(): string } | number) => Number(v.toString()) / 10 ** DECIMALS;
+export const usd = (n: number, digits = 0) =>
+  "$" + n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export const short = (k: string) => k.slice(0, 4) + "…" + k.slice(-4);
+
+// ---- shapes the API sends to the browser ----
+export type CampaignView = {
+  id: number;
+  pda: string;
+  vault: string;
+  category: number;
+  urgent: boolean;
+  title: string;
+  goal: number;
+  raised: number;
+  spent: number;
+  donationCount: number;
+  invoiceCount: number;
+  signers: string[];
+  threshold: number;
+  auditor: string;
+};
+export type DonationView = { pda: string; campaign: number; donor: string; amount: number; index: number; time: number };
+export type InvoiceView = {
+  pda: string;
+  campaign: number;
+  index: number;
+  hash: string;
+  payee: string;
+  amount: number;
+  description: string;
+  uri: string;
+  status: "pending" | "paid" | "vetoed";
+  approvals: number[];
+  audited: boolean;
+  aiScore: number;
+  aiHeld: boolean;
+  vetoedBy: string | null;
+  time: number;
+  /** Off-chain Auditor explanation, if any. */
+  note?: AuditNote;
+};
+export type AuditNote = { score: number; hold: boolean; verdict: string; reasons: string[]; mode: "claude" | "rules"; at: number; tx?: string };
+export type ChainState = {
+  campaigns: CampaignView[];
+  donations: DonationView[];
+  invoices: InvoiceView[];
+  fetchedAt: number;
+};
+
+export function requiredApprovals(c: CampaignView, inv: InvoiceView) {
+  return inv.aiHeld ? c.signers.length : c.threshold;
+}

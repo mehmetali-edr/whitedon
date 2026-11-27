@@ -1,0 +1,30 @@
+// Small inline line icons (stroke = currentColor).
+const P = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+
+export const IconHome = () => (
+  <svg viewBox="0 0 24 24" {...P}><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></svg>
+);
+export const IconHeart = () => (
+  <svg viewBox="0 0 24 24" {...P}><path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9Z" /></svg>
+);
+export const IconLedger = () => (
+  <svg viewBox="0 0 24 24" {...P}><rect x="4" y="3" width="16" height="18" rx="2.5" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
+);
+export const IconShield = () => (
+  <svg viewBox="0 0 24 24" {...P}><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z" /><path d="m9 12 2 2 4-4" /></svg>
+);
+export const IconSearch = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" {...P}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+);
+export const IconMoon = () => (
+  <svg viewBox="0 0 24 24" width="19" height="19" {...P}><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" /></svg>
+);
+export const IconSun = () => (
+  <svg viewBox="0 0 24 24" width="19" height="19" {...P}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+);
+export const LogoMark = ({ size = 20 }: { size?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="#5b2fe0" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 13c3-1 5-4 6-8 1 3 3 5 6 5-1 5-5 9-10 9" />
+    <path d="M14 10c2 0 4 1 6 3-3 0-5 1-6 4" />
+  </svg>
+);

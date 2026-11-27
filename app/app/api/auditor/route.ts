@@ -1,0 +1,17 @@
+// Runs the AI Auditor over every pending invoice it has not reviewed yet.
+import { getState } from "@/lib/server";
+import { auditInvoice } from "@/lib/auditor";
+
+export async function POST() {
+  const state = await getState(0);
+  const todo = state.invoices.filter((i) => i.status === "pending" && !i.audited);
+  const results = [];
+  for (const inv of todo) {
+    try {
+      results.push({ invoice: inv.pda, note: await auditInvoice(inv, state) });
+    } catch (e) {
+      results.push({ invoice: inv.pda, error: (e as Error).message });
+    }
+  }
+  return Response.json({ reviewed: results.length, results, mode: process.env.ANTHROPIC_API_KEY ? "claude" : "rules" });
+}

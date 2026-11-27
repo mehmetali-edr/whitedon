@@ -1,0 +1,186 @@
+// Server-only helpers: demo keys, cached chain reads, signed actions.
+// Keys live in ../.keys (gitignored). They are devnet demo keys only.
+import "server-only";
+import fs from "node:fs";
+import path from "node:path";
+import { AnchorProvider, Wallet } from "@anchor-lang/core";
+import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
+import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction } from "@solana/spl-token";
+import {
+  CHAIN,
+  MINT,
+  connection,
+  getProgram,
+  fromUnits,
+  vaultPda,
+  type AuditNote,
+  type CampaignView,
+  type ChainState,
+  type DonationView,
+  type InvoiceView,
+} from "./chain";
+
+const KEYS_DIR = path.resolve(process.cwd(), "..", ".keys");
+const DATA_DIR = path.resolve(process.cwd(), ".data");
+
+function loadKey(name: string): Keypair {
+  const raw = fs.readFileSync(path.join(KEYS_DIR, name + ".json"), "utf8");
+  return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw)));
+}
+export const keys = {
+  get org() { return loadKey("org"); },
+  get auditor() { return loadKey("auditor"); },
+  signer(i: number) { return loadKey("signer-" + i); },
+};
+
+export const conn = connection();
+export function programAs(kp: Keypair) {
+  return getProgram(new AnchorProvider(conn, new Wallet(kp), { commitment: "confirmed" }));
+}
+const reader = () => programAs(Keypair.generate());
+
+// ---------------------------------------------------------------- notes
+type Notes = { audits: Record<string, AuditNote> };
+const NOTES_FILE = path.join(DATA_DIR, "notes.json");
+export function readNotes(): Notes {
+  try {
+    return JSON.parse(fs.readFileSync(NOTES_FILE, "utf8"));
+  } catch {
+    return { audits: {} };
+  }
+}
+export function saveAuditNote(invoicePda: string, note: AuditNote) {
+  const n = readNotes();
+  n.audits[invoicePda] = note;
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(NOTES_FILE, JSON.stringify(n, null, 2));
+}
+
+// ---------------------------------------------------------------- reads
+let cache: { at: number; state: ChainState } | null = null;
+let inflight: Promise<ChainState> | null = null;
+
+export function invalidate() {
+  cache = null;
+}
+
+export async function getState(maxAgeMs = 5000): Promise<ChainState> {
+  if (cache && Date.now() - cache.at < maxAgeMs) return withNotes(cache.state);
+  if (!inflight) {
+    inflight = fetchState()
+      .then((s) => {
+        cache = { at: Date.now(), state: s };
+        return s;
+      })
+      .finally(() => (inflight = null));
+  }
+  try {
+    return withNotes(await inflight);
+  } catch (e) {
+    if (cache) return withNotes(cache.state); // serve stale on RPC hiccups
+    throw e;
+  }
+}
+
+function withNotes(s: ChainState): ChainState {
+  const notes = readNotes().audits;
+  return { ...s, invoices: s.invoices.map((i) => (notes[i.pda] ? { ...i, note: notes[i.pda] } : i)) };
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function fetchState(): Promise<ChainState> {
+  const p = reader();
+  const [cs, ds, is] = await Promise.all([p.account.campaign.all(), p.account.donation.all(), p.account.invoice.all()]);
+  const idByPda = new Map<string, number>();
+  const campaigns: CampaignView[] = cs.map(({ publicKey, account: a }: any) => {
+    idByPda.set(publicKey.toBase58(), a.id.toNumber());
+    return {
+      id: a.id.toNumber(),
+      pda: publicKey.toBase58(),
+      vault: a.vault.toBase58(),
+      category: a.category,
+      urgent: a.urgent,
+      title: a.title,
+      goal: fromUnits(a.goal),
+      raised: fromUnits(a.raised),
+      spent: fromUnits(a.spent),
+      donationCount: a.donationCount.toNumber(),
+      invoiceCount: a.invoiceCount.toNumber(),
+      signers: a.signers.map((s: PublicKey) => s.toBase58()),
+      threshold: a.threshold,
+      auditor: a.auditor.toBase58(),
+    };
+  });
+  const donations: DonationView[] = ds
+    .map(({ publicKey, account: a }: any) => ({
+      pda: publicKey.toBase58(),
+      campaign: idByPda.get(a.campaign.toBase58()) ?? 0,
+      donor: a.donor.toBase58(),
+      amount: fromUnits(a.amount),
+      index: a.index.toNumber(),
+      time: a.createdAt.toNumber(),
+    }))
+    .sort((x: DonationView, y: DonationView) => y.time - x.time);
+  const invoices: InvoiceView[] = is
+    .map(({ publicKey, account: a }: any) => {
+      const bits: number[] = [];
+      for (let i = 0; i < 8; i++) if (a.approvals & (1 << i)) bits.push(i);
+      return {
+        pda: publicKey.toBase58(),
+        campaign: idByPda.get(a.campaign.toBase58()) ?? 0,
+        index: a.index.toNumber(),
+        hash: Buffer.from(a.hash).toString("hex"),
+        payee: a.payee.toBase58(),
+        amount: fromUnits(a.amount),
+        description: a.description,
+        uri: a.uri,
+        status: Object.keys(a.status)[0] as InvoiceView["status"],
+        approvals: bits,
+        audited: a.audited,
+        aiScore: a.aiScore,
+        aiHeld: a.aiHeld,
+        vetoedBy: a.vetoedBy ? a.vetoedBy.toBase58() : null,
+        time: a.createdAt.toNumber(),
+      };
+    })
+    .sort((x: InvoiceView, y: InvoiceView) => y.time - x.time);
+  return { campaigns: campaigns.sort((a, b) => a.id - b.id), donations, invoices, fetchedAt: Date.now() };
+}
+
+// ---------------------------------------------------------------- writes
+export async function sendTx(tx: Transaction, signers: Keypair[]) {
+  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash();
+  tx.feePayer = signers[0].publicKey;
+  tx.recentBlockhash = blockhash;
+  tx.sign(...signers);
+  const sig = await conn.sendRawTransaction(tx.serialize(), { maxRetries: 5 });
+  await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+  invalidate();
+  return sig;
+}
+
+/** Builds an execute ix (and the payee's token account if missing). */
+export async function executeIxs(campaign: CampaignView, inv: InvoiceView) {
+  const org = keys.org;
+  const p = programAs(org);
+  const payee = new PublicKey(inv.payee);
+  const payeeAta = getAssociatedTokenAddressSync(MINT, payee);
+  const camp = new PublicKey(campaign.pda);
+  return [
+    createAssociatedTokenAccountIdempotentInstruction(org.publicKey, payeeAta, payee, MINT),
+    await p.methods
+      .execute()
+      .accounts({
+        payer: org.publicKey,
+        campaign: camp,
+        invoice: new PublicKey(inv.pda),
+        mint: MINT,
+        vault: vaultPda(camp),
+        payeeToken: payeeAta,
+        tokenProgram: TOKEN_PROGRAM_ID,
+      })
+      .instruction(),
+  ];
+}
+
+export { CHAIN };

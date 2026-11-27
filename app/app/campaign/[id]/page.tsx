@@ -1,0 +1,177 @@
+"use client";
+import { use, useState } from "react";
+import Link from "next/link";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { CATEGORIES, SIGNER_ROLES, metaBySlug } from "@/lib/catalog";
+import { requiredApprovals, short, usd } from "@/lib/chain";
+import { useChain, refreshChain } from "@/lib/useChain";
+import { buildDonateTx } from "@/lib/donate";
+import { programError } from "@/lib/errors";
+import { AddrLink, Progress, StatusChip, TxLink, ago } from "@/components/Bits";
+import { useTokenBalance } from "@/components/WalletCard";
+
+const PRESETS = [10, 25, 50, 100];
+
+export default function CampaignPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const meta = metaBySlug(id);
+  const { state } = useChain();
+  if (!meta) return <div className="card pad">Campaign not found. <Link className="x" href="/">Back home</Link></div>;
+  const c = state?.campaigns.find((x) => x.id === meta.id);
+  const invoices = state?.invoices.filter((i) => i.campaign === meta.id) ?? [];
+  const donations = state?.donations.filter((d) => d.campaign === meta.id) ?? [];
+  const view = c ?? { raised: 0, goal: meta.goalUsd, spent: 0 };
+
+  return (
+    <>
+      <section className="c-head">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={meta.photo} alt="" />
+        <div className="grid" style={{ gap: 12 }}>
+          <div className="row wrap">
+            {meta.urgent && <span className="chip urgent">Urgent</span>}
+            <span className="chip">{CATEGORIES[meta.category].icon} {CATEGORIES[meta.category].label}</span>
+            <span className="chip">{meta.location}</span>
+          </div>
+          <h1>{meta.title}</h1>
+          <div style={{ color: "#ddd3ff" }}>Organised by {meta.org}</div>
+        </div>
+      </section>
+
+      <div className="c-grid">
+        <div className="grid">
+          <div className="card pad grid" style={{ gap: 16 }}>
+            <p style={{ margin: 0, fontSize: 16 }}>{meta.blurb}</p>
+            <Progress c={view} />
+            <div className="row wrap" style={{ gap: 28 }}>
+              <div className="stat"><b>{usd(view.raised)}</b><span>raised</span></div>
+              <div className="stat"><b>{usd(view.spent)}</b><span>paid to suppliers</span></div>
+              <div className="stat"><b>{usd(view.raised - view.spent)}</b><span>in the vault</span></div>
+              <div className="stat"><b>{donations.length}</b><span>donations</span></div>
+            </div>
+          </div>
+
+          <div className="card pad">
+            <div className="row between" style={{ marginBottom: 6 }}>
+              <h2 style={{ fontSize: 19 }}>Where the money went</h2>
+              <Link href="/review" className="btn ghost sm">Review invoices</Link>
+            </div>
+            <p className="note" style={{ marginTop: 0 }}>Every payout is an invoice on chain: AI risk score, signer approvals and the payment transaction.</p>
+            {invoices.length === 0 && <div className="note">No invoices yet.</div>}
+            {invoices.map((inv) => (
+              <div className="li" key={inv.pda}>
+                <div>
+                  <b>{inv.description}</b>
+                  <div className="note">
+                    {usd(inv.amount)} · supplier <span className="mono">{short(inv.payee)}</span>
+                    {inv.audited && <> · AI risk {inv.aiScore}/100</>} · {ago(inv.time)}
+                  </div>
+                </div>
+                <StatusChip inv={inv} required={c ? requiredApprovals(c, inv) : undefined} />
+              </div>
+            ))}
+          </div>
+
+          {c && (
+            <div className="card pad grid" style={{ gap: 10 }}>
+              <h2 style={{ fontSize: 19 }}>Who controls the vault</h2>
+              <div className="note">
+                No single person can move funds. Payouts need {c.threshold} of {c.signers.length} signers, or all {c.signers.length} when the AI Auditor holds an invoice. Any signer can veto.
+              </div>
+              {c.signers.map((s, i) => (
+                <div className="row between" key={s}>
+                  <span>{SIGNER_ROLES[i] ?? `Signer ${i + 1}`}</span>
+                  <AddrLink addr={s}>{short(s)}</AddrLink>
+                </div>
+              ))}
+              <div className="row between"><span>AI Auditor key (can hold, cannot pay)</span><AddrLink addr={c.auditor}>{short(c.auditor)}</AddrLink></div>
+              <div className="row between"><span>Vault</span><AddrLink addr={c.vault}>{short(c.vault)}</AddrLink></div>
+            </div>
+          )}
+        </div>
+
+        <aside className="stack" style={{ position: "sticky", top: 90 }}>
+          <DonateBox campaignId={meta.id} title={meta.title} />
+          <div className="card pad">
+            <h3 style={{ fontSize: 16, marginBottom: 6 }}>Recent donors</h3>
+            {donations.slice(0, 6).map((d) => (
+              <div className="li" key={d.pda}>
+                <span className="mono">{short(d.donor)}</span>
+                <b>{usd(d.amount)}</b>
+              </div>
+            ))}
+            {donations.length === 0 && <div className="note">Be the first.</div>}
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+function DonateBox({ campaignId, title }: { campaignId: number; title: string }) {
+  const { connection } = useConnection();
+  const { publicKey, sendTransaction } = useWallet();
+  const { setVisible } = useWalletModal();
+  const { bal, refresh } = useTokenBalance();
+  const [amount, setAmount] = useState(25);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
+
+  async function donate() {
+    if (!publicKey) return setVisible(true);
+    setBusy(true);
+    setResult(null);
+    try {
+      const tx = await buildDonateTx(connection, publicKey, campaignId, amount);
+      const sig = await sendTransaction(tx, connection);
+      await connection.confirmTransaction(sig, "confirmed");
+      setResult({ ok: true, text: `Thank you! ${usd(amount)} is now in the vault for ${title}.`, sig });
+      refresh();
+      refreshChain();
+    } catch (e) {
+      setResult({ ok: false, text: programError(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function faucet() {
+    if (!publicKey) return;
+    setBusy(true);
+    const r = await fetch("/api/faucet", { method: "POST", body: JSON.stringify({ wallet: publicKey.toBase58() }) });
+    const j = await r.json();
+    setBusy(false);
+    setResult(r.ok ? { ok: true, text: "Added 500 test dollars to your wallet.", sig: j.sig } : { ok: false, text: j.error });
+    refresh();
+  }
+
+  const low = publicKey && bal !== null && bal < amount;
+  return (
+    <div className="card pad grid" style={{ gap: 14 }}>
+      <h3 style={{ fontSize: 18 }}>Donate</h3>
+      <div className="amounts">
+        {PRESETS.map((p) => (
+          <button key={p} className={amount === p ? "on" : ""} onClick={() => setAmount(p)}>${p}</button>
+        ))}
+      </div>
+      <input className="input" type="number" min={1} value={amount} onChange={(e) => setAmount(Math.max(1, Number(e.target.value)))} aria-label="Custom amount in dollars" />
+      <button className="btn" onClick={donate} disabled={busy || !!low}>
+        {busy ? "Waiting for wallet…" : publicKey ? `Donate ${usd(amount)} with Phantom` : "Connect wallet to donate"}
+      </button>
+      {publicKey && (
+        <div className="row between note">
+          <span>Balance: {bal === null ? "…" : usd(bal, 2)} tUSD</span>
+          <button className="btn ghost sm" onClick={faucet} disabled={busy}>Get test dollars</button>
+        </div>
+      )}
+      {low && <div className="note" style={{ color: "var(--warn)" }}>Not enough test dollars. Use “Get test dollars” first.</div>}
+      {result && (
+        <div className={`verdict ${result.ok ? "fair" : "hold"}`}>
+          {result.text} {result.sig && <TxLink sig={result.sig} />}
+        </div>
+      )}
+      <div className="note">Devnet only: tUSD is a test token with no real value. Your donation receipt is public on Solana.</div>
+    </div>
+  );
+}

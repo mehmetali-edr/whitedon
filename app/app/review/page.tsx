@@ -1,0 +1,191 @@
+"use client";
+import { useState } from "react";
+import { CAMPAIGNS, SIGNER_ROLES } from "@/lib/catalog";
+import { requiredApprovals, short, usd, type CampaignView, type InvoiceView } from "@/lib/chain";
+import { useChain, refreshChain } from "@/lib/useChain";
+import { StatusChip, TxLink, ago, campaignName } from "@/components/Bits";
+
+type Toast = { ok: boolean; text: string; sig?: string } | null;
+
+export default function Review() {
+  const { state } = useChain();
+  const [toast, setToast] = useState<Toast>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
+
+  const pending = state?.invoices.filter((i) => i.status === "pending") ?? [];
+  const done = state?.invoices.filter((i) => i.status !== "pending") ?? [];
+
+  async function call(url: string, body: unknown, key: string) {
+    setBusy(key);
+    setToast(null);
+    try {
+      const r = await fetch(url, { method: "POST", body: JSON.stringify(body) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Request failed");
+      await refreshChain();
+      return j;
+    } catch (e) {
+      setToast({ ok: false, text: (e as Error).message });
+      return null;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runAuditor() {
+    const j = await call("/api/auditor", {}, "auditor");
+    if (j) setToast({ ok: true, text: j.reviewed ? `AI Auditor reviewed ${j.reviewed} invoice(s) (${j.mode} mode).` : "Nothing new to review." });
+  }
+
+  return (
+    <>
+      <div className="section-title" style={{ marginTop: 12 }}>
+        <div>
+          <span className="eyebrow">Invoice review</span>
+          <h1 style={{ fontSize: 30 }}>Nothing is paid until it passes here</h1>
+          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
+            The AI Auditor prices each invoice against fair-market data and can put a hold on it. A held invoice needs every signer, not just {""}
+            the usual 2 of 3. One veto stops it for good. For this demo the three signer keys are held by the server so you can play each role.
+          </p>
+        </div>
+        <button className="btn" onClick={runAuditor} disabled={busy !== null}>
+          {busy === "auditor" ? "Auditor is reading…" : "Run AI Auditor"}
+        </button>
+      </div>
+
+      <div className="c-grid" style={{ marginTop: 0 }}>
+        <div className="grid">
+          {pending.length === 0 && state && <div className="card pad note">No invoices waiting. Submit one on the right to see the Auditor work.</div>}
+          {!state && <div className="card pad note">Reading the chain…</div>}
+          {pending.map((inv) => {
+            const c = state!.campaigns.find((x) => x.id === inv.campaign)!;
+            return <InvoiceCard key={inv.pda} inv={inv} c={c} busy={busy} onSign={async (signer, action) => {
+              const j = await call("/api/sign", { invoice: inv.pda, signer, action }, inv.pda + signer + action);
+              if (j) setToast({ ok: true, text: action === "veto" ? "Vetoed. These funds stay in the vault." : j.paid ? "Approved and paid to the supplier." : "Approval recorded on chain.", sig: j.sig });
+            }} />;
+          })}
+
+          <button className="btn ghost" onClick={() => setShowDone(!showDone)} style={{ justifySelf: "start" }}>
+            {showDone ? "Hide" : "Show"} decided invoices ({done.length})
+          </button>
+          {showDone && (
+            <div className="card pad">
+              {done.map((inv) => (
+                <div className="li" key={inv.pda}>
+                  <div>
+                    <b>{inv.description}</b>
+                    <div className="note">{campaignName(inv.campaign)} · {usd(inv.amount)} · AI risk {inv.aiScore}/100 · {ago(inv.time)}</div>
+                  </div>
+                  <StatusChip inv={inv} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <SubmitInvoice busy={busy} onSubmit={async (b) => {
+          const j = await call("/api/invoice", b, "submit");
+          if (j) setToast({ ok: !j.note?.hold, text: j.note ? `Submitted. AI Auditor: ${j.note.verdict} (risk ${j.note.score}/100)` : "Submitted.", sig: j.note?.tx ?? j.sig });
+        }} />
+      </div>
+
+      {toast && (
+        <div className="card toast" role="status">
+          {toast.text} {toast.sig && <TxLink sig={toast.sig} />}
+          <button className="btn ghost sm" style={{ marginLeft: 8 }} onClick={() => setToast(null)}>Close</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function InvoiceCard({ inv, c, busy, onSign }: {
+  inv: InvoiceView; c: CampaignView; busy: string | null;
+  onSign: (signer: number, action: "approve" | "veto") => void;
+}) {
+  const need = requiredApprovals(c, inv);
+  const n = inv.note;
+  const cls = !inv.audited ? "wait" : inv.aiHeld ? "hold" : "fair";
+  return (
+    <div className="card inv">
+      <div className="row between wrap">
+        <div>
+          <div className="note">{campaignName(inv.campaign)} · invoice #{inv.index + 1} · {ago(inv.time)}</div>
+          <h3 style={{ fontSize: 18, marginTop: 4 }}>{inv.description}</h3>
+          <div className="note">Total <b style={{ color: "var(--text)" }}>{usd(inv.amount, 2)}</b> to supplier <span className="mono">{short(inv.payee)}</span> · file hash <span className="mono">{inv.hash.slice(0, 10)}…</span></div>
+        </div>
+        <StatusChip inv={inv} required={need} />
+      </div>
+
+      <div className={`verdict ${cls}`}>
+        {!inv.audited ? (
+          <>The AI Auditor has not reviewed this invoice yet. It cannot be paid until it does.</>
+        ) : (
+          <>
+            <div className="row between">
+              <b>{inv.aiHeld ? "Held by AI Auditor" : "AI Auditor: looks fair"}</b>
+              <span className="score" style={{ color: inv.aiHeld ? "var(--bad)" : "var(--ok)" }}>{inv.aiScore}<span className="note">/100 risk</span></span>
+            </div>
+            {n && <div style={{ marginTop: 6 }}>{n.verdict}</div>}
+            {n && n.reasons.length > 0 && <ul>{n.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>}
+            <div className="note" style={{ marginTop: 6 }}>
+              {inv.aiHeld ? `Needs all ${need} signers to approve.` : `Needs ${need} of ${c.signers.length} signers.`}
+              {n && <> · {n.mode === "claude" ? "Claude" : "rule engine"} · {n.tx && <TxLink sig={n.tx} label="verdict tx" />}</>}
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="signers">
+        {c.signers.map((s, i) => {
+          const ok = inv.approvals.includes(i);
+          return (
+            <div className={`signer ${ok ? "done" : ""}`} key={s}>
+              <div><b>{SIGNER_ROLES[i]}</b><div className="mono note">{short(s)}</div></div>
+              {ok ? (
+                <span className="chip ok" style={{ justifySelf: "start" }}>Approved</span>
+              ) : (
+                <div className="row">
+                  <button className="btn ok sm" disabled={busy !== null} onClick={() => onSign(i, "approve")}>Approve</button>
+                  <button className="btn danger sm" disabled={busy !== null} onClick={() => onSign(i, "veto")}>Veto</button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: object) => void }) {
+  const [campaign, setCampaign] = useState(1);
+  const [qty, setQty] = useState(60);
+  const [item, setItem] = useState("Hygiene kit");
+  const [unit, setUnit] = useState(38);
+  return (
+    <aside className="card pad grid" style={{ gap: 12, position: "sticky", top: 90 }}>
+      <h3 style={{ fontSize: 18 }}>Submit a supplier invoice</h3>
+      <div className="note">Acting as the campaign organiser. The AI Auditor reviews it the moment it lands on chain.</div>
+      <label className="grid" style={{ gap: 6 }}>
+        <span className="note">Campaign</span>
+        <select className="input" value={campaign} onChange={(e) => setCampaign(Number(e.target.value))}>
+          {CAMPAIGNS.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+        </select>
+      </label>
+      <div className="row">
+        <label className="grid" style={{ gap: 6, flex: 1 }}><span className="note">Qty</span>
+          <input className="input" type="number" value={qty} min={1} onChange={(e) => setQty(Number(e.target.value))} /></label>
+        <label className="grid" style={{ gap: 6, flex: 1 }}><span className="note">Unit price ($)</span>
+          <input className="input" type="number" value={unit} min={0.01} step={0.01} onChange={(e) => setUnit(Number(e.target.value))} /></label>
+      </div>
+      <label className="grid" style={{ gap: 6 }}><span className="note">Item</span>
+        <input className="input" value={item} onChange={(e) => setItem(e.target.value)} /></label>
+      <div className="row between"><span className="note">Total</span><b>{usd(qty * unit, 2)}</b></div>
+      <button className="btn" disabled={busy !== null} onClick={() => onSubmit({ campaign, qty, item, unit })}>
+        {busy === "submit" ? "Submitting and auditing…" : "Submit invoice"}
+      </button>
+      <div className="note">Try a fair price (hygiene kit $18) and an inflated one ($38) to see the hold.</div>
+    </aside>
+  );
+}

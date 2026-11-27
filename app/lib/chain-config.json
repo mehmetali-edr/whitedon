@@ -1,0 +1,11 @@
+{
+  "cluster": "devnet",
+  "rpc": "https://api.devnet.solana.com",
+  "programId": "Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu",
+  "mint": "11111111111111111111111111111111",
+  "token": "tUSD",
+  "org": "11111111111111111111111111111111",
+  "auditor": "11111111111111111111111111111111",
+  "signers": [],
+  "suppliers": []
+}

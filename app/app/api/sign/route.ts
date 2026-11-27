@@ -1,0 +1,42 @@
+// Demo signing: the three campaign signers' devnet keys are held by the server
+// so a judge can play each role. Approve or veto; pays out automatically when
+// the approval completes the rule set.
+import { PublicKey, Transaction } from "@solana/web3.js";
+import { requiredApprovals } from "@/lib/chain";
+import { executeIxs, getState, keys, programAs, sendTx } from "@/lib/server";
+import { programError } from "@/lib/errors";
+
+export async function POST(req: Request) {
+  const { invoice, signer, action } = (await req.json()) as { invoice: string; signer: number; action: "approve" | "veto" };
+  const state = await getState(0);
+  const inv = state.invoices.find((i) => i.pda === invoice);
+  const c = inv && state.campaigns.find((x) => x.id === inv.campaign);
+  if (!inv || !c) return Response.json({ error: "Invoice not found" }, { status: 404 });
+  if (![0, 1, 2].includes(signer)) return Response.json({ error: "Unknown signer" }, { status: 400 });
+
+  const kp = keys.signer(signer);
+  const org = keys.org;
+  const accounts = { signer: kp.publicKey, campaign: new PublicKey(c.pda), invoice: new PublicKey(inv.pda) };
+  const p = programAs(kp);
+  const tx = new Transaction().add(
+    action === "veto"
+      ? await p.methods.veto().accounts(accounts).instruction()
+      : await p.methods.approve().accounts(accounts).instruction()
+  );
+  let paid = false;
+  if (
+    action === "approve" &&
+    inv.audited &&
+    !inv.approvals.includes(signer) &&
+    inv.approvals.length + 1 >= requiredApprovals(c, inv)
+  ) {
+    tx.add(...(await executeIxs(c, inv)));
+    paid = true;
+  }
+  try {
+    const sig = await sendTx(tx, [org, kp]);
+    return Response.json({ sig, paid });
+  } catch (e) {
+    return Response.json({ error: programError(e) }, { status: 400 });
+  }
+}
