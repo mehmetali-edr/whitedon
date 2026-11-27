@@ -12,12 +12,12 @@ export type Allocation = { campaignId: number; amount: number; reason: string };
 export type Plan = { reply: string; budget: number; allocations: Allocation[]; mode: "claude" | "rules" };
 
 const KEYWORDS: [RegExp, number][] = [
-  [/quake|earthquake|disaster|flood|emergency|relief|homeless|tent/i, 0],
-  [/librar|book|educat|school|kid|child|read/i, 1],
-  [/mosque|masjid|prayer/i, 2],
-  [/animal|dog|cat|pet|shelter|paw/i, 3],
-  [/tree|forest|sapling|climate|wildfire|green|plant/i, 4],
-  [/scholar|student|university|stipend|engineer/i, 5],
+  [/quake|earthquake|disaster|flood|emergency|relief|homeless|tent|deprem|afet|sel\b|çadır|evsiz/i, 0],
+  [/librar|book|educat|school|kid|child|read|kütüphane|kitap|eğitim|okul|çocuk/i, 1],
+  [/mosque|masjid|prayer|cami|mescit/i, 2],
+  [/animal|dog|cat|pet|shelter|paw|hayvan|köpek|kedi|barınak|pati/i, 3],
+  [/tree|forest|sapling|climate|wildfire|green|plant|ağaç|fidan|orman|yangın/i, 4],
+  [/scholar|student|university|stipend|engineer|burs|öğrenci|üniversite/i, 5],
 ];
 
 function need(state: ChainState | null, id: number) {
@@ -27,18 +27,19 @@ function need(state: ChainState | null, id: number) {
 }
 
 function parseBudget(text: string) {
-  const m = text.replace(/,/g, "").match(/\$\s?(\d+(?:\.\d+)?)(k\b)?|(\d+(?:\.\d+)?)\s?(k\b|usd|dollars|bucks)/i);
+  const m = text.replace(/,/g, "").match(/\$\s?(\d+(?:\.\d+)?)(k\b)?|(\d+(?:\.\d+)?)\s?(k\b|usd|dollars|bucks|dolar|\$)/i);
   if (!m) return null;
   let v = Number(m[1] ?? m[3]);
   if ((m[2] ?? m[4])?.toLowerCase() === "k") v *= 1000;
   return v > 0 ? v : null;
 }
 
-export function rulePlan(text: string, state: ChainState | null): Plan {
+export function rulePlan(text: string, state: ChainState | null, lang: "en" | "tr" = "en"): Plan {
+  const tr = lang === "tr";
   const budget = Math.round(Math.min(10000, parseBudget(text) ?? 50));
   const cats = KEYWORDS.filter(([re]) => re.test(text)).map(([, c]) => c);
   let ids = CAMPAIGNS.filter((m) => cats.includes(m.category)).map((m) => m.id);
-  if (/most need|urgent|wherever|anywhere|best/i.test(text) || ids.length === 0) {
+  if (/most need|urgent|wherever|anywhere|best|en çok|ihtiyaç|acil|nereye/i.test(text) || ids.length === 0) {
     const urgent = CAMPAIGNS.filter((m) => m.urgent).map((m) => m.id);
     const gaps = CAMPAIGNS.filter((m) => !m.urgent)
       .sort((a, b) => need(state, b.id) / b.goalUsd - need(state, a.id) / a.goalUsd)
@@ -57,15 +58,15 @@ export function rulePlan(text: string, state: ChainState | null): Plan {
       campaignId: id,
       amount: amt,
       reason: m.urgent
-        ? `Urgent: ${usd(need(state, id))} still needed for families on the ground.`
-        : `${CATEGORIES[m.category].label}: ${usd(need(state, id))} left to reach the goal.`,
+        ? tr ? `Acil: sahadaki aileler için hâlâ ${usd(need(state, id))} gerekiyor.` : `Urgent: ${usd(need(state, id))} still needed for families on the ground.`
+        : tr ? `Hedefe ulaşmak için ${usd(need(state, id))} kaldı.` : `${CATEGORIES[m.category].label}: ${usd(need(state, id))} left to reach the goal.`,
     };
   });
   return {
     budget,
     allocations,
     mode: "rules",
-    reply: `Here is a split of ${usd(budget)} across ${allocations.length} campaign${allocations.length > 1 ? "s" : ""}. Adjust any amount, then approve once in your wallet.`,
+    reply: tr ? `${usd(budget)} için ${allocations.length} kampanyaya bir dağılım önerdim. İstediğin tutarı değiştir, sonra cüzdanında tek seferde onayla.` : `Here is a split of ${usd(budget)} across ${allocations.length} campaign${allocations.length > 1 ? "s" : ""}. Adjust any amount, then approve once in your wallet.`,
   };
 }
 
@@ -80,8 +81,8 @@ Only suggest campaigns from the list you are given. Never exceed the donor's bud
 Prefer urgent campaigns and campaigns far from their goal when the donor's wish is broad. Explain each pick in one short line with a number.
 You only suggest; the donor confirms in their own wallet. Do not give religious, legal, tax or financial advice.`;
 
-export async function planDonation(text: string, state: ChainState | null): Promise<Plan> {
-  const fallback = rulePlan(text, state);
+export async function planDonation(text: string, state: ChainState | null, lang: "en" | "tr" = "en"): Promise<Plan> {
+  const fallback = rulePlan(text, state, lang);
   if (!process.env.ANTHROPIC_API_KEY) return fallback;
   try {
     const list = CAMPAIGNS.map((m) => {
@@ -93,7 +94,7 @@ export async function planDonation(text: string, state: ChainState | null): Prom
       model: "claude-opus-5-5",
       max_tokens: 4000,
       output_config: { effort: "low", format: zodOutputFormat(PlanSchema) },
-      system: SYSTEM,
+      system: SYSTEM + (lang === "tr" ? "\nWrite the reply and every reason in Turkish." : ""),
       messages: [{ role: "user", content: `Campaigns:\n${list}\n\nDonor says: "${text.slice(0, 500)}"` }],
     });
     const p = res.stop_reason === "refusal" ? null : res.parsed_output;
