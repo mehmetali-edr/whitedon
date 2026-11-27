@@ -44,7 +44,8 @@ const LINES_BY_CAT: string[][] = [
 function ruleDraft(text: string): Draft {
   const category = CAT_WORDS.find(([re]) => re.test(text))?.[1] ?? 0;
   const people = Number(text.match(/(\d[\d,]*)\s*(famil|people|kids|children|students|dogs|animals|trees|saplings)/i)?.[1]?.replace(/,/g, "")) || 100;
-  const place = text.match(/\bin ([A-Z][\w-]+(?:,? [A-Z][\w-]+)?)/)?.[1] ?? "Türkiye";
+  const place = text.match(/\b(?:in|at|near|hit|hits)\s+([A-Z][\w-]+)/)?.[1] ?? "Türkiye";
+  const kind = /flood/i.test(text) ? "Flood relief" : /quake/i.test(text) ? "Earthquake relief" : /fire/i.test(text) ? "Wildfire relief" : CATEGORIES[category].label;
   const lines = LINES_BY_CAT[category].map((name) => {
     const p = prices.items.find((x) => x.name === name)!;
     const unit = Math.round(((p.min + p.max) / 2) * 100) / 100;
@@ -54,7 +55,7 @@ function ruleDraft(text: string): Draft {
   const goal = Math.ceil(lines.reduce((s, l) => s + l.qty * l.unit, 0) / 100) * 100;
   const urgent = category === 0 && /urgent|now|tonight|today|emergency|quake|flood/i.test(text);
   return {
-    title: `${CATEGORIES[category].label} in ${place.split(",")[0]}`.slice(0, 64),
+    title: `${kind} in ${place}`.slice(0, 64),
     category,
     urgent,
     goalUsd: goal,

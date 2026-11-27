@@ -257,3 +257,4 @@ a.x { color: var(--brand); font-weight: 600; }
 .step-num { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-weight: 800; background: var(--surface-2); }
 .step.done .step-num { background: var(--ok-bg); color: var(--ok); }
 .step.next .step-num, .step.running .step-num { background: var(--brand); color: #fff; }
+.badge > * { position: relative; z-index: 1; }

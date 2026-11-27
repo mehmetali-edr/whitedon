@@ -101,13 +101,13 @@ function Medal({ icon, progress, lit, level }: { icon: string; progress: number;
   const r = 46;
   const c = 2 * Math.PI * r;
   return (
-    <svg viewBox="0 0 120 120" width="120" height="120" style={{ justifySelf: "center" }} aria-hidden>
+    <svg viewBox="0 0 120 132" width="120" height="132" style={{ justifySelf: "center" }} aria-hidden>
       <circle cx="60" cy="60" r={r} fill="none" stroke="var(--line)" strokeWidth="7" />
       <circle cx="60" cy="60" r={r} fill="none" stroke="var(--tint)" strokeWidth="7" strokeLinecap="round"
         strokeDasharray={`${c * progress} ${c}`} transform="rotate(-90 60 60)" style={{ transition: "stroke-dasharray .8s" }} />
       <circle cx="60" cy="60" r="36" fill={lit ? "var(--tint)" : "var(--surface-2)"} opacity={lit ? 0.18 : 1} />
       <text x="60" y="70" textAnchor="middle" fontSize="30" style={{ filter: lit ? "none" : "grayscale(1)", opacity: lit ? 1 : 0.45 }}>{icon}</text>
-      {level && <text x="60" y="112" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--tint)">{level.toUpperCase()}</text>}
+      {level && <text x="60" y="128" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--tint)">{level.toUpperCase()}</text>}
     </svg>
   );
 }

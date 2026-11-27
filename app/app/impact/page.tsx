@@ -19,8 +19,17 @@ function impactFor(state: ChainState, wallet: string) {
       const share = c && c.raised > 0 ? d.amount / c.raised : 0;
       const invs = state.invoices.filter((i) => i.campaign === d.campaign);
       const paid = invs.filter((i) => i.status === "paid").map((i) => ({ inv: i, part: i.amount * share }));
-      const blocked = invs.filter((i) => i.status === "vetoed").map((i) => ({ inv: i, part: i.amount * share }));
       const used = paid.reduce((s, p) => s + p.part, 0);
+      // A vetoed invoice can be larger than the vault; never "protect" more than the gift still holds.
+      let room = Math.max(0, d.amount - used);
+      const blocked = invs
+        .filter((i) => i.status === "vetoed")
+        .map((i) => {
+          const part = Math.min(i.amount * share, room);
+          room -= part;
+          return { inv: i, part };
+        })
+        .filter((b) => b.part > 0);
       return { d, c, share, paid, blocked, used, waiting: Math.max(0, d.amount - used) };
     });
 }

@@ -84,6 +84,58 @@
       ]
     },
     {
+      "name": "claim_badge",
+      "docs": [
+        "Mints a soulbound badge for a cause category. Proof = one of the",
+        "donor's own Donation receipts to a campaign of that category.",
+        "A Badge is a PDA owned by this program: it has no transfer instruction,",
+        "so it can never be sold or moved to another wallet."
+      ],
+      "discriminator": [
+        111,
+        30,
+        18,
+        17,
+        228,
+        252,
+        239,
+        102
+      ],
+      "accounts": [
+        {
+          "name": "donor",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "donation"
+          ]
+        },
+        {
+          "name": "campaign",
+          "relations": [
+            "donation"
+          ]
+        },
+        {
+          "name": "donation"
+        },
+        {
+          "name": "badge",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "category",
+          "type": "u8"
+        }
+      ]
+    },
+    {
       "name": "create_campaign",
       "discriminator": [
         111,
@@ -470,6 +522,19 @@
   ],
   "accounts": [
     {
+      "name": "Badge",
+      "discriminator": [
+        40,
+        127,
+        162,
+        181,
+        177,
+        154,
+        1,
+        48
+      ]
+    },
+    {
       "name": "Campaign",
       "discriminator": [
         50,
@@ -584,9 +649,42 @@
       "code": 6014,
       "name": "ZakatNotEligible",
       "msg": "This campaign cannot receive zakat"
+    },
+    {
+      "code": 6015,
+      "name": "NotYourDonation",
+      "msg": "That donation receipt belongs to another wallet"
     }
   ],
   "types": [
+    {
+      "name": "Badge",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "category",
+            "type": "u8"
+          },
+          {
+            "name": "first_donation",
+            "type": "pubkey"
+          },
+          {
+            "name": "claimed_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
     {
       "name": "Campaign",
       "type": {
