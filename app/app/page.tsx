@@ -6,7 +6,7 @@ import { usd, short } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
 import { CampaignCard, Progress, ago, campaignName } from "@/components/Bits";
 import WalletCard from "@/components/WalletCard";
-import { CountUp, LiveTicker, money } from "@/components/Motion";
+import { ActivityFeed, CountUp, LiveTicker, money } from "@/components/Motion";
 
 export default function Home() {
   const { state, error } = useChain();
@@ -29,7 +29,8 @@ export default function Home() {
   const lastAudit = state?.invoices.filter((i) => i.note).sort((a, b) => (b.note!.at - a.note!.at))[0];
 
   return (
-    <>
+    <div className="home-wrap">
+      <div className="home-main">
       <div className="home-top">
         <section className="hero">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -151,7 +152,9 @@ export default function Home() {
         ))}
         {!state && <div className="note">Loading the ledger…</div>}
       </div>
-    </>
+      </div>
+      <ActivityFeed />
+    </div>
   );
 }
 

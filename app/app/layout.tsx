@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "./design-v2.css";
+import "./design-v3.css";
 import Providers from "@/components/Providers";
 import Shell from "@/components/Shell";
 import TranslateGuard from "@/components/TranslateGuard";

@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import DonationAssistant from "./DonationAssistant";
-import { Aurora } from "./Motion";
+import { Aurora, Manifesto } from "./Motion";
 import { setLang, useLang } from "@/lib/lang";
 import {
   IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark,
@@ -65,10 +65,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
-        <div className="side-card">
-          <b>Every dollar, traced</b>
-          Donations sit in an on-chain vault and only reach suppliers through audited, multi-signed invoices.
-        </div>
+        <Manifesto />
       </aside>
       <div className="main">
         <header className="top">

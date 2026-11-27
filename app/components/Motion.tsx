@@ -17,6 +17,76 @@ export function Aurora() {
   );
 }
 
+/** Closing piece at the bottom of the sidebar: the promise in one line + the money path. */
+export function Manifesto() {
+  return (
+    <div className="manifesto">
+      <span className="m-eyebrow">Our promise</span>
+      <p className="m-quote">
+        Kindness deserves <em>proof</em>, not promises.
+      </p>
+      <svg className="m-flow" viewBox="0 0 200 44" aria-hidden>
+        <path d="M14 22 H186" className="m-line" />
+        <path d="M14 22 H186" className="m-dash" />
+        {[
+          { x: 14, t: "Donor" },
+          { x: 100, t: "Vault" },
+          { x: 186, t: "Supplier" },
+        ].map((n) => (
+          <g key={n.t}>
+            <circle cx={n.x} cy={22} r={6} className="m-node" />
+            <text x={n.x} y={42} textAnchor="middle" className="m-label">{n.t}</text>
+          </g>
+        ))}
+        <text x={57} y={12} textAnchor="middle" className="m-step">receipt</text>
+        <text x={143} y={12} textAnchor="middle" className="m-step">audit + 2 of 3</text>
+      </svg>
+      <div className="m-foot">
+        <span className="sol-mark" aria-hidden />
+        Built on Solana · every step on chain
+      </div>
+    </div>
+  );
+}
+
+/** Third column on wide screens: the latest on-chain events as a timeline. */
+export function ActivityFeed() {
+  const { state } = useChain();
+  const items = state
+    ? [
+        ...state.donations.slice(0, 10).map((d) => ({ t: d.time, k: d.kind === "zakat" ? "zakat" : "in", title: `${usd(d.amount)} donated`, sub: campaignName(d.campaign), who: short(d.donor) })),
+        ...state.invoices.slice(0, 8).map((i) => ({
+          t: i.time,
+          k: i.status === "paid" ? "paid" : i.status === "vetoed" ? "veto" : i.aiHeld ? "held" : "pending",
+          title: i.status === "paid" ? `${usd(i.amount)} paid` : i.status === "vetoed" ? `${usd(i.amount)} vetoed` : i.aiHeld ? `Held by AI · risk ${i.aiScore}` : "Invoice submitted",
+          sub: i.description,
+          who: campaignName(i.campaign),
+        })),
+      ]
+        .sort((a, b) => b.t - a.t)
+        .slice(0, 9)
+    : [];
+  return (
+    <aside className="card activity">
+      <div className="row between" style={{ marginBottom: 6 }}>
+        <b>Live activity</b>
+        <span className="chip ok" translate="no"><span className="pulse" /> on chain</span>
+      </div>
+      {!state && [0, 1, 2, 3, 4].map((i) => <div key={i} className="act skeleton-line" />)}
+      {items.map((it, n) => (
+        <div className={`act ${it.k}`} key={n} style={{ animationDelay: `${n * 60}ms` }}>
+          <i />
+          <div style={{ minWidth: 0 }}>
+            <div className="act-title" translate="no">{it.title}</div>
+            <div className="act-sub">{it.sub}</div>
+            <div className="act-who">{it.who}</div>
+          </div>
+        </div>
+      ))}
+    </aside>
+  );
+}
+
 /** Animates from the previous value to `value` with an ease-out curve. */
 export function CountUp({ value, format = (n: number) => n.toLocaleString("en-US") }: { value: number; format?: (n: number) => string }) {
   const [shown, setShown] = useState(0);
@@ -36,7 +106,9 @@ export function CountUp({ value, format = (n: number) => n.toLocaleString("en-US
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [value]);
-  return <>{format(shown)}</>;
+  // translate="no": a page translator would freeze a copy of a mid-animation
+  // frame (e.g. a negative or partial number) while React keeps counting.
+  return <span translate="no">{format(Math.max(0, shown))}</span>;
 }
 
 export const money = (n: number) => usd(Math.round(n));

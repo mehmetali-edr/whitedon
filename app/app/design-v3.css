@@ -1,0 +1,61 @@
+/* =====================================================================
+   DESIGN v3: full-width layout, live activity rail, sidebar manifesto.
+   ===================================================================== */
+
+/* use the whole screen */
+.page { max-width: none; padding: 8px clamp(20px, 2.4vw, 44px) 72px; }
+.home-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.home-main { min-width: 0; }
+.activity { display: none; }
+@media (min-width: 1560px) {
+  .home-wrap { grid-template-columns: minmax(0, 1fr) 340px; }
+  .activity { display: grid; gap: 4px; position: sticky; top: 92px; padding: 20px; max-height: calc(100vh - 112px); overflow: auto; scrollbar-width: none; }
+  .home-wrap .ticker { display: none; }
+}
+@media (min-width: 1900px) {
+  .home-wrap { grid-template-columns: minmax(0, 1fr) 380px; }
+  .home-top { grid-template-columns: minmax(0, 1fr) 380px; }
+}
+.cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+
+/* live activity rail */
+.act { display: grid; grid-template-columns: 14px 1fr; gap: 10px; padding: 10px 0; position: relative; animation: rise 0.5s var(--ease) both; }
+.act + .act { border-top: 1px dashed color-mix(in srgb, var(--line) 90%, transparent); }
+.act i { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; background: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 15%, transparent); }
+.act.paid i { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 15%, transparent); }
+.act.veto i, .act.held i { background: var(--bad); box-shadow: 0 0 0 4px color-mix(in srgb, var(--bad) 15%, transparent); }
+.act.zakat i { background: #d4a017; box-shadow: 0 0 0 4px rgba(212, 160, 23, 0.18); }
+.act.pending i { background: var(--warn); }
+.act-title { font-weight: 800; font-size: 14px; }
+.act-sub { font-size: 13px; color: var(--text); opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-who { font-size: 12px; color: var(--muted); }
+.skeleton-line { height: 46px; border-radius: 12px; background: linear-gradient(90deg, var(--surface-2), var(--surface), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+
+/* sidebar manifesto */
+.manifesto { margin-top: auto; position: relative; z-index: 1; padding: 18px 16px 14px; border-radius: 20px; color: #efe9ff;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.16); backdrop-filter: blur(8px); overflow: hidden; }
+.manifesto::before { content: ""; position: absolute; inset: -40% -20% auto auto; width: 180px; height: 180px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 184, 230, 0.45), transparent); animation: float 10s ease-in-out infinite alternate; pointer-events: none; }
+.m-eyebrow { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 800; color: #c9b6ff; }
+.m-quote { margin: 8px 0 10px; font-size: 19px; line-height: 1.22; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+.m-quote em { font-style: italic; font-family: Georgia, "Times New Roman", serif; font-weight: 600; background: linear-gradient(90deg, #ffd1f0, #c9b6ff); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 2px; }
+.m-flow { width: 100%; height: auto; display: block; overflow: visible; }
+.m-line { stroke: rgba(255, 255, 255, 0.22); stroke-width: 2; fill: none; }
+.m-dash { stroke: #fff; stroke-width: 2; fill: none; stroke-dasharray: 6 10; animation: flowdash 1.6s linear infinite; opacity: 0.85; }
+@keyframes flowdash { to { stroke-dashoffset: -32; } }
+.m-node { fill: #2a1663; stroke: #fff; stroke-width: 2; }
+.m-label { fill: #d9d0fb; font-size: 9px; font-weight: 700; }
+.m-step { fill: #b9a6f2; font-size: 8px; font-weight: 600; }
+.m-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: 11.5px; color: #cfc4f7; font-weight: 600; }
+.sol-mark { width: 16px; height: 12px; flex: none; background: linear-gradient(90deg, #9945ff, #14f195);
+  clip-path: polygon(15% 0, 100% 0, 85% 28%, 0 28%, 15% 36%, 100% 36%, 85% 64%, 0 64%, 15% 72%, 100% 72%, 85% 100%, 0 100%); }
+
+/* sidebar: tighter so the manifesto always fits */
+.side { gap: 2px; }
+.nav-group { padding-top: 12px; }
+@media (max-height: 820px) { .m-flow, .m-foot { display: none; } }
+
+/* headings across pages get a little more presence */
+.section-title h1 { letter-spacing: -0.035em; }
+.page > .section-title:first-child h1 { font-size: clamp(28px, 2.6vw, 38px) !important; }
