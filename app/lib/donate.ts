@@ -1,5 +1,5 @@
 "use client";
-// Builds the donate transaction in the browser; the user's wallet signs it.
+// Builds donate transactions in the browser; the user's wallet signs them.
 import { AnchorProvider } from "@anchor-lang/core";
 import { Connection, Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import {
@@ -9,33 +9,47 @@ import {
 } from "@solana/spl-token";
 import { MINT, campaignPda, donationPda, getProgram, toUnits, vaultPda } from "./chain";
 
-export async function buildDonateTx(conn: Connection, donor: PublicKey, campaignId: number, amountUsd: number) {
-  const readOnly = {
+export type Gift = { campaignId: number; amount: number };
+export const KIND = { gift: 0, zakat: 1 } as const;
+
+function readOnlyProgram(conn: Connection) {
+  const wallet = {
     publicKey: Keypair.generate().publicKey,
     signTransaction: async <T,>(t: T) => t,
     signAllTransactions: async <T,>(t: T[]) => t,
   };
-  const program = getProgram(new AnchorProvider(conn, readOnly, {}));
-  const campaign = campaignPda(campaignId);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const c: any = await program.account.campaign.fetch(campaign);
+  return getProgram(new AnchorProvider(conn, wallet, {}));
+}
+
+/** One transaction, one wallet approval, one receipt per campaign. */
+export async function buildDonateTx(conn: Connection, donor: PublicKey, gifts: Gift[], kind: number = KIND.gift) {
+  const merged = new Map<number, number>();
+  for (const g of gifts) if (g.amount > 0) merged.set(g.campaignId, (merged.get(g.campaignId) ?? 0) + g.amount);
+  if (!merged.size) throw new Error("Choose at least one amount");
+
+  const program = readOnlyProgram(conn);
   const donorToken = getAssociatedTokenAddressSync(MINT, donor);
-  const tx = new Transaction()
-    .add(createAssociatedTokenAccountIdempotentInstruction(donor, donorToken, donor, MINT))
-    .add(
+  const tx = new Transaction().add(createAssociatedTokenAccountIdempotentInstruction(donor, donorToken, donor, MINT));
+  const ids = [...merged.keys()];
+  const campaigns = ids.map(campaignPda);
+  const states = await program.account.campaign.fetchMultiple(campaigns);
+  for (let i = 0; i < ids.length; i++) {
+    const campaign = campaigns[i];
+    tx.add(
       await program.methods
-        .donate(toUnits(amountUsd))
+        .donate(toUnits(merged.get(ids[i])!), kind)
         .accounts({
           donor,
           campaign,
           mint: MINT,
           vault: vaultPda(campaign),
           donorToken,
-          donation: donationPda(campaign, c.donationCount.toNumber()),
+          donation: donationPda(campaign, states[i].donationCount.toNumber()),
           tokenProgram: TOKEN_PROGRAM_ID,
         })
         .instruction()
     );
+  }
   return tx;
 }
 

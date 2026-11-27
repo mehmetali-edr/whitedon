@@ -131,8 +131,10 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState): Promise
     score: rules.score,
     hold: rules.hold,
     verdict: rules.hold
-      ? `Held: ${rules.reasons[0]}`
-      : `Looks fair. ${rules.reasons[0] ?? ""}`.trim(),
+      ? rules.ref && rules.line && rules.line.unit > rules.ref.max
+        ? `${rules.ref.name} is priced ${Math.round((rules.line.unit / rules.ref.max - 1) * 100)}% above market. Held until every signer approves.`
+        : "This invoice needs a closer look. Held until every signer approves."
+      : "Priced within the fair range. Normal signer threshold applies.",
     reasons: rules.reasons,
     mode: "rules",
     at: Date.now(),

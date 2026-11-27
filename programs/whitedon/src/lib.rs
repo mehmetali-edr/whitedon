@@ -62,12 +62,20 @@ pub mod whitedon {
         c.title = title;
         c.created_at = Clock::get()?.unix_timestamp;
         c.bump = ctx.bumps.campaign;
+        c.zakat_raised = 0;
         Ok(())
     }
 
     /// Donor -> vault. Writes a public Donation receipt (the open ledger).
-    pub fn donate(ctx: Context<Donate>, amount: u64) -> Result<()> {
+    /// `kind`: 0 = general gift, 1 = zakat. Zakat is only accepted by
+    /// campaigns whose category serves eligible recipients (disaster relief
+    /// for people in need, scholarships for students in need).
+    pub fn donate(ctx: Context<Donate>, amount: u64, kind: u8) -> Result<()> {
         require!(amount > 0, WdError::ZeroAmount);
+        require!(kind <= KIND_ZAKAT, WdError::BadKind);
+        if kind == KIND_ZAKAT {
+            require!(zakat_eligible(ctx.accounts.campaign.category), WdError::ZakatNotEligible);
+        }
         let decimals = ctx.accounts.mint.decimals;
         token_interface::transfer_checked(
             CpiContext::new(
@@ -91,8 +99,12 @@ pub mod whitedon {
         d.index = c.donation_count;
         d.created_at = Clock::get()?.unix_timestamp;
         d.bump = ctx.bumps.donation;
+        d.kind = kind;
 
         c.raised = c.raised.checked_add(amount).ok_or(WdError::Overflow)?;
+        if kind == KIND_ZAKAT {
+            c.zakat_raised = c.zakat_raised.checked_add(amount).ok_or(WdError::Overflow)?;
+        }
         c.donation_count += 1;
         Ok(())
     }
@@ -200,6 +212,13 @@ pub mod whitedon {
     }
 }
 
+pub const KIND_ZAKAT: u8 = 1;
+
+/// Categories that may receive zakat: 0 disaster relief, 5 scholarships.
+pub fn zakat_eligible(category: u8) -> bool {
+    category == 0 || category == 5
+}
+
 fn signer_index(c: &Campaign, key: &Pubkey) -> Result<usize> {
     c.signers.iter().position(|s| s == key).ok_or(error!(WdError::NotASigner))
 }
@@ -229,6 +248,8 @@ pub struct Campaign {
     pub title: String,
     pub created_at: i64,
     pub bump: u8,
+    /// Appended in v2: part of `raised` that came in as zakat.
+    pub zakat_raised: u64,
 }
 
 #[account]
@@ -240,6 +261,8 @@ pub struct Donation {
     pub index: u64,
     pub created_at: i64,
     pub bump: u8,
+    /// Appended in v2: 0 general, 1 zakat.
+    pub kind: u8,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, InitSpace)]
@@ -388,4 +411,8 @@ pub enum WdError {
     NotEnoughApprovals,
     #[msg("Vault balance is too low")]
     InsufficientFunds,
+    #[msg("Donation kind must be 0 (gift) or 1 (zakat)")]
+    BadKind,
+    #[msg("This campaign cannot receive zakat")]
+    ZakatNotEligible,
 }

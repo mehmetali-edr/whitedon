@@ -123,7 +123,7 @@ function DonateBox({ campaignId, title }: { campaignId: number; title: string })
     setBusy(true);
     setResult(null);
     try {
-      const tx = await buildDonateTx(connection, publicKey, campaignId, amount);
+      const tx = await buildDonateTx(connection, publicKey, [{ campaignId, amount }]);
       const sig = await sendTransaction(tx, connection);
       await connection.confirmTransaction(sig, "confirmed");
       setResult({ ok: true, text: `Thank you! ${usd(amount)} is now in the vault for ${title}.`, sig });

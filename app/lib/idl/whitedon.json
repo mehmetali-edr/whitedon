@@ -199,7 +199,10 @@
     {
       "name": "donate",
       "docs": [
-        "Donor -> vault. Writes a public Donation receipt (the open ledger)."
+        "Donor -> vault. Writes a public Donation receipt (the open ledger).",
+        "`kind`: 0 = general gift, 1 = zakat. Zakat is only accepted by",
+        "campaigns whose category serves eligible recipients (disaster relief",
+        "for people in need, scholarships for students in need)."
       ],
       "discriminator": [
         121,
@@ -280,6 +283,10 @@
         {
           "name": "amount",
           "type": "u64"
+        },
+        {
+          "name": "kind",
+          "type": "u8"
         }
       ]
     },
@@ -567,6 +574,16 @@
       "code": 6012,
       "name": "InsufficientFunds",
       "msg": "Vault balance is too low"
+    },
+    {
+      "code": 6013,
+      "name": "BadKind",
+      "msg": "Donation kind must be 0 (gift) or 1 (zakat)"
+    },
+    {
+      "code": 6014,
+      "name": "ZakatNotEligible",
+      "msg": "This campaign cannot receive zakat"
     }
   ],
   "types": [
@@ -647,6 +664,13 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "zakat_raised",
+            "docs": [
+              "Appended in v2: part of `raised` that came in as zakat."
+            ],
+            "type": "u64"
           }
         ]
       }
@@ -678,6 +702,13 @@
           },
           {
             "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "kind",
+            "docs": [
+              "Appended in v2: 0 general, 1 zakat."
+            ],
             "type": "u8"
           }
         ]

@@ -88,9 +88,22 @@ function withNotes(s: ChainState): ChainState {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** Donation receipts from before v2 are one byte shorter (no `kind`); pad them. */
+async function allDonations(p: any) {
+  const disc = p.coder.accounts.memcmp("donation");
+  const raw = await conn.getProgramAccounts(p.programId, { filters: [{ memcmp: { offset: 0, bytes: disc.bytes } }] });
+  return raw.flatMap(({ pubkey, account }) => {
+    try {
+      return [{ publicKey: pubkey, account: p.coder.accounts.decode("donation", Buffer.concat([account.data, Buffer.alloc(1)])) }];
+    } catch {
+      return [];
+    }
+  });
+}
+
 async function fetchState(): Promise<ChainState> {
   const p = reader();
-  const [cs, ds, is] = await Promise.all([p.account.campaign.all(), p.account.donation.all(), p.account.invoice.all()]);
+  const [cs, ds, is] = await Promise.all([p.account.campaign.all(), allDonations(p), p.account.invoice.all()]);
   const idByPda = new Map<string, number>();
   const campaigns: CampaignView[] = cs.map(({ publicKey, account: a }: any) => {
     idByPda.set(publicKey.toBase58(), a.id.toNumber());
@@ -109,6 +122,7 @@ async function fetchState(): Promise<ChainState> {
       signers: a.signers.map((s: PublicKey) => s.toBase58()),
       threshold: a.threshold,
       auditor: a.auditor.toBase58(),
+      zakatRaised: a.zakatRaised ? fromUnits(a.zakatRaised) : 0,
     };
   });
   const donations: DonationView[] = ds
@@ -119,6 +133,7 @@ async function fetchState(): Promise<ChainState> {
       amount: fromUnits(a.amount),
       index: a.index.toNumber(),
       time: a.createdAt.toNumber(),
+      kind: a.kind === 1 ? ("zakat" as const) : ("gift" as const),
     }))
     .sort((x: DonationView, y: DonationView) => y.time - x.time);
   const invoices: InvoiceView[] = is

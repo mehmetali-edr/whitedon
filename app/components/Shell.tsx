@@ -3,7 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark } from "./Icons";
+import DonationAssistant from "./DonationAssistant";
+import { IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark } from "./Icons";
 
 const WalletMultiButton = dynamic(
   async () => (await import("@solana/wallet-adapter-react-ui")).WalletMultiButton,
@@ -15,6 +16,7 @@ const NAV = [
   { href: "/#campaigns", label: "Campaigns", icon: IconHeart },
   { href: "/ledger", label: "Open ledger", icon: IconLedger },
   { href: "/review", label: "Invoice review", icon: IconShield },
+  { href: "/zakat", label: "Zakat", icon: IconMoonStar },
 ];
 
 export default function Shell({ children }: { children: ReactNode }) {
@@ -80,6 +82,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           </Link>
         ))}
       </nav>
+      <DonationAssistant />
     </div>
   );
 }

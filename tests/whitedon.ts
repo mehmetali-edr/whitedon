@@ -76,7 +76,7 @@ describe("whitedon", () => {
 
   it("takes a donation and writes a receipt", async () => {
     await program.methods
-      .donate(new BN(1000e6))
+      .donate(new BN(1000e6), 0)
       .accounts({ donor: donor.publicKey, campaign, mint, vault, donorToken: donorAta, tokenProgram: TOKEN_PROGRAM_ID })
       .signers([donor])
       .rpc();
@@ -146,6 +146,36 @@ describe("whitedon", () => {
     await expectErr(
       program.methods.approve().accounts({ signer: donor.publicKey, campaign, invoice: invoicePda(h3) }).signers([donor]).rpc(),
       "NotASigner"
+    );
+  });
+
+  it("zakat only goes to eligible categories", async () => {
+    // campaign 1 is disaster relief: zakat accepted and tracked
+    await program.methods
+      .donate(new BN(50e6), 1)
+      .accounts({ donor: donor.publicKey, campaign, mint, vault, donorToken: donorAta, tokenProgram: TOKEN_PROGRAM_ID })
+      .signers([donor])
+      .rpc();
+    const c: any = await program.account.campaign.fetch(campaign);
+    expect(c.zakatRaised.toNumber()).to.eq(50e6);
+    const ds: any[] = await program.account.donation.all();
+    expect(ds.some((d) => d.account.kind === 1)).to.eq(true);
+
+    // a library campaign (category 1) refuses zakat
+    const id2 = new BN(2);
+    const [lib] = PublicKey.findProgramAddressSync([Buffer.from("campaign"), id2.toArrayLike(Buffer, "le", 8)], program.programId);
+    const [libVault] = PublicKey.findProgramAddressSync([Buffer.from("vault"), lib.toBuffer()], program.programId);
+    await program.methods
+      .createCampaign(id2, 1, false, new BN(1000e6), "Library", signers.map((s) => s.publicKey), 2, auditor.publicKey)
+      .accounts({ authority: payer.publicKey, mint, tokenProgram: TOKEN_PROGRAM_ID })
+      .rpc();
+    await expectErr(
+      program.methods
+        .donate(new BN(10e6), 1)
+        .accounts({ donor: donor.publicKey, campaign: lib, mint, vault: libVault, donorToken: donorAta, tokenProgram: TOKEN_PROGRAM_ID })
+        .signers([donor])
+        .rpc(),
+      "ZakatNotEligible"
     );
   });
 });

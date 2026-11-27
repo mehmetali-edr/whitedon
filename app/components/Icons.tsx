@@ -28,3 +28,6 @@ export const LogoMark = ({ size = 20 }: { size?: number }) => (
     <path d="M14 10c2 0 4 1 6 3-3 0-5 1-6 4" />
   </svg>
 );
+export const IconMoonStar = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M19 15.5A8 8 0 1 1 10.5 4a6.5 6.5 0 0 0 8.5 11.5Z" /><path d="m17 4 .8 1.7L19.5 6.5l-1.7.8L17 9l-.8-1.7-1.7-.8 1.7-.8Z" /></svg>
+);
