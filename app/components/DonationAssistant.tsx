@@ -4,7 +4,7 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { metaById } from "@/lib/catalog";
 import { usd } from "@/lib/chain";
-import { buildDonateTx } from "@/lib/donate";
+import { buildDonateTx, preflight } from "@/lib/donate";
 import { programError } from "@/lib/errors";
 import { refreshChain } from "@/lib/useChain";
 import { TxLink } from "./Bits";
@@ -12,7 +12,7 @@ import { TxLink } from "./Bits";
 type Allocation = { campaignId: number; amount: number; reason: string };
 type Msg =
   | { role: "user"; text: string }
-  | { role: "bot"; text: string; plan?: Allocation[]; mode?: string; sig?: string; error?: boolean };
+  | { role: "bot"; text: string; plan?: Allocation[]; mode?: string; sig?: string; error?: boolean; faucet?: boolean };
 
 const STARTERS = [
   "I have $100. Send it where it's needed most.",
@@ -63,14 +63,34 @@ export default function DonationAssistant() {
     if (!publicKey) return setVisible(true);
     setBusy(true);
     try {
+      const total = plan.reduce((s, a) => s + a.amount, 0);
       const tx = await buildDonateTx(connection, publicKey, plan);
+      const problem = await preflight(connection, tx, publicKey, total);
+      if (problem) {
+        setMsgs((m) => [...m, { role: "bot", text: problem.reason, error: true, faucet: problem.faucet }]);
+        return;
+      }
       const sig = await sendTransaction(tx, connection);
       await connection.confirmTransaction(sig, "confirmed");
-      const total = plan.reduce((s, a) => s + a.amount, 0);
       setMsgs((m) => [...m, { role: "bot", text: `Done! ${usd(total)} went to ${plan.filter((a) => a.amount > 0).length} campaigns in one transaction. Each one has a public receipt.`, sig }]);
       refreshChain();
     } catch (e) {
       setMsgs((m) => [...m, { role: "bot", text: programError(e), error: true }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function topUp() {
+    if (!publicKey) return setVisible(true);
+    setBusy(true);
+    try {
+      const r = await fetch("/api/faucet", { method: "POST", body: JSON.stringify({ wallet: publicKey.toBase58() }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      setMsgs((m) => [...m, { role: "bot", text: "Added 500 test dollars and a little SOL for fees. Press the donate button above again.", sig: j.sig }]);
+    } catch (e) {
+      setMsgs((m) => [...m, { role: "bot", text: (e as Error).message, error: true }]);
     } finally {
       setBusy(false);
     }
@@ -91,6 +111,9 @@ export default function DonationAssistant() {
             {msgs.map((m, i) => (
               <div key={i} className={`bubble ${m.role} ${m.role === "bot" && m.error ? "err" : ""}`}>
                 <div>{m.text} {m.role === "bot" && m.sig && <TxLink sig={m.sig} />}</div>
+                {m.role === "bot" && m.faucet && (
+                  <button className="btn sm" style={{ marginTop: 8 }} disabled={busy} onClick={topUp}>Get 500 test dollars</button>
+                )}
                 {m.role === "bot" && m.plan && (
                   <div className="plan">
                     {m.plan.map((a) => {

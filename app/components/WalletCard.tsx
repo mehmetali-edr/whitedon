@@ -55,6 +55,9 @@ export default function WalletCard() {
         <button className="btn white" onClick={() => setVisible(true)}>Connect Phantom</button>
       )}
       {msg && <div className="muted" style={{ fontSize: 13 }}>{msg}</div>}
+      <div className="muted" style={{ fontSize: 12 }}>
+        Phantom must be on devnet: Settings → Developer Settings → Testnet Mode → Solana Devnet.
+      </div>
     </div>
   );
 }

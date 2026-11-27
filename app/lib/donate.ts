@@ -1,7 +1,7 @@
 "use client";
 // Builds donate transactions in the browser; the user's wallet signs them.
 import { AnchorProvider } from "@anchor-lang/core";
-import { Connection, Keypair, PublicKey, Transaction } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey, Transaction, VersionedTransaction } from "@solana/web3.js";
 import {
   TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
@@ -51,6 +51,27 @@ export async function buildDonateTx(conn: Connection, donor: PublicKey, gifts: G
     );
   }
   return tx;
+}
+
+/**
+ * Checks a donate transaction before the wallet sees it, so the donor gets a
+ * plain reason instead of Phantom's "could not be simulated" warning.
+ * Returns null when it is safe to send.
+ */
+export async function preflight(conn: Connection, tx: Transaction, payer: PublicKey, needUsd: number): Promise<{ reason: string; faucet?: boolean } | null> {
+  const [sol, usdBal] = await Promise.all([conn.getBalance(payer), tokenBalance(conn, payer)]);
+  if (sol < 3_000_000) return { reason: "Your wallet needs a little devnet SOL for network fees.", faucet: true };
+  if (usdBal + 1e-9 < needUsd)
+    return { reason: `You have $${usdBal.toFixed(2)} in test dollars and this gift needs $${needUsd.toFixed(2)}.`, faucet: true };
+  tx.feePayer = payer;
+  tx.recentBlockhash = (await conn.getLatestBlockhash()).blockhash;
+  const sim = await conn.simulateTransaction(new VersionedTransaction(tx.compileMessage()), { sigVerify: false, replaceRecentBlockhash: true });
+  if (sim.value.err) {
+    const logs = (sim.value.logs ?? []).join("\n");
+    const m = logs.match(/Error Message: ([^.\n]+)/);
+    return { reason: m ? m[1] + "." : "The transaction would fail on devnet. Please refresh the page and try again." };
+  }
+  return null;
 }
 
 export async function tokenBalance(conn: Connection, owner: PublicKey) {

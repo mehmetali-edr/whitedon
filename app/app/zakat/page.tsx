@@ -6,7 +6,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CAMPAIGNS, CATEGORIES } from "@/lib/catalog";
 import { usd } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
-import { KIND, buildDonateTx } from "@/lib/donate";
+import { KIND, buildDonateTx, preflight } from "@/lib/donate";
 import { programError } from "@/lib/errors";
 import { TxLink } from "@/components/Bits";
 
@@ -58,6 +58,8 @@ export default function Zakat() {
     setResult(null);
     try {
       const tx = await buildDonateTx(connection, publicKey, plan, KIND.zakat);
+      const problem = await preflight(connection, tx, publicKey, planTotal);
+      if (problem) return setResult({ ok: false, text: problem.reason + (problem.faucet ? " Get test dollars from the wallet card on the home page first." : "") });
       const sig = await sendTransaction(tx, connection);
       await connection.confirmTransaction(sig, "confirmed");
       setResult({ ok: true, text: `Your zakat of ${usd(planTotal)} is recorded on chain as zakat, kept separate from general gifts.`, sig });

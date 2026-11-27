@@ -6,7 +6,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CATEGORIES, SIGNER_ROLES, metaBySlug } from "@/lib/catalog";
 import { requiredApprovals, short, usd } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
-import { buildDonateTx } from "@/lib/donate";
+import { buildDonateTx, preflight } from "@/lib/donate";
 import { programError } from "@/lib/errors";
 import { AddrLink, Progress, StatusChip, TxLink, ago } from "@/components/Bits";
 import { useTokenBalance } from "@/components/WalletCard";
@@ -124,6 +124,8 @@ function DonateBox({ campaignId, title }: { campaignId: number; title: string })
     setResult(null);
     try {
       const tx = await buildDonateTx(connection, publicKey, [{ campaignId, amount }]);
+      const problem = await preflight(connection, tx, publicKey, amount);
+      if (problem) return setResult({ ok: false, text: problem.reason + (problem.faucet ? " Use “Get test dollars” below." : "") });
       const sig = await sendTransaction(tx, connection);
       await connection.confirmTransaction(sig, "confirmed");
       setResult({ ok: true, text: `Thank you! ${usd(amount)} is now in the vault for ${title}.`, sig });
