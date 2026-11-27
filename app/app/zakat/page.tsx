@@ -74,7 +74,7 @@ export default function Zakat() {
 
   return (
     <>
-      <div className="section-title" style={{ marginTop: 12 }}>
+      <div className="section-title page-hero">
         <div>
           <span className="eyebrow">Zakat</span>
           <h1 style={{ fontSize: 30 }}>Calculate and pay zakat, tracked on chain</h1>

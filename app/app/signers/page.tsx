@@ -41,7 +41,7 @@ export default function Signers() {
 
   return (
     <>
-      <div className="section-title" style={{ marginTop: 12 }}>
+      <div className="section-title page-hero">
         <div>
           <span className="eyebrow">Signer panel</span>
           <h1 style={{ fontSize: 30 }}>Sign as one of the vault keyholders</h1>

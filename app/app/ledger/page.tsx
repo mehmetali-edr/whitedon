@@ -54,7 +54,7 @@ export default function Ledger() {
 
   return (
     <>
-      <div className="section-title" style={{ marginTop: 12 }}>
+      <div className="section-title page-hero">
         <div>
           <span className="eyebrow">Open ledger</span>
           <h1 style={{ fontSize: 30 }}>Every dollar in, every dollar out</h1>

@@ -73,7 +73,7 @@ export default function Demo() {
 
   return (
     <>
-      <div className="section-title" style={{ marginTop: 12 }}>
+      <div className="section-title page-hero">
         <div>
           <span className="eyebrow">Demo mode</span>
           <h1 style={{ fontSize: 30 }}>The whole story in six real transactions</h1>

@@ -40,7 +40,7 @@ export default function Review() {
 
   return (
     <>
-      <div className="section-title" style={{ marginTop: 12 }}>
+      <div className="section-title page-hero">
         <div>
           <span className="eyebrow">Invoice review</span>
           <h1 style={{ fontSize: 30 }}>Nothing is paid until it passes here</h1>

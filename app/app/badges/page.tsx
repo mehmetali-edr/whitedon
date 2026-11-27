@@ -52,7 +52,7 @@ export default function Badges() {
 
   return (
     <>
-      <div className="section-title" style={{ marginTop: 12 }}>
+      <div className="section-title page-hero">
         <div>
           <span className="eyebrow">Badges</span>
           <h1 style={{ fontSize: 30 }}>Living badges, earned on chain</h1>

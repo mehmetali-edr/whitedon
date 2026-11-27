@@ -47,7 +47,7 @@ export default function Impact() {
 
   return (
     <>
-      <div className="section-title" style={{ marginTop: 12 }}>
+      <div className="section-title page-hero">
         <div>
           <span className="eyebrow">My donations</span>
           <h1 style={{ fontSize: 30 }}>Where your money went</h1>
