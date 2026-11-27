@@ -6,6 +6,7 @@ import { usd, short } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
 import { CampaignCard, Progress, ago, campaignName } from "@/components/Bits";
 import WalletCard from "@/components/WalletCard";
+import { CountUp, LiveTicker, money } from "@/components/Motion";
 
 export default function Home() {
   const { state, error } = useChain();
@@ -32,27 +33,29 @@ export default function Home() {
       <div className="home-top">
         <section className="hero">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={HERO_PHOTO} alt="" />
-          <span className="eyebrow" style={{ color: "#cdbdff" }}>Transparent giving on Solana</span>
-          <h1 style={{ marginTop: 10 }}>Give once. See exactly where every dollar went.</h1>
+          <img src={HERO_PHOTO} alt="" className="kenburns" />
+          <span className="hero-badge"><span className="pulse" /> Transparent giving on Solana</span>
+          <h1 style={{ marginTop: 14 }}>
+            Give once. See exactly <span className="glow-text">where every dollar went.</span>
+          </h1>
           <p>
             Donations wait in an on-chain vault. Suppliers are paid only after an AI Auditor reviews the invoice and
             independent signers approve it. Anyone can check the ledger.
           </p>
           <div className="row wrap">
-            <Link href={`/campaign/${urgent.slug}`} className="btn white">Donate to urgent relief</Link>
-            <Link href="/ledger" className="btn" style={{ background: "rgba(255,255,255,.16)" }}>Open the ledger</Link>
+            <Link href={`/campaign/${urgent.slug}`} className="btn white">Donate to urgent relief →</Link>
+            <Link href="/ledger" className="btn glass">Open the ledger</Link>
           </div>
           <div className="hero-stats">
-            <div><b>{usd(totals.raised)}</b><span>raised on chain</span></div>
-            <div><b>{usd(totals.spent)}</b><span>paid to verified suppliers</span></div>
-            <div><b>{totals.donors}</b><span>donor wallets</span></div>
-            <div><b>{totals.held}</b><span>invoices held by AI</span></div>
+            <div><b>{state ? <CountUp value={totals.raised} format={money} /> : "—"}</b><span>raised on chain</span></div>
+            <div><b>{state ? <CountUp value={totals.spent} format={money} /> : "—"}</b><span>paid to verified suppliers</span></div>
+            <div><b>{state ? <CountUp value={totals.donors} format={(n) => String(Math.round(n))} /> : "—"}</b><span>donor wallets</span></div>
+            <div><b>{state ? <CountUp value={totals.held} format={(n) => String(Math.round(n))} /> : "—"}</b><span>invoices held by AI</span></div>
           </div>
         </section>
         <div className="stack">
           <WalletCard />
-          <Link href="/review" className="card pad grid" style={{ gap: 10 }}>
+          <Link href="/review" className="card pad grid agent-card" style={{ gap: 10 }}>
             <div className="row" style={{ gap: 10 }}>
               <span className="pulse" />
               <b>AI Auditor is watching</b>
@@ -71,6 +74,8 @@ export default function Home() {
           </Link>
         </div>
       </div>
+
+      <LiveTicker />
 
       {error && !state && <div className="card pad" style={{ marginTop: 20 }}>Could not reach Solana devnet: {error}</div>}
 

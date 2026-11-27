@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import DonationAssistant from "./DonationAssistant";
+import { Aurora } from "./Motion";
 import {
   IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark,
   IconWallet, IconMedal, IconPen, IconSpark, IconPlay,
@@ -47,6 +48,7 @@ export default function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="shell">
+      <Aurora />
       <aside className="side">
         <Link href="/" className="brand">
           <span className="brand-mark"><LogoMark /></span> WhiteDon
@@ -85,7 +87,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <WalletMultiButton />
           </div>
         </header>
-        <main className="page">{children}</main>
+        <main className="page" key={path}>{children}</main>
       </div>
       <nav className="tabbar">
         {NAV.filter((n) => n.tab).map(({ href, tab, icon: I }) => (
