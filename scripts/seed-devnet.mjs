@@ -8,7 +8,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import anchorPkg from "@anchor-lang/core";
-import spl from "@solana/spl-token";
+import * as spl from "@solana/spl-token";
 import web3 from "@solana/web3.js";
 
 const { AnchorProvider, Program, BN, Wallet } = anchorPkg;
@@ -107,14 +107,14 @@ const existing = fs.existsSync(CFG_PATH) ? JSON.parse(fs.readFileSync(CFG_PATH, 
 await fund(org, 0.3);
 for (const d of donors) await fund(d, 0.02);
 
-let mint = existing.mint && existing.programId === IDL.address ? new PublicKey(existing.mint) : null;
+let mint = existing.mint && existing.mint !== "11111111111111111111111111111111" && existing.programId === IDL.address ? new PublicKey(existing.mint) : null;
 if (!mint) {
   mint = await spl.createMint(conn, org, org.publicKey, null, 6);
   console.log("  ✓ mint", mint.toBase58());
 }
 const cfg = {
   cluster: "devnet",
-  rpc: RPC,
+  rpc: "https://api.devnet.solana.com", // public default; private RPC goes in app/.env.local
   programId: IDL.address,
   mint: mint.toBase58(),
   token: "tUSD",

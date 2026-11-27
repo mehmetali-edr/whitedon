@@ -2,10 +2,18 @@
   "cluster": "devnet",
   "rpc": "https://api.devnet.solana.com",
   "programId": "Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu",
-  "mint": "11111111111111111111111111111111",
+  "mint": "3bB2dB3uXeFDqUxXV9FkMK9vr5y54bhxEnbVojhxRLug",
   "token": "tUSD",
-  "org": "11111111111111111111111111111111",
-  "auditor": "11111111111111111111111111111111",
-  "signers": [],
-  "suppliers": []
+  "org": "4kzHUqtNsLr6afNvERXTmAiDXywppuRhN9fahY9jErVz",
+  "auditor": "FFJ4yWhrkjhzKfEco1ZjYDMky4bCh82KCBLwEumjcAqA",
+  "signers": [
+    "8R6gfWqrBTz7HK9R6C71UL4194Eztr8uA5secKtdv4c2",
+    "CCTzwYwRFoUSQeyap8MrYeYKUJxwHZThaRoypPJmCBCz",
+    "74yqKDbpi9mrpYEWxKEi9cTczzsYZCuMBZCZ78ef3Fwu"
+  ],
+  "suppliers": [
+    "GNmYQvYVFmsEPauP6Ekr4J3uzLs68SqmbLirNw9N1Ugk",
+    "GrrwTibBhk1oN1cphqS4z5D3syiZ1kk3JaivfWCHsLRB",
+    "DYiiYDA1pXQhjo9kp2iZvwfLm95M2dMF4itnFYUxNEQq"
+  ]
 }
