@@ -4,6 +4,7 @@ import "./globals.css";
 import "./design-v2.css";
 import Providers from "@/components/Providers";
 import Shell from "@/components/Shell";
+import TranslateGuard from "@/components/TranslateGuard";
 
 const sans = Plus_Jakarta_Sans({ variable: "--font-sans", subsets: ["latin"] });
 const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"] });
@@ -15,11 +16,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" translate="no" data-theme="light" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" data-theme="light" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
       <head>
-        <meta name="google" content="notranslate" />
+        <TranslateGuard />
       </head>
-      <body className="notranslate">
+      <body>
         <Providers>
           <Shell>{children}</Shell>
         </Providers>
