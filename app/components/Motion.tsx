@@ -52,10 +52,19 @@ export function Manifesto() {
 /** Third column on wide screens: the latest on-chain events as a timeline. */
 export function ActivityFeed() {
   const { state } = useChain();
+  // re-render every second so "12s ago" keeps ticking
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now() / 1000), 1000);
+    return () => clearInterval(id);
+  }, []);
+  // remember which events were already on screen, to flash the new ones
+  const seen = useRef<Set<string> | null>(null);
   const items = state
     ? [
-        ...state.donations.slice(0, 10).map((d) => ({ t: d.time, k: d.kind === "zakat" ? "zakat" : "in", title: `${usd(d.amount)} donated`, sub: campaignName(d.campaign), who: short(d.donor) })),
-        ...state.invoices.slice(0, 8).map((i) => ({
+        ...state.donations.slice(0, 14).map((d) => ({ id: d.pda, t: d.time, k: d.kind === "zakat" ? "zakat" : "in", title: `${usd(d.amount)} donated`, sub: campaignName(d.campaign), who: short(d.donor) })),
+        ...state.invoices.slice(0, 10).map((i) => ({
+          id: i.pda + i.status + i.approvals.length,
           t: i.time,
           k: i.status === "paid" ? "paid" : i.status === "vetoed" ? "veto" : i.aiHeld ? "held" : "pending",
           title: i.status === "paid" ? `${usd(i.amount)} paid` : i.status === "vetoed" ? `${usd(i.amount)} vetoed` : i.aiHeld ? `Held by AI · risk ${i.aiScore}` : "Invoice submitted",
@@ -64,8 +73,28 @@ export function ActivityFeed() {
         })),
       ]
         .sort((a, b) => b.t - a.t)
-        .slice(0, 9)
+        .slice(0, 16)
     : [];
+  const fresh = new Set(seen.current ? items.filter((it) => !seen.current!.has(it.id)).map((it) => it.id) : []);
+  useEffect(() => {
+    if (state) seen.current = new Set(items.map((it) => it.id));
+  });
+
+  const row = (copy: number) =>
+    items.map((it) => (
+      <div className={`act ${it.k} ${fresh.has(it.id) && copy === 0 ? "fresh" : ""}`} key={`${copy}-${it.id}`}>
+        <i />
+        <div style={{ minWidth: 0 }}>
+          <div className="row between" style={{ gap: 8 }}>
+            <span className="act-title" translate="no">{it.title}</span>
+            <span className="act-time" translate="no">{ago(it.t, now)}</span>
+          </div>
+          <div className="act-sub">{it.sub}</div>
+          <div className="act-who">{it.who}</div>
+        </div>
+      </div>
+    ));
+
   return (
     <aside className="card activity">
       <div className="row between" style={{ marginBottom: 6 }}>
@@ -73,18 +102,25 @@ export function ActivityFeed() {
         <span className="chip ok" translate="no"><span className="pulse" /> on chain</span>
       </div>
       {!state && [0, 1, 2, 3, 4].map((i) => <div key={i} className="act skeleton-line" />)}
-      {items.map((it, n) => (
-        <div className={`act ${it.k}`} key={n} style={{ animationDelay: `${n * 60}ms` }}>
-          <i />
-          <div style={{ minWidth: 0 }}>
-            <div className="act-title" translate="no">{it.title}</div>
-            <div className="act-sub">{it.sub}</div>
-            <div className="act-who">{it.who}</div>
+      {state && (
+        <div className="act-window">
+          {/* two copies scroll upward forever; hover pauses */}
+          <div className="act-track" style={{ animationDuration: `${Math.max(40, items.length * 6)}s` }}>
+            {row(0)}
+            {row(1)}
           </div>
         </div>
-      ))}
+      )}
     </aside>
   );
+}
+
+function ago(t: number, now: number) {
+  const s = Math.max(1, Math.floor(now - t));
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
 }
 
 /** Animates from the previous value to `value` with an ease-out curve. */
