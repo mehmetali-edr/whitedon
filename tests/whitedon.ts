@@ -1,0 +1,148 @@
+import * as anchor from "@anchor-lang/core";
+import { BN } from "@anchor-lang/core";
+import {
+  createMint,
+  getOrCreateAssociatedTokenAccount,
+  mintTo,
+  getAccount,
+} from "@solana/spl-token";
+import { Keypair, PublicKey } from "@solana/web3.js";
+import { expect } from "chai";
+
+describe("whitedon", () => {
+  const provider = anchor.AnchorProvider.env();
+  anchor.setProvider(provider);
+  const program = anchor.workspace.whitedon as anchor.Program<any>;
+  const conn = provider.connection;
+  const payer = (provider.wallet as anchor.Wallet).payer;
+
+  const signers = [Keypair.generate(), Keypair.generate(), Keypair.generate()];
+  const auditor = Keypair.generate();
+  const donor = Keypair.generate();
+  const supplier = Keypair.generate();
+  const id = new BN(1);
+  const [campaign] = PublicKey.findProgramAddressSync(
+    [Buffer.from("campaign"), id.toArrayLike(Buffer, "le", 8)],
+    program.programId
+  );
+  const [vault] = PublicKey.findProgramAddressSync(
+    [Buffer.from("vault"), campaign.toBuffer()],
+    program.programId
+  );
+  let mint: PublicKey;
+  let donorAta: PublicKey;
+  let supplierAta: PublicKey;
+
+  const invoicePda = (hash: Buffer) =>
+    PublicKey.findProgramAddressSync(
+      [Buffer.from("invoice"), campaign.toBuffer(), hash],
+      program.programId
+    )[0];
+  const hashOf = (s: string) =>
+    require("crypto").createHash("sha256").update(s).digest() as Buffer;
+
+  async function expectErr(p: Promise<any>, name: string) {
+    try {
+      await p;
+      expect.fail("should have failed");
+    } catch (e: any) {
+      expect(String(e)).to.include(name);
+    }
+  }
+
+  before(async () => {
+    for (const k of [donor, auditor, ...signers]) {
+      const sig = await conn.requestAirdrop(k.publicKey, 2e9);
+      await conn.confirmTransaction(sig);
+    }
+    mint = await createMint(conn, payer, payer.publicKey, null, 6);
+    donorAta = (await getOrCreateAssociatedTokenAccount(conn, payer, mint, donor.publicKey)).address;
+    supplierAta = (await getOrCreateAssociatedTokenAccount(conn, payer, mint, supplier.publicKey)).address;
+    await mintTo(conn, payer, mint, donorAta, payer, 10_000e6);
+  });
+
+  it("creates a campaign", async () => {
+    await program.methods
+      .createCampaign(id, 0, true, new BN(5000e6), "Quake relief", signers.map((s) => s.publicKey), 2, auditor.publicKey)
+      .accounts({ authority: payer.publicKey, mint })
+      .rpc();
+    const c: any = await program.account.campaign.fetch(campaign);
+    expect(c.title).to.eq("Quake relief");
+    expect(c.urgent).to.eq(true);
+  });
+
+  it("takes a donation and writes a receipt", async () => {
+    await program.methods
+      .donate(new BN(1000e6))
+      .accounts({ donor: donor.publicKey, campaign, mint, vault, donorToken: donorAta })
+      .signers([donor])
+      .rpc();
+    const c: any = await program.account.campaign.fetch(campaign);
+    expect(c.raised.toNumber()).to.eq(1000e6);
+    const ds: any[] = await program.account.donation.all();
+    expect(ds.length).to.eq(1);
+    expect(ds[0].account.donor.toBase58()).to.eq(donor.publicKey.toBase58());
+  });
+
+  const h1 = hashOf("invoice-food");
+  it("pays an audited invoice after threshold approvals", async () => {
+    await program.methods
+      .submitInvoice([...h1], new BN(300e6), supplier.publicKey, "40 food parcels", "")
+      .accounts({ authority: payer.publicKey, campaign })
+      .rpc();
+    const inv = invoicePda(h1);
+    await program.methods.approve().accounts({ signer: signers[0].publicKey, campaign, invoice: inv }).signers([signers[0]]).rpc();
+    await program.methods.approve().accounts({ signer: signers[1].publicKey, campaign, invoice: inv }).signers([signers[1]]).rpc();
+    // not audited yet
+    await expectErr(
+      program.methods.execute().accounts({ payer: payer.publicKey, campaign, invoice: inv, mint, vault, payeeToken: supplierAta }).rpc(),
+      "NotAudited"
+    );
+    await program.methods.audit(12, false).accounts({ auditor: auditor.publicKey, campaign, invoice: inv }).signers([auditor]).rpc();
+    await program.methods.execute().accounts({ payer: payer.publicKey, campaign, invoice: inv, mint, vault, payeeToken: supplierAta }).rpc();
+    expect(Number((await getAccount(conn, supplierAta)).amount)).to.eq(300e6);
+    const c: any = await program.account.campaign.fetch(campaign);
+    expect(c.spent.toNumber()).to.eq(300e6);
+  });
+
+  it("rejects a duplicate invoice", async () => {
+    await expectErr(
+      program.methods.submitInvoice([...h1], new BN(1e6), supplier.publicKey, "dup", "").accounts({ authority: payer.publicKey, campaign }).rpc(),
+      "already in use"
+    );
+  });
+
+  const h2 = hashOf("invoice-blankets");
+  it("held invoice needs every signer", async () => {
+    await program.methods
+      .submitInvoice([...h2], new BN(200e6), supplier.publicKey, "60 blankets", "")
+      .accounts({ authority: payer.publicKey, campaign })
+      .rpc();
+    const inv = invoicePda(h2);
+    // only the auditor key may audit
+    await expectErr(
+      program.methods.audit(80, true).accounts({ auditor: signers[0].publicKey, campaign, invoice: inv }).signers([signers[0]]).rpc(),
+      "NotAuditor"
+    );
+    await program.methods.audit(78, true).accounts({ auditor: auditor.publicKey, campaign, invoice: inv }).signers([auditor]).rpc();
+    for (const s of signers.slice(0, 2))
+      await program.methods.approve().accounts({ signer: s.publicKey, campaign, invoice: inv }).signers([s]).rpc();
+    await expectErr(
+      program.methods.execute().accounts({ payer: payer.publicKey, campaign, invoice: inv, mint, vault, payeeToken: supplierAta }).rpc(),
+      "NotEnoughApprovals"
+    );
+    // a third signer vetoes instead
+    await program.methods.veto().accounts({ signer: signers[2].publicKey, campaign, invoice: inv }).signers([signers[2]]).rpc();
+    const i: any = await program.account.invoice.fetch(inv);
+    expect(Object.keys(i.status)[0]).to.eq("vetoed");
+  });
+
+  it("outsiders cannot approve", async () => {
+    const h3 = hashOf("x");
+    await program.methods.submitInvoice([...h3], new BN(1e6), supplier.publicKey, "x", "").accounts({ authority: payer.publicKey, campaign }).rpc();
+    await expectErr(
+      program.methods.approve().accounts({ signer: donor.publicKey, campaign, invoice: invoicePda(h3) }).signers([donor]).rpc(),
+      "NotASigner"
+    );
+  });
+});

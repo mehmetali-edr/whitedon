@@ -1,0 +1,16 @@
+# deps / build
+node_modules/
+target/
+.anchor/
+test-ledger/
+app/.next/
+app/.data/
+*.log
+
+# secrets: never commit
+.env
+.env*
+!.env.example
+.keys/
+*keypair*.json
+id.json
