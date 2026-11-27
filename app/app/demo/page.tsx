@@ -1,6 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { refreshChain } from "@/lib/useChain";
 import { TxLink } from "@/components/Bits";
 
@@ -13,6 +12,8 @@ const STEPS = [
   { key: "impact", title: "Donors see the result", who: "Donor", body: "The donor sees which meals their money bought, what was stopped, and claims a soulbound badge." },
 ] as const;
 
+const SAVE_KEY = "whitedon-demo-progress";
+
 type Result = { text: string; txs: string[]; link?: string } | { error: string };
 
 export default function Demo() {
@@ -20,6 +21,20 @@ export default function Demo() {
   const [running, setRunning] = useState<string | null>(null);
   const [auto, setAuto] = useState(false);
   const stop = useRef(false);
+  const [ready, setReady] = useState(false);
+
+  // Keep progress when the presenter opens another page and comes back.
+  // Only "Reset" clears it. Saving waits until the saved copy was loaded.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "{}");
+      if (saved && typeof saved === "object") setResults(saved);
+    } catch {}
+    setReady(true);
+  }, []);
+  useEffect(() => {
+    if (ready) localStorage.setItem(SAVE_KEY, JSON.stringify(results));
+  }, [results, ready]);
 
   async function run(step: string) {
     setRunning(step);
@@ -50,6 +65,7 @@ export default function Demo() {
     stop.current = true;
     await fetch("/api/demo", { method: "POST", body: JSON.stringify({ step: "reset" }) });
     setResults({});
+    localStorage.removeItem(SAVE_KEY);
     refreshChain();
   }
   const done = (k: string) => results[k] && !("error" in results[k]);
@@ -95,7 +111,7 @@ export default function Demo() {
                     {r.text}
                     <div className="row wrap" style={{ marginTop: 6, gap: 10 }}>
                       {r.txs.map((t, k) => <TxLink key={t} sig={t} label={`tx ${k + 1}`} />)}
-                      {r.link && <Link className="x" href={r.link}>Open page →</Link>}
+                      {r.link && <a className="x" href={r.link} target="_blank" rel="noreferrer">Open page ↗</a>}
                     </div>
                   </div>
                 ))}
