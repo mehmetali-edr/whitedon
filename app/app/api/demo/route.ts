@@ -1,0 +1,22 @@
+import { STEPS, demoState, resetDemo, runStep, type Step } from "@/lib/demo";
+import { programError } from "@/lib/errors";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  return Response.json(demoState());
+}
+
+export async function POST(req: Request) {
+  const { step } = (await req.json()) as { step: Step | "reset" };
+  if (step === "reset") {
+    resetDemo();
+    return Response.json({ ok: true });
+  }
+  if (!STEPS.includes(step)) return Response.json({ error: "Unknown step" }, { status: 400 });
+  try {
+    return Response.json(await runStep(step));
+  } catch (e) {
+    return Response.json({ error: programError(e) }, { status: 400 });
+  }
+}

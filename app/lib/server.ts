@@ -14,11 +14,13 @@ import {
   fromUnits,
   vaultPda,
   type AuditNote,
+  type BadgeView,
   type CampaignView,
   type ChainState,
   type DonationView,
   type InvoiceView,
 } from "./chain";
+import { registerCampaigns, type CampaignMeta } from "./catalog";
 
 const KEYS_DIR = path.resolve(process.cwd(), "..", ".keys");
 const DATA_DIR = path.resolve(process.cwd(), ".data");
@@ -84,7 +86,25 @@ export async function getState(maxAgeMs = 5000): Promise<ChainState> {
 
 function withNotes(s: ChainState): ChainState {
   const notes = readNotes().audits;
-  return { ...s, invoices: s.invoices.map((i) => (notes[i.pda] ? { ...i, note: notes[i.pda] } : i)) };
+  const extra = loadRegistry();
+  return { ...s, extra, invoices: s.invoices.map((i) => (notes[i.pda] ? { ...i, note: notes[i.pda] } : i)) };
+}
+
+// ---------------------------------------------------------------- agent campaigns
+const REGISTRY = path.join(DATA_DIR, "campaigns.json");
+export function loadRegistry(): CampaignMeta[] {
+  let list: CampaignMeta[] = [];
+  try {
+    list = JSON.parse(fs.readFileSync(REGISTRY, "utf8"));
+  } catch {}
+  registerCampaigns(list);
+  return list;
+}
+export function saveRegistry(list: CampaignMeta[]) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(REGISTRY, JSON.stringify(list, null, 2));
+  registerCampaigns(list);
+  invalidate();
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -103,7 +123,13 @@ async function allDonations(p: any) {
 
 async function fetchState(): Promise<ChainState> {
   const p = reader();
-  const [cs, ds, is] = await Promise.all([p.account.campaign.all(), allDonations(p), p.account.invoice.all()]);
+  const [cs, ds, is, bs] = await Promise.all([p.account.campaign.all(), allDonations(p), p.account.invoice.all(), p.account.badge.all()]);
+  const badges: BadgeView[] = bs.map(({ publicKey, account: a }: any) => ({
+    pda: publicKey.toBase58(),
+    owner: a.owner.toBase58(),
+    category: a.category,
+    claimedAt: a.claimedAt.toNumber(),
+  }));
   const idByPda = new Map<string, number>();
   const campaigns: CampaignView[] = cs.map(({ publicKey, account: a }: any) => {
     idByPda.set(publicKey.toBase58(), a.id.toNumber());
@@ -159,7 +185,7 @@ async function fetchState(): Promise<ChainState> {
       };
     })
     .sort((x: InvoiceView, y: InvoiceView) => y.time - x.time);
-  return { campaigns: campaigns.sort((a, b) => a.id - b.id), donations, invoices, fetchedAt: Date.now() };
+  return { campaigns: campaigns.sort((a, b) => a.id - b.id), donations, invoices, badges, extra: [], fetchedAt: Date.now() };
 }
 
 // ---------------------------------------------------------------- writes

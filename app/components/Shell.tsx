@@ -4,19 +4,28 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import DonationAssistant from "./DonationAssistant";
-import { IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark } from "./Icons";
+import {
+  IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark,
+  IconWallet, IconMedal, IconPen, IconSpark, IconPlay,
+} from "./Icons";
 
 const WalletMultiButton = dynamic(
   async () => (await import("@solana/wallet-adapter-react-ui")).WalletMultiButton,
   { ssr: false }
 );
 
+// `tab` = short label for the mobile tab bar (5 slots).
 const NAV = [
-  { href: "/", label: "Home", icon: IconHome },
-  { href: "/#campaigns", label: "Campaigns", icon: IconHeart },
-  { href: "/ledger", label: "Open ledger", icon: IconLedger },
-  { href: "/review", label: "Invoice review", icon: IconShield },
-  { href: "/zakat", label: "Zakat", icon: IconMoonStar },
+  { group: "Give", href: "/", label: "Home", icon: IconHome, tab: "Home" },
+  { group: "Give", href: "/#campaigns", label: "Campaigns", icon: IconHeart },
+  { group: "Give", href: "/zakat", label: "Zakat", icon: IconMoonStar, tab: "Zakat" },
+  { group: "You", href: "/impact", label: "My donations", icon: IconWallet, tab: "Mine" },
+  { group: "You", href: "/badges", label: "Badges", icon: IconMedal, tab: "Badges" },
+  { group: "Trust", href: "/ledger", label: "Open ledger", icon: IconLedger, tab: "Ledger" },
+  { group: "Trust", href: "/review", label: "Invoice review", icon: IconShield },
+  { group: "Trust", href: "/signers", label: "Signer panel", icon: IconPen },
+  { group: "Organisers", href: "/start", label: "Start a campaign", icon: IconSpark },
+  { group: "Organisers", href: "/demo", label: "Demo mode", icon: IconPlay },
 ];
 
 export default function Shell({ children }: { children: ReactNode }) {
@@ -43,10 +52,13 @@ export default function Shell({ children }: { children: ReactNode }) {
           <span className="brand-mark"><LogoMark /></span> WhiteDon
         </Link>
         <nav className="nav">
-          {NAV.map(({ href, label, icon: I }) => (
-            <Link key={href} href={href} className={on(href) ? "on" : ""}>
-              <I /> {label}
-            </Link>
+          {NAV.map(({ group, href, label, icon: I }, i) => (
+            <div key={href}>
+              {group !== NAV[i - 1]?.group && <div className="nav-group">{group}</div>}
+              <Link href={href} className={on(href) ? "on" : ""}>
+                <I /> {label}
+              </Link>
+            </div>
           ))}
         </nav>
         <div className="side-card">
@@ -76,9 +88,9 @@ export default function Shell({ children }: { children: ReactNode }) {
         <main className="page">{children}</main>
       </div>
       <nav className="tabbar">
-        {NAV.map(({ href, label, icon: I }) => (
+        {NAV.filter((n) => n.tab).map(({ href, tab, icon: I }) => (
           <Link key={href} href={href} className={on(href) ? "on" : ""}>
-            <I /> {label.replace("Invoice review", "Review").replace("Open ledger", "Ledger")}
+            <I /> {tab}
           </Link>
         ))}
       </nav>

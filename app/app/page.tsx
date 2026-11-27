@@ -22,9 +22,9 @@ export default function Home() {
     };
   }, [state]);
 
-  const urgent = CAMPAIGNS.find((m) => m.urgent)!;
+  const urgent = [...CAMPAIGNS].reverse().find((m) => m.urgent)!;
   const urgentView = byId.get(urgent.id);
-  const list = CAMPAIGNS.filter((m) => !m.urgent && (cat === null || m.category === cat));
+  const list = CAMPAIGNS.filter((m) => m.id !== urgent.id && (cat === null || m.category === cat)).sort((a, b) => Number(b.urgent) - Number(a.urgent));
   const lastAudit = state?.invoices.filter((i) => i.note).sort((a, b) => (b.note!.at - a.note!.at))[0];
 
   return (
@@ -101,8 +101,8 @@ export default function Home() {
         </div>
         <div className="filter">
           <button className={cat === null ? "on" : ""} onClick={() => setCat(null)}>All</button>
-          {CATEGORIES.slice(1).map((c, i) => (
-            <button key={c.key} className={cat === i + 1 ? "on" : ""} onClick={() => setCat(i + 1)}>
+          {CATEGORIES.map((c, i) => (
+            <button key={c.key} className={cat === i ? "on" : ""} onClick={() => setCat(i)}>
               {c.icon} {c.label}
             </button>
           ))}

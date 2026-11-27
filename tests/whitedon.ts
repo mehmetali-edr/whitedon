@@ -178,4 +178,23 @@ describe("whitedon", () => {
       "ZakatNotEligible"
     );
   });
+
+  it("claims a soulbound badge only with your own receipt", async () => {
+    const [donation0] = PublicKey.findProgramAddressSync(
+      [Buffer.from("donation"), campaign.toBuffer(), new BN(0).toArrayLike(Buffer, "le", 8)],
+      program.programId
+    );
+    const badgePda = (owner: PublicKey) =>
+      PublicKey.findProgramAddressSync([Buffer.from("badge"), owner.toBuffer(), Buffer.from([0])], program.programId)[0];
+    // someone else cannot use the donor's receipt
+    const thief = signers[0];
+    await expectErr(
+      program.methods.claimBadge(0).accounts({ donor: thief.publicKey, campaign, donation: donation0, badge: badgePda(thief.publicKey) }).signers([thief]).rpc(),
+      "NotYourDonation"
+    );
+    await program.methods.claimBadge(0).accounts({ donor: donor.publicKey, campaign, donation: donation0, badge: badgePda(donor.publicKey) }).signers([donor]).rpc();
+    const b: any = await program.account.badge.fetch(badgePda(donor.publicKey));
+    expect(b.owner.toBase58()).to.eq(donor.publicKey.toBase58());
+    expect(b.category).to.eq(0);
+  });
 });

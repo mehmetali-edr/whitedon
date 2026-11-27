@@ -1,0 +1,114 @@
+"use client";
+import { useMemo, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { SIGNER_ROLES, metaById } from "@/lib/catalog";
+import { short, usd, type ChainState } from "@/lib/chain";
+import { useChain } from "@/lib/useChain";
+import { AddrLink, ago } from "@/components/Bits";
+
+const readWallet = () => new URLSearchParams(window.location.search).get("wallet") ?? "";
+
+/** Splits each gift pro rata over the invoices its campaign has paid. */
+function impactFor(state: ChainState, wallet: string) {
+  return state.donations
+    .filter((d) => d.donor === wallet)
+    .map((d) => {
+      const c = state.campaigns.find((x) => x.id === d.campaign)!;
+      const share = c && c.raised > 0 ? d.amount / c.raised : 0;
+      const invs = state.invoices.filter((i) => i.campaign === d.campaign);
+      const paid = invs.filter((i) => i.status === "paid").map((i) => ({ inv: i, part: i.amount * share }));
+      const blocked = invs.filter((i) => i.status === "vetoed").map((i) => ({ inv: i, part: i.amount * share }));
+      const used = paid.reduce((s, p) => s + p.part, 0);
+      return { d, c, share, paid, blocked, used, waiting: Math.max(0, d.amount - used) };
+    });
+}
+
+export default function Impact() {
+  const { state } = useChain();
+  const { publicKey } = useWallet();
+  const { setVisible } = useWalletModal();
+  const param = useSyncExternalStore(() => () => {}, readWallet, () => "");
+  const wallet = param || publicKey?.toBase58() || "";
+  const rows = useMemo(() => (state && wallet ? impactFor(state, wallet) : []), [state, wallet]);
+  const total = rows.reduce((s, r) => s + r.d.amount, 0);
+  const used = rows.reduce((s, r) => s + r.used, 0);
+  const blocked = rows.reduce((s, r) => s + r.blocked.reduce((a, b) => a + b.part, 0), 0);
+
+  return (
+    <>
+      <div className="section-title" style={{ marginTop: 12 }}>
+        <div>
+          <span className="eyebrow">My donations</span>
+          <h1 style={{ fontSize: 30 }}>Where your money went</h1>
+          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
+            Each gift is shared out over the invoices its campaign has paid, in proportion to your part of everything raised. You can see who approved each payout and what the AI Auditor stopped.
+          </p>
+        </div>
+        {wallet && <span className="chip brand mono">{short(wallet)}</span>}
+      </div>
+
+      {!wallet && (
+        <div className="card pad row between wrap">
+          <span>Connect your wallet to see your donations.</span>
+          <button className="btn" onClick={() => setVisible(true)}>Connect Phantom</button>
+        </div>
+      )}
+      {wallet && state && rows.length === 0 && (
+        <div className="card pad">No donations from this wallet yet. <Link className="x" href="/#campaigns">Pick a campaign</Link></div>
+      )}
+
+      {rows.length > 0 && (
+        <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+          <div className="card pad stat"><b>{usd(total, 2)}</b><span>given in {rows.length} donation{rows.length > 1 ? "s" : ""}</span></div>
+          <div className="card pad stat"><b style={{ color: "var(--ok)" }}>{usd(used, 2)}</b><span>already spent on verified invoices</span></div>
+          <div className="card pad stat"><b>{usd(total - used, 2)}</b><span>waiting safely in vaults</span></div>
+          <div className="card pad stat"><b style={{ color: "var(--bad)" }}>{usd(blocked, 2)}</b><span>your share of invoices stopped by veto</span></div>
+        </div>
+      )}
+
+      <div className="grid" style={{ marginTop: 20 }}>
+        {rows.map(({ d, c, share, paid, blocked: bl, waiting }) => {
+          const meta = metaById(d.campaign);
+          return (
+            <div className="card pad grid" key={d.pda} style={{ gap: 12 }}>
+              <div className="row between wrap">
+                <div className="row">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {meta && <img src={meta.photo} alt="" style={{ width: 52, height: 52, borderRadius: 14, objectFit: "cover" }} />}
+                  <div>
+                    <b>{usd(d.amount, 2)} to {meta?.title ?? c?.title}</b>
+                    <div className="note">{ago(d.time)} · receipt <AddrLink addr={d.pda}>{short(d.pda)}</AddrLink> · {(share * 100).toFixed(2)}% of the campaign</div>
+                  </div>
+                </div>
+                {d.kind === "zakat" ? <span className="chip brand">Zakat</span> : <span className="chip">Gift</span>}
+              </div>
+              {paid.map(({ inv, part }) => (
+                <div className="li" key={inv.pda}>
+                  <div>
+                    <b>{usd(part, 2)}</b> → {inv.description}
+                    <div className="note">
+                      AI risk {inv.aiScore}/100 · approved by {inv.approvals.map((i) => SIGNER_ROLES[i] ?? `signer ${i + 1}`).join(", ")} · supplier <span className="mono">{short(inv.payee)}</span>
+                    </div>
+                  </div>
+                  <span className="chip ok">Paid</span>
+                </div>
+              ))}
+              {bl.map(({ inv, part }) => (
+                <div className="li" key={inv.pda}>
+                  <div>
+                    <b>{usd(part, 2)}</b> protected · {inv.description}
+                    <div className="note">Held by the AI Auditor (risk {inv.aiScore}/100) and vetoed. This money stayed in the vault.</div>
+                  </div>
+                  <span className="chip bad">Stopped</span>
+                </div>
+              ))}
+              <div className="note">{usd(waiting, 2)} of this gift is still in the vault, waiting for the next audited invoice.</div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}

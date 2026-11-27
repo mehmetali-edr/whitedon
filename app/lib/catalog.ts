@@ -111,6 +111,39 @@ export const CAMPAIGNS: CampaignMeta[] = [
   },
 ];
 
+/** Adds campaigns opened by the campaign agent (runs on server and client). */
+export function registerCampaigns(extra: CampaignMeta[]) {
+  for (const m of extra) if (!CAMPAIGNS.some((c) => c.id === m.id)) CAMPAIGNS.push(m);
+  // drop agent campaigns that were removed (e.g. demo reset)
+  for (let i = CAMPAIGNS.length - 1; i >= 0; i--)
+    if (CAMPAIGNS[i].id > 6 && !extra.some((m) => m.id === CAMPAIGNS[i].id)) CAMPAIGNS.splice(i, 1);
+}
+
+/** Default photo per category, for agent-created campaigns. */
+export const CATEGORY_PHOTO = [
+  u("photo-1724349620843-99aba60eab8d"),
+  u("photo-1481627834876-b7833e8f5570"),
+  u("photo-1688236032467-ce8c1f6c28d6"),
+  u("photo-1542715234-bd0adb4249b7"),
+  u("photo-1590682680695-43b964a3ae17"),
+  u("photo-1639765766830-d829d2fe4219"),
+];
+
+export const BADGES = [
+  { name: "Helping Hand", tint: "#ff6b81" },
+  { name: "Cornerstone", tint: "#4f8cff" },
+  { name: "Partner in Good", tint: "#12a37a" },
+  { name: "Paw Friend", tint: "#f2994a" },
+  { name: "Sapling", tint: "#27ae60" },
+  { name: "Future Builder", tint: "#8b5cf6" },
+];
+export const LEVELS = [
+  { name: "Bronze", min: 0 },
+  { name: "Silver", min: 100 },
+  { name: "Gold", min: 500 },
+];
+export const levelFor = (total: number) => [...LEVELS].reverse().find((l) => total >= l.min)!;
+
 export const metaById = (id: number) => CAMPAIGNS.find((c) => c.id === id);
 export const metaBySlug = (slug: string) => CAMPAIGNS.find((c) => c.slug === slug);
 

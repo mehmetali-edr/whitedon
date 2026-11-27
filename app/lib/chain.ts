@@ -87,12 +87,20 @@ export type InvoiceView = {
   note?: AuditNote;
 };
 export type AuditNote = { score: number; hold: boolean; verdict: string; reasons: string[]; mode: "claude" | "rules"; at: number; tx?: string };
+export type BadgeView = { pda: string; owner: string; category: number; claimedAt: number };
 export type ChainState = {
   campaigns: CampaignView[];
   donations: DonationView[];
   invoices: InvoiceView[];
+  badges: BadgeView[];
+  /** Campaigns opened by the campaign agent (presentation data, off chain). */
+  extra: import("./catalog").CampaignMeta[];
   fetchedAt: number;
 };
+
+export function badgePda(owner: PublicKey, category: number) {
+  return PublicKey.findProgramAddressSync([Buffer.from("badge"), owner.toBuffer(), Buffer.from([category])], PROGRAM_ID)[0];
+}
 
 export function requiredApprovals(c: CampaignView, inv: InvoiceView) {
   return inv.aiHeld ? c.signers.length : c.threshold;

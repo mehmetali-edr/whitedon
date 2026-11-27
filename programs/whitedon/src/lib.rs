@@ -210,6 +210,21 @@ pub mod whitedon {
         c.spent = c.spent.checked_add(amount).ok_or(WdError::Overflow)?;
         Ok(())
     }
+
+    /// Mints a soulbound badge for a cause category. Proof = one of the
+    /// donor's own Donation receipts to a campaign of that category.
+    /// A Badge is a PDA owned by this program: it has no transfer instruction,
+    /// so it can never be sold or moved to another wallet.
+    pub fn claim_badge(ctx: Context<ClaimBadge>, category: u8) -> Result<()> {
+        require!(ctx.accounts.campaign.category == category, WdError::BadCategory);
+        let b = &mut ctx.accounts.badge;
+        b.owner = ctx.accounts.donor.key();
+        b.category = category;
+        b.first_donation = ctx.accounts.donation.key();
+        b.claimed_at = Clock::get()?.unix_timestamp;
+        b.bump = ctx.bumps.badge;
+        Ok(())
+    }
 }
 
 pub const KIND_ZAKAT: u8 = 1;
@@ -368,6 +383,32 @@ pub struct Review<'info> {
     pub invoice: Account<'info, Invoice>,
 }
 
+#[account]
+#[derive(InitSpace)]
+pub struct Badge {
+    pub owner: Pubkey,
+    pub category: u8,
+    pub first_donation: Pubkey,
+    pub claimed_at: i64,
+    pub bump: u8,
+}
+
+#[derive(Accounts)]
+#[instruction(category: u8)]
+pub struct ClaimBadge<'info> {
+    #[account(mut)]
+    pub donor: Signer<'info>,
+    pub campaign: Account<'info, Campaign>,
+    #[account(has_one = donor @ WdError::NotYourDonation, has_one = campaign)]
+    pub donation: Account<'info, Donation>,
+    #[account(
+        init, payer = donor, space = 8 + Badge::INIT_SPACE,
+        seeds = [b"badge", donor.key().as_ref(), &[category]], bump
+    )]
+    pub badge: Account<'info, Badge>,
+    pub system_program: Program<'info, System>,
+}
+
 #[derive(Accounts)]
 pub struct Execute<'info> {
     pub payer: Signer<'info>,
@@ -415,4 +456,6 @@ pub enum WdError {
     BadKind,
     #[msg("This campaign cannot receive zakat")]
     ZakatNotEligible,
+    #[msg("That donation receipt belongs to another wallet")]
+    NotYourDonation,
 }

@@ -2,6 +2,7 @@
 // One shared poller for /api/state so every component sees the same snapshot.
 import { useSyncExternalStore } from "react";
 import type { ChainState } from "./chain";
+import { registerCampaigns } from "./catalog";
 
 let state: ChainState | null = null;
 let error: string | null = null;
@@ -13,6 +14,7 @@ async function load() {
     const r = await fetch("/api/state", { cache: "no-store" });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "Chain unavailable");
+    registerCampaigns(j.extra ?? []);
     state = j;
     error = null;
   } catch (e) {

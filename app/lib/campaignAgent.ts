@@ -1,0 +1,150 @@
+// Campaign agent: one sentence from an organiser becomes a campaign draft
+// (title, category, goal, budget lines). A human reviews it, then the server
+// opens it on chain with the organiser key, the 3 signers and the AI Auditor.
+import "server-only";
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { z } from "zod";
+import { PublicKey, Transaction } from "@solana/web3.js";
+import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { CATEGORIES, CATEGORY_PHOTO, type CampaignMeta } from "./catalog";
+import { CHAIN, MINT, toUnits } from "./chain";
+import prices from "./prices.json";
+import { getState, keys, loadRegistry, programAs, saveRegistry, sendTx } from "./server";
+
+export type Draft = {
+  title: string;
+  category: number;
+  urgent: boolean;
+  goalUsd: number;
+  location: string;
+  org: string;
+  blurb: string;
+  lines: { item: string; qty: number; unit: number }[];
+  mode: "claude" | "rules";
+};
+
+const CAT_WORDS: [RegExp, number][] = [
+  [/quake|flood|fire|storm|disaster|evacu|refugee|tent|relief/i, 0],
+  [/librar|book|school|educat|classroom/i, 1],
+  [/mosque|masjid/i, 2],
+  [/animal|dog|cat|shelter|vet/i, 3],
+  [/tree|forest|sapling|plant/i, 4],
+  [/scholar|student|stipend|university/i, 5],
+];
+const LINES_BY_CAT: string[][] = [
+  ["Family tent (4-person)", "Thermal blanket", "Hot meal", "Hygiene kit"],
+  ["Bookshelf (oak)", "Children's book"],
+  ["Roof tile bundle", "Roof insulation (m²)"],
+  ["Insulated kennel", "Pet food (15 kg bag)"],
+  ["Pine / oak sapling"],
+  ["Monthly student stipend"],
+];
+
+function ruleDraft(text: string): Draft {
+  const category = CAT_WORDS.find(([re]) => re.test(text))?.[1] ?? 0;
+  const people = Number(text.match(/(\d[\d,]*)\s*(famil|people|kids|children|students|dogs|animals|trees|saplings)/i)?.[1]?.replace(/,/g, "")) || 100;
+  const place = text.match(/\bin ([A-Z][\w-]+(?:,? [A-Z][\w-]+)?)/)?.[1] ?? "Türkiye";
+  const lines = LINES_BY_CAT[category].map((name) => {
+    const p = prices.items.find((x) => x.name === name)!;
+    const unit = Math.round(((p.min + p.max) / 2) * 100) / 100;
+    const qty = category === 4 ? people : category === 5 ? people * 10 : Math.max(1, Math.round(people / (name.includes("tent") ? 1 : 0.5)));
+    return { item: name, qty, unit };
+  });
+  const goal = Math.ceil(lines.reduce((s, l) => s + l.qty * l.unit, 0) / 100) * 100;
+  const urgent = category === 0 && /urgent|now|tonight|today|emergency|quake|flood/i.test(text);
+  return {
+    title: `${CATEGORIES[category].label} in ${place.split(",")[0]}`.slice(0, 64),
+    category,
+    urgent,
+    goalUsd: goal,
+    location: place,
+    org: "Verified local partner",
+    blurb: text.slice(0, 220),
+    lines,
+    mode: "rules",
+  };
+}
+
+const DraftSchema = z.object({
+  title: z.string().describe("Max 60 characters, plain and specific"),
+  category: z.number().int().describe("0 disaster, 1 library/education, 2 mosque, 3 animals, 4 trees, 5 scholarships"),
+  urgent: z.boolean(),
+  location: z.string(),
+  org: z.string().describe("Organiser name if given, else 'Verified local partner'"),
+  blurb: z.string().describe("One or two sentences for donors"),
+  lines: z.array(z.object({ item: z.string(), qty: z.number().int(), unit_usd: z.number() })).describe("2-4 budget lines using the reference price list"),
+});
+
+export async function draftCampaign(text: string): Promise<Draft> {
+  const fallback = ruleDraft(text);
+  if (!process.env.ANTHROPIC_API_KEY) return fallback;
+  try {
+    const client = new Anthropic();
+    const ref = prices.items.map((p) => `${p.name}: $${p.min}-$${p.max}`).join("\n");
+    const res = await client.messages.parse({
+      model: "claude-opus-5-5",
+      max_tokens: 4000,
+      output_config: { effort: "low", format: zodOutputFormat(DraftSchema) },
+      system:
+        "You turn one sentence from a charity organiser into a WhiteDon campaign draft. Use realistic quantities and unit prices inside the reference ranges. Do not invent organisations or facts that are not in the sentence. Mark urgent only for active disasters.",
+      messages: [{ role: "user", content: `Reference prices (USD per unit):\n${ref}\n\nOrganiser: "${text.slice(0, 600)}"` }],
+    });
+    const d = res.stop_reason === "refusal" ? null : res.parsed_output;
+    if (!d || d.category < 0 || d.category > 5 || !d.lines.length) return fallback;
+    const lines = d.lines.slice(0, 4).map((l) => ({ item: l.item.slice(0, 50), qty: Math.max(1, l.qty), unit: Math.max(0.01, l.unit_usd) }));
+    return {
+      title: d.title.slice(0, 64),
+      category: d.category,
+      urgent: d.urgent,
+      location: d.location.slice(0, 60),
+      org: d.org.slice(0, 60),
+      blurb: d.blurb.slice(0, 280),
+      lines,
+      goalUsd: Math.ceil(lines.reduce((s, l) => s + l.qty * l.unit, 0) / 100) * 100,
+      mode: "claude",
+    };
+  } catch (e) {
+    console.warn("[campaign-agent] Claude unavailable, using rules:", (e as Error).message);
+    return fallback;
+  }
+}
+
+/** Opens the reviewed draft on chain and registers its presentation data. */
+export async function openCampaign(d: Draft): Promise<{ meta: CampaignMeta; sig: string }> {
+  const state = await getState(0);
+  const id = Math.max(6, ...state.campaigns.map((c) => c.id)) + 1;
+  const org = keys.org;
+  const tx = new Transaction().add(
+    await programAs(org)
+      .methods.createCampaign(
+        new (await import("@anchor-lang/core")).BN(id),
+        d.category,
+        d.urgent,
+        toUnits(Math.max(1, d.goalUsd)),
+        d.title.slice(0, 64),
+        CHAIN.signers.map((s) => new PublicKey(s)),
+        2,
+        new PublicKey(CHAIN.auditor)
+      )
+      .accounts({ authority: org.publicKey, mint: MINT, tokenProgram: TOKEN_PROGRAM_ID })
+      .instruction()
+  );
+  const sig = await sendTx(tx, [org]);
+  const slug = d.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40) + "-" + id;
+  const meta: CampaignMeta = {
+    id,
+    slug,
+    title: d.title,
+    category: d.category,
+    urgent: d.urgent,
+    goalUsd: d.goalUsd,
+    location: d.location,
+    org: d.org,
+    blurb: d.blurb,
+    photo: CATEGORY_PHOTO[d.category],
+    pin: { x: 20 + ((id * 37) % 60), y: 25 + ((id * 23) % 45) },
+  };
+  saveRegistry([...loadRegistry().filter((m) => m.id !== id), meta]);
+  return { meta, sig };
+}

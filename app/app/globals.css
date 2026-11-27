@@ -235,3 +235,25 @@ a.x { color: var(--brand); font-weight: 600; }
   .assist-fab { bottom: 84px; right: 16px; }
   .assist { right: 8px; left: 8px; width: auto; bottom: 146px; max-height: calc(100vh - 220px); }
 }
+
+/* ---------- badges ---------- */
+.badge { display: grid; gap: 12px; justify-items: stretch; position: relative; overflow: hidden; }
+.badge.owned { border-color: color-mix(in srgb, var(--tint) 45%, var(--line)); }
+.badge.owned::before { content: ""; position: absolute; inset: -40% -40% auto; height: 70%; background: radial-gradient(closest-side, color-mix(in srgb, var(--tint) 22%, transparent), transparent); animation: glow 4s ease-in-out infinite alternate; pointer-events: none; }
+.badge.locked { opacity: 0.75; }
+@keyframes glow { from { transform: translateY(0); } to { transform: translateY(12px); } }
+.nav-group { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.1em; color: #9d8fd6; font-weight: 700; padding: 14px 14px 4px; }
+.nav a { padding: 9px 14px; }
+.side { overflow-y: auto; }
+.signer-pick { text-align: left; display: grid; gap: 6px; color: var(--text); cursor: pointer; }
+.signer-pick.on { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); }
+
+/* ---------- demo ---------- */
+.timeline { display: grid; gap: 14px; }
+.step { display: grid; grid-template-columns: 44px 1fr; gap: 16px; transition: border-color 0.2s, opacity 0.2s; }
+.step.todo { opacity: 0.6; }
+.step.next { border-color: var(--brand); }
+.step.running { border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 18%, transparent); }
+.step-num { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-weight: 800; background: var(--surface-2); }
+.step.done .step-num { background: var(--ok-bg); color: var(--ok); }
+.step.next .step-num, .step.running .step-num { background: var(--brand); color: #fff; }
