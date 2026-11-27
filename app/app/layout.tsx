@@ -15,8 +15,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-theme="light" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
-      <body>
+    <html lang="en" translate="no" data-theme="light" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
+      <head>
+        <meta name="google" content="notranslate" />
+      </head>
+      <body className="notranslate">
         <Providers>
           <Shell>{children}</Shell>
         </Providers>
