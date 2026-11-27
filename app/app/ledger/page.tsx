@@ -69,7 +69,7 @@ export default function Ledger() {
         <div className="card pad stat"><b>{usd(t.raised)}</b><span>donated</span></div>
         <div className="card pad stat"><b>{usd(t.spent)}</b><span>paid to suppliers</span></div>
         <div className="card pad stat"><b>{usd(t.vault)}</b><span>waiting in vaults</span></div>
-        <div className="card pad stat"><b style={{ color: "var(--bad)" }}>{usd(t.vetoed)}</b><span>stopped by veto</span></div>
+        <div className="card pad stat"><b style={{ color: "var(--bad)" }}>{usd(t.vetoed)}</b><span>requested by invoices that were vetoed</span></div>
       </div>
 
       <div className="row between wrap" style={{ margin: "26px 0 14px" }}>
