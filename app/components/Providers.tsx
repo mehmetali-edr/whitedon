@@ -10,7 +10,13 @@ export default function Providers({ children }: { children: ReactNode }) {
   const wallets = useMemo(() => [], []);
   return (
     <ConnectionProvider endpoint={RPC}>
-      <WalletProvider wallets={wallets} autoConnect>
+      <WalletProvider
+        wallets={wallets}
+        autoConnect
+        // Every send path already shows its own friendly message; the adapter's
+        // default handler would also console.error, which Next shows as an overlay.
+        onError={(e) => console.warn("[wallet]", e.name, e.message)}
+      >
         <WalletModalProvider>{children}</WalletModalProvider>
       </WalletProvider>
     </ConnectionProvider>
