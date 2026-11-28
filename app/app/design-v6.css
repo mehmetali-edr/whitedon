@@ -1,0 +1,108 @@
+/* =====================================================================
+   DESIGN v6: one warm, cinematic language for the whole site.
+   Light = warm cream + terracotta/gold. Dark = dusk.
+   Overrides the earlier lavender palette; layout and features unchanged.
+   ===================================================================== */
+:root {
+  color-scheme: light;
+  --bg: #f6efe7;
+  --surface: #fffaf4;
+  --surface-2: #f2e6d9;
+  --text: #2a1a14;
+  --muted: #7f6a5d;
+  --line: #ead9c8;
+  --brand: #b4592a;
+  --brand-2: #d9864a;
+  --brand-ink: #2b1607;
+  --brand-grad: linear-gradient(135deg, #f3c98a 0%, #e8a560 50%, #d9864a 100%);
+  --side: linear-gradient(180deg, #23120f 0%, #34191a 55%, #461f1f 100%);
+  --shadow: 0 1px 2px rgba(60, 30, 10, 0.06), 0 10px 30px rgba(80, 40, 15, 0.08);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #140c0e;
+  --surface: #1f1416;
+  --surface-2: #2a1c1d;
+  --text: #f6ece4;
+  --muted: #bba597;
+  --line: #3a2a28;
+  --brand: #e8b26a;
+  --brand-2: #f3c98a;
+  --brand-ink: #2b1607;
+  --side: linear-gradient(180deg, #0f0809 0%, #1b0e10 60%, #261314 100%);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+/* background glow: warm dusk instead of lavender */
+.aurora .b1 { background: radial-gradient(closest-side, rgba(243, 186, 120, 0.42), transparent 70%); }
+.aurora .b2 { background: radial-gradient(closest-side, rgba(232, 140, 120, 0.32), transparent 70%); }
+.aurora .b3 { background: radial-gradient(closest-side, rgba(255, 214, 170, 0.35), transparent 70%); }
+[data-theme="dark"] .aurora .b1 { background: radial-gradient(closest-side, rgba(232, 150, 80, 0.2), transparent 70%); }
+[data-theme="dark"] .aurora .b2 { background: radial-gradient(closest-side, rgba(170, 60, 70, 0.2), transparent 70%); }
+[data-theme="dark"] .aurora .b3 { background: radial-gradient(closest-side, rgba(240, 190, 120, 0.12), transparent 70%); }
+.aurora .grain { background-image: radial-gradient(rgba(120, 70, 30, 0.07) 1px, transparent 1px); }
+
+/* sidebar */
+.nav-group { color: #b7958a; }
+.nav a { color: #e3cfc4; }
+.nav a:hover, .nav a.on { color: #fff; }
+.nav a.on { background: linear-gradient(90deg, rgba(243, 201, 138, 0.22), rgba(243, 201, 138, 0.04)); }
+.nav a.on::before { background: #f3c98a; box-shadow: 0 0 14px #e8a560; }
+.side::after { background: radial-gradient(closest-side, rgba(232, 150, 80, 0.32), transparent); }
+.brand-mark { background: linear-gradient(135deg, #fff, #f6dcc0); box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08), 0 8px 24px rgba(232, 150, 80, 0.45); }
+.brand-mark svg { stroke: #b4592a; }
+.manifesto { background: linear-gradient(160deg, rgba(255, 230, 200, 0.12), rgba(255, 255, 255, 0.03)); }
+.manifesto::before { background: radial-gradient(closest-side, rgba(243, 186, 120, 0.4), transparent); }
+.m-quote em { background: linear-gradient(90deg, #f7d6a2, #e8a560); -webkit-background-clip: text; background-clip: text; }
+.m-label { fill: #ead6c9; }
+.m-step { fill: #c9a893; }
+.m-node { fill: #34191a; }
+
+/* buttons: gold with dark ink, like the hero */
+.btn { color: var(--brand-ink); box-shadow: 0 8px 20px rgba(200, 120, 50, 0.25); }
+.btn:hover { box-shadow: 0 12px 28px rgba(200, 120, 50, 0.35); }
+.btn.white { color: #5a2a10; }
+.btn.ghost, .btn.ok, .btn.danger { box-shadow: none; }
+.btn.ghost { color: var(--text); }
+.assist-fab { color: var(--brand-ink); box-shadow: 0 10px 30px rgba(200, 120, 50, 0.4); }
+.assist-fab .pulse { background: #2b1607 !important; }
+.wallet-adapter-button { background: linear-gradient(135deg, #f3c98a, #d9864a) !important; color: #2b1607 !important; }
+.wallet-adapter-button:not([disabled]):hover { background: linear-gradient(135deg, #f7d6a2, #e8a560) !important; }
+.filter button.on { background: var(--text); color: var(--bg); }
+
+/* page bands: the hero's dusk, everywhere */
+.page-hero { background: radial-gradient(70% 120% at 85% 0%, rgba(232, 150, 80, 0.55), transparent 60%), linear-gradient(120deg, #2a1410 0%, #3d1c1a 50%, #2a1220 100%); box-shadow: 0 26px 56px rgba(60, 25, 10, 0.28); }
+.page-hero::before { background: radial-gradient(closest-side, rgba(255, 190, 120, 0.4), transparent); }
+.page-hero .eyebrow { color: #f3c98a; letter-spacing: 0.22em; }
+.page-hero .muted, .page-hero p { color: #efdccf !important; }
+.page-hero .btn:not(.ghost) { background: linear-gradient(135deg, #f3c98a, #e8a560); color: #2b1607; }
+[data-theme="dark"] .page-hero { background: radial-gradient(70% 120% at 85% 0%, rgba(232, 150, 80, 0.35), transparent 60%), linear-gradient(120deg, #1d0e0c 0%, #2a1414 50%, #1d0d16 100%); }
+.c-head::after { background: linear-gradient(0deg, rgba(30, 12, 8, 0.92), rgba(40, 16, 10, 0.25) 70%); }
+
+/* cards and accents */
+.eyebrow { color: var(--brand); letter-spacing: 0.16em; }
+.chip.brand { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
+.ccard .ph .chip { color: #3a1d10; }
+.bar > i:not(.spent) { background: linear-gradient(90deg, #f3c98a, #d9864a); }
+.card.stat::before { background: linear-gradient(90deg, #f3c98a, #d9864a); }
+.card.wallet-card { background: linear-gradient(135deg, #3a1a12 0%, #8a3d1e 55%, #d9864a 100%); box-shadow: 0 20px 44px rgba(140, 60, 20, 0.35); }
+.wallet-card .btn.white { color: #5a2a10; }
+.agent-card::after { background: linear-gradient(120deg, transparent 30%, rgba(18, 163, 122, 0.6), transparent 70%); background-size: 250% 100%; }
+.trace { background: radial-gradient(120% 140% at 0% 0%, #5a2f24 0%, #2a1520 55%, #150c12 100%); }
+.faith-symbol { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); }
+.faith-tab.on, .signer-pick.on, .step.next, .step.running { border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 16%, transparent); }
+.step.next .step-num, .step.running .step-num { background: var(--brand); color: #fff; }
+.lang-switch button.on { color: var(--brand); }
+.stamp-overlay.approved .stamp { color: var(--brand); }
+.bubble.user { background: linear-gradient(135deg, #e8a560, #b4592a); }
+.amounts button.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); }
+a.x { color: var(--brand); }
+.search:focus-within, .input:focus { border-color: var(--brand); }
+.tabbar a.on { color: var(--brand); }
+.section-title h2::before { color: var(--brand); opacity: 0.6; }
+h1 em, h2 em { color: var(--brand); }
+
+/* the old purple accents inside the activity rail and ticker */
+.act i, .tick i { background: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 15%, transparent); }
+.act.paid i, .tick.paid i { background: var(--ok); }
+.act.veto i, .act.held i, .tick.veto i { background: var(--bad); }
