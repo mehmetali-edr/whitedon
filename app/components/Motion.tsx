@@ -21,7 +21,6 @@ export function Aurora() {
 export function Manifesto() {
   return (
     <div className="manifesto">
-      <span className="m-eyebrow">Our promise</span>
       <p className="m-quote">
         Kindness deserves <em>proof</em>, not promises.
       </p>

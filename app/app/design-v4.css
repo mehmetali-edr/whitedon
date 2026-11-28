@@ -77,3 +77,7 @@ a:hover .chip, .chip:hover { transform: translateY(-1px); }
 }
 @media (max-width: 1100px) { .c-grid > aside, .c-grid aside.stack { position: static !important; } }
 @media (max-width: 1100px) { .c-grid, .home-top { grid-template-columns: minmax(0, 1fr) !important; } }
+
+/* sidebar promise: just the words, set in an elegant serif */
+.m-quote { font-family: var(--font-serif), Georgia, serif; font-weight: 400; font-size: 25px; line-height: 1.12; letter-spacing: -0.005em; margin: 2px 0 12px; }
+.m-quote em { font-family: inherit; font-style: italic; font-weight: 400; }
