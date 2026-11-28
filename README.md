@@ -12,7 +12,7 @@ Built for the Dev3pack Global Hackathon (Solana Foundation), November 2026. Runs
 
 **Demo video: [youtube.com/watch?v=BFYgi0y2Py4](https://www.youtube.com/watch?v=BFYgi0y2Py4)** (narrated, under 3 minutes) walks through the whole site, and **Demo mode** on the site replays the full story as six real devnet transactions.
 
-![Home](docs/screenshots/home.jpg)
+![Home](docs/screenshots/v2-home.jpg)
 
 ## Why it matters
 
@@ -27,7 +27,7 @@ After a disaster people give fast and then lose sight of the money. Reports arri
 5. **Pay.** When the rules are met, the program pays the supplier from the vault, in the same transaction as the last approval.
 6. **Trace.** Each donor sees which invoices their gift paid, who approved them, and what was stopped.
 
-![Veto stamp](docs/screenshots/veto-stamp.jpg)
+![Veto stamp](docs/screenshots/v2-veto-stamp.jpg)
 
 ## Features
 
@@ -55,11 +55,11 @@ On the live site the agents run on **Google Gemini** (`GEMINI_API_KEY`, structur
 
 | | |
 | --- | --- |
-| ![AI Auditor hold](docs/screenshots/invoice-review.jpg) | ![Donation assistant](docs/screenshots/assistant.jpg) |
-| ![Faith-based giving](docs/screenshots/faith-giving.jpg) | ![Badges](docs/screenshots/badges.jpg) |
-| ![My donations](docs/screenshots/my-donations.jpg) | ![Signer panel](docs/screenshots/signers.jpg) |
+| ![AI Auditor hold](docs/screenshots/v2-invoice-review.jpg) | ![Donation assistant](docs/screenshots/v2-assistant.jpg) |
+| ![Faith-based giving](docs/screenshots/v2-faith-giving.jpg) | ![Badges](docs/screenshots/v2-badges.jpg) |
+| ![My donations](docs/screenshots/v2-my-donations.jpg) | ![Signer panel](docs/screenshots/v2-signers.jpg) |
 
-![Demo mode](docs/screenshots/demo-mode.jpg)
+![Demo mode](docs/screenshots/v2-demo-mode.jpg)
 
 ## On chain
 
