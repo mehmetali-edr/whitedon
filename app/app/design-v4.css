@@ -76,3 +76,4 @@ a:hover .chip, .chip:hover { transform: translateY(-1px); }
   .top-lang { display: none; }
 }
 @media (max-width: 1100px) { .c-grid > aside, .c-grid aside.stack { position: static !important; } }
+@media (max-width: 1100px) { .c-grid, .home-top { grid-template-columns: minmax(0, 1fr) !important; } }
