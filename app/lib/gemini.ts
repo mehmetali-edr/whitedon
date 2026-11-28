@@ -19,13 +19,17 @@ export async function geminiJson<T extends z.ZodTypeAny>(system: string, prompt:
     contents: [{ role: "user", parts: [{ text: `${prompt}\n\nReply with JSON only, matching this JSON Schema:\n${jsonSchema}` }] }],
     generationConfig: { responseMimeType: "application/json", temperature: 0.3 },
   });
+  // One overall budget so a busy free tier never keeps the donor waiting.
+  const deadline = Date.now() + 8_000;
   for (const model of MODELS) {
+    const left = deadline - Date.now();
+    if (left < 1_500) break;
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": key },
         body,
-        signal: AbortSignal.timeout(9_000),
+        signal: AbortSignal.timeout(left),
       });
       if (!res.ok) {
         console.warn("[gemini]", model, res.status);

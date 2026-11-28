@@ -108,7 +108,7 @@ export default function DonationAssistant() {
 
   return (
     <>
-      <button className="assist-fab" onClick={() => setOpen(!open)} aria-label={t.title}>
+      <button className={`assist-fab ${open ? "is-open" : ""}`} onClick={() => setOpen(!open)} aria-label={t.title}>
         {open ? "×" : <><span className="pulse" style={{ background: "#fff" }} /> {t.fab}</>}
       </button>
       {open && (
@@ -117,10 +117,13 @@ export default function DonationAssistant() {
           <div className="assist-head">
             <div className="row between">
               <b>{t.title}</b>
-              <div className="lang-switch" role="group" aria-label="Language">
-                {(["en", "tr"] as Lang[]).map((l) => (
-                  <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
-                ))}
+              <div className="row" style={{ gap: 8 }}>
+                <div className="lang-switch" role="group" aria-label="Language">
+                  {(["en", "tr"] as Lang[]).map((l) => (
+                    <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
+                  ))}
+                </div>
+                <button className="assist-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
               </div>
             </div>
             <span className="note">{t.sub}</span>
