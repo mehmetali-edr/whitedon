@@ -4,6 +4,8 @@
 
 WhiteDon is a donation platform on Solana where donors can follow every dollar to the invoice it paid. Donations wait in a vault owned by the program. Money only reaches a supplier through an invoice that an **AI Auditor** has reviewed and **independent signers** have approved. Any single signer can veto. Everything, from each receipt to each audit verdict and signature, is on chain and readable by anyone.
 
+**Live demo: [whitedon.vercel.app](https://whitedon.vercel.app)** (Solana devnet; set Phantom to devnet and use "Get 500 test dollars").
+
 Built for the Dev3pack Global Hackathon (Solana Foundation), November 2026. Runs on **Solana devnet**.
 
 ![Home](docs/screenshots/home.jpg)
