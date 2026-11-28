@@ -64,10 +64,28 @@ export default function Home() {
             {lastAudit?.note ? (
               <>
                 <div className="note">Latest verdict · {campaignName(lastAudit.campaign)}</div>
-                <div style={{ fontSize: 14 }}>{lastAudit.note.verdict}</div>
-                <span className={`chip ${lastAudit.note.hold ? "bad" : "ok"}`} style={{ justifySelf: "start" }}>
-                  Risk {lastAudit.note.score}/100 {lastAudit.note.hold ? "· held" : "· fair"}
-                </span>
+                {lastAudit.status === "vetoed" ? (
+                  <>
+                    <div style={{ fontSize: 14 }}>
+                      Flagged {lastAudit.description} (risk {lastAudit.note.score}/100). The signers vetoed it, so {usd(lastAudit.amount)} stayed in the vault.
+                    </div>
+                    <span className="chip bad" style={{ justifySelf: "start" }}>Stopped by veto</span>
+                  </>
+                ) : lastAudit.status === "paid" ? (
+                  <>
+                    <div style={{ fontSize: 14 }}>
+                      Cleared {lastAudit.description} (risk {lastAudit.note.score}/100). Signers approved and the supplier was paid {usd(lastAudit.amount)}.
+                    </div>
+                    <span className="chip ok" style={{ justifySelf: "start" }}>Paid</span>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ fontSize: 14 }}>{lastAudit.note.verdict}</div>
+                    <span className={`chip ${lastAudit.note.hold ? "bad" : "ok"}`} style={{ justifySelf: "start" }}>
+                      Risk {lastAudit.note.score}/100 {lastAudit.note.hold ? "· held, waiting for signers" : "· fair"}
+                    </span>
+                  </>
+                )}
               </>
             ) : (
               <div className="note">Every invoice is priced against fair-market data before a single dollar can move.</div>
