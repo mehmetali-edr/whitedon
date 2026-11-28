@@ -10,6 +10,7 @@ import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { CATEGORIES, CATEGORY_PHOTO, type CampaignMeta } from "./catalog";
 import { CHAIN, MINT, toUnits } from "./chain";
 import prices from "./prices.json";
+import { geminiJson, hasGemini } from "./gemini";
 import { getState, keys, loadRegistry, programAs, saveRegistry, sendTx } from "./server";
 
 export type Draft = {
@@ -21,7 +22,7 @@ export type Draft = {
   org: string;
   blurb: string;
   lines: { item: string; qty: number; unit: number }[];
-  mode: "claude" | "rules";
+  mode: "claude" | "gemini" | "rules";
 };
 
 const CAT_WORDS: [RegExp, number][] = [
@@ -87,20 +88,26 @@ const DraftSchema = z.object({
 
 export async function draftCampaign(text: string, lang: "en" | "tr" = "en"): Promise<Draft> {
   const fallback = ruleDraft(text, lang);
-  if (!process.env.ANTHROPIC_API_KEY) return fallback;
+  if (!process.env.ANTHROPIC_API_KEY && !hasGemini()) return fallback;
   try {
-    const client = new Anthropic();
     const ref = prices.items.map((p) => `${p.name}: $${p.min}-$${p.max}`).join("\n");
-    const res = await client.messages.parse({
-      model: "claude-opus-5-5",
-      max_tokens: 4000,
-      output_config: { effort: "low", format: zodOutputFormat(DraftSchema) },
-      system:
-        "You turn one sentence from a charity organiser into a WhiteDon campaign draft. Use realistic quantities and unit prices inside the reference ranges. Do not invent organisations or facts that are not in the sentence. Mark urgent only for active disasters." +
-        (lang === "tr" ? " Write the title, organiser, story and line item names in Turkish." : " Write in English."),
-      messages: [{ role: "user", content: `Reference prices (USD per unit):\n${ref}\n\nOrganiser: "${text.slice(0, 600)}"` }],
-    });
-    const d = res.stop_reason === "refusal" ? null : res.parsed_output;
+    const system =
+      "You turn one sentence from a charity organiser into a WhiteDon campaign draft. Use realistic quantities and unit prices inside the reference ranges. Do not invent organisations or facts that are not in the sentence. Mark urgent only for active disasters." +
+      (lang === "tr" ? " Write the title, organiser, story and line item names in Turkish." : " Write in English.");
+    const user = `Reference prices (USD per unit):\n${ref}\n\nOrganiser: "${text.slice(0, 600)}"`;
+    let d: z.infer<typeof DraftSchema> | null;
+    if (hasGemini()) {
+      d = await geminiJson(system, user, DraftSchema);
+    } else {
+      const res = await new Anthropic().messages.parse({
+        model: "claude-opus-5-5",
+        max_tokens: 4000,
+        output_config: { effort: "low", format: zodOutputFormat(DraftSchema) },
+        system,
+        messages: [{ role: "user", content: user }],
+      });
+      d = res.stop_reason === "refusal" ? null : res.parsed_output;
+    }
     if (!d || d.category < 0 || d.category > 5 || !d.lines.length) return fallback;
     const lines = d.lines.slice(0, 4).map((l) => ({ item: l.item.slice(0, 50), qty: Math.max(1, l.qty), unit: Math.max(0.01, l.unit_usd) }));
     return {
@@ -112,7 +119,7 @@ export async function draftCampaign(text: string, lang: "en" | "tr" = "en"): Pro
       blurb: d.blurb.slice(0, 280),
       lines,
       goalUsd: Math.ceil(lines.reduce((s, l) => s + l.qty * l.unit, 0) / 100) * 100,
-      mode: "claude",
+      mode: hasGemini() ? "gemini" : "claude",
     };
   } catch (e) {
     console.warn("[campaign-agent] Claude unavailable, using rules:", (e as Error).message);

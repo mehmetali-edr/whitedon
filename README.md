@@ -46,7 +46,7 @@ After a disaster people give fast and then lose sight of the money. Reports arri
 | **Donation assistant** | Turns "I have $100 for kids and animals" into a split across campaigns; one wallet approval for all gifts | Suggests only; the donor edits and signs |
 | **Campaign agent** | Turns one sentence from an organiser into a campaign draft with a priced budget | A human reviews every field before it opens on chain |
 
-Each agent runs a deterministic rule engine, and uses Claude (`claude-opus-5-5`, structured outputs) when `ANTHROPIC_API_KEY` is set. Without a key everything still works.
+Each agent runs a deterministic rule engine, and uses Claude (`claude-opus-5-5`, structured outputs) when `ANTHROPIC_API_KEY` is set, or Google Gemini (free tier) when `GEMINI_API_KEY` is set. Any model error falls back to the rules, and without a key everything still works.
 
 | | |
 | --- | --- |

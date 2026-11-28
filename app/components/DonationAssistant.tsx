@@ -154,7 +154,7 @@ export default function DonationAssistant() {
                     <button className="btn" disabled={busy} onClick={() => confirm(m.plan!)}>
                       {publicKey ? t.donate(usd(m.plan.reduce((s, a) => s + a.amount, 0))) : t.connect}
                     </button>
-                    <div className="note">{m.mode === "claude" ? t.byClaude : t.byRules} {t.nothing}</div>
+                    <div className="note">{m.mode === "claude" ? t.byClaude : m.mode === "gemini" ? t.byGemini : t.byRules} {t.nothing}</div>
                   </div>
                 )}
               </div>

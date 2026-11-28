@@ -134,7 +134,7 @@ function InvoiceCard({ inv, c, busy, onSign }: {
             {n && n.reasons.length > 0 && <ul>{n.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>}
             <div className="note" style={{ marginTop: 6 }}>
               {inv.aiHeld ? `Needs all ${need} signers to approve.` : `Needs ${need} of ${c.signers.length} signers.`}
-              {n && <> · {n.mode === "claude" ? "Claude" : "rule engine"} · {n.tx && <TxLink sig={n.tx} label="verdict tx" />}</>}
+              {n && <> · {n.mode === "claude" ? "Claude" : n.mode === "gemini" ? "Gemini" : "rule engine"} · {n.tx && <TxLink sig={n.tx} label="verdict tx" />}</>}
             </div>
           </>
         )}

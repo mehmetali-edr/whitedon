@@ -12,6 +12,7 @@ import { z } from "zod";
 import { PublicKey, Transaction } from "@solana/web3.js";
 import prices from "./prices.json";
 import { metaById } from "./catalog";
+import { geminiJson, hasGemini } from "./gemini";
 import { usd, type AuditNote, type CampaignView, type ChainState, type InvoiceView } from "./chain";
 import { keys, programAs, saveAuditNote, sendTx } from "./server";
 
@@ -97,7 +98,7 @@ Score risk 0-100. Set hold=true when the price is clearly inflated, the math is 
 You cannot approve or pay; humans decide. Be concise, factual, and use dollar figures. Never invent facts that are not in the input.`;
 
 async function claudeAudit(inv: InvoiceView, c: CampaignView, state: ChainState, rules: ReturnType<typeof ruleAudit>) {
-  const client = new Anthropic();
+
   const meta = metaById(c.id);
   const history = state.invoices
     .filter((o) => o.campaign === c.id && o.pda !== inv.pda)
@@ -111,7 +112,8 @@ Rule findings (score ${rules.score}): ${rules.reasons.join(" ")}
 Earlier invoices in this campaign:
 ${history || "(none)"}`;
 
-  const res = await client.messages.parse({
+  if (hasGemini()) return geminiJson(SYSTEM, input, Verdict);
+  const res = await new Anthropic().messages.parse({
     model: "claude-opus-5-5",
     max_tokens: 4000,
     output_config: { effort: "low", format: zodOutputFormat(Verdict) },
@@ -140,13 +142,13 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState): Promise
     at: Date.now(),
   };
 
-  if (process.env.ANTHROPIC_API_KEY) {
+  if (process.env.ANTHROPIC_API_KEY || hasGemini()) {
     try {
       const v = await claudeAudit(inv, c, state, rules);
       if (v) {
-        // Claude may raise the score but never drops a hard rule hold.
+        // The model may raise the score but never drops a hard rule hold.
         const hold = v.hold || rules.hold;
-        note = { score: Math.max(v.risk_score, hold ? HOLD_AT : 0), hold, verdict: v.verdict, reasons: v.reasons, mode: "claude", at: Date.now() };
+        note = { score: Math.max(v.risk_score, hold ? HOLD_AT : 0), hold, verdict: v.verdict, reasons: v.reasons, mode: hasGemini() ? "gemini" : "claude", at: Date.now() };
       }
     } catch (e) {
       console.warn("[auditor] Claude unavailable, using rules:", (e as Error).message);

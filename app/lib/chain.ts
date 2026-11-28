@@ -103,7 +103,7 @@ export type InvoiceView = {
   /** Off-chain Auditor explanation, if any. */
   note?: AuditNote;
 };
-export type AuditNote = { score: number; hold: boolean; verdict: string; reasons: string[]; mode: "claude" | "rules"; at: number; tx?: string };
+export type AuditNote = { score: number; hold: boolean; verdict: string; reasons: string[]; mode: "claude" | "gemini" | "rules"; at: number; tx?: string };
 export type BadgeView = { pda: string; owner: string; category: number; claimedAt: number };
 export type ChainState = {
   campaigns: CampaignView[];

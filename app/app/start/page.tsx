@@ -9,7 +9,7 @@ import { useLang } from "@/lib/lang";
 
 type Draft = {
   title: string; category: number; urgent: boolean; goalUsd: number; location: string; org: string; blurb: string;
-  lines: { item: string; qty: number; unit: number }[]; mode: "claude" | "rules";
+  lines: { item: string; qty: number; unit: number }[]; mode: "claude" | "gemini" | "rules";
 };
 
 const EXAMPLES = {
@@ -102,7 +102,7 @@ export default function Start() {
       {draft && (
         <div className="c-grid">
           <div className="card pad grid" style={{ gap: 14 }}>
-            <div className="row between"><h2 style={{ fontSize: 19 }}>Review the draft</h2><span className="chip">{draft.mode === "claude" ? "Drafted by Claude" : "Drafted by rules"}</span></div>
+            <div className="row between"><h2 style={{ fontSize: 19 }}>Review the draft</h2><span className="chip">{draft.mode === "claude" ? "Drafted by Claude" : draft.mode === "gemini" ? "Drafted by Gemini" : "Drafted by rules"}</span></div>
             <label className="grid" style={{ gap: 6 }}><span className="note">Title</span><input className="input" maxLength={64} value={draft.title} onChange={(e) => set({ title: e.target.value })} /></label>
             <div className="row wrap">
               <label className="grid" style={{ gap: 6, flex: 1 }}><span className="note">Cause</span>

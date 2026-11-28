@@ -7,9 +7,10 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { CAMPAIGNS, CATEGORIES } from "./catalog";
 import { usd, type ChainState } from "./chain";
+import { geminiJson, hasGemini } from "./gemini";
 
 export type Allocation = { campaignId: number; amount: number; reason: string };
-export type Plan = { reply: string; budget: number; allocations: Allocation[]; mode: "claude" | "rules" };
+export type Plan = { reply: string; budget: number; allocations: Allocation[]; mode: "claude" | "gemini" | "rules" };
 
 const KEYWORDS: [RegExp, number][] = [
   [/quake|earthquake|disaster|flood|emergency|relief|homeless|tent|deprem|afet|sel\b|çadır|evsiz/i, 0],
@@ -83,21 +84,27 @@ You only suggest; the donor confirms in their own wallet. Do not give religious,
 
 export async function planDonation(text: string, state: ChainState | null, lang: "en" | "tr" = "en"): Promise<Plan> {
   const fallback = rulePlan(text, state, lang);
-  if (!process.env.ANTHROPIC_API_KEY) return fallback;
+  if (!process.env.ANTHROPIC_API_KEY && !hasGemini()) return fallback;
   try {
     const list = CAMPAIGNS.map((m) => {
       const c = state?.campaigns.find((x) => x.id === m.id);
       return `- id ${m.id}: ${m.title} (${CATEGORIES[m.category].label}, ${m.location}${m.urgent ? ", URGENT" : ""}) raised ${usd(c?.raised ?? 0)} of ${usd(m.goalUsd)}, paid out ${usd(c?.spent ?? 0)}`;
     }).join("\n");
-    const client = new Anthropic();
-    const res = await client.messages.parse({
-      model: "claude-opus-5-5",
-      max_tokens: 4000,
-      output_config: { effort: "low", format: zodOutputFormat(PlanSchema) },
-      system: SYSTEM + (lang === "tr" ? "\nWrite the reply and every reason in Turkish." : ""),
-      messages: [{ role: "user", content: `Campaigns:\n${list}\n\nDonor says: "${text.slice(0, 500)}"` }],
-    });
-    const p = res.stop_reason === "refusal" ? null : res.parsed_output;
+    const system = SYSTEM + (lang === "tr" ? "\nWrite the reply and every reason in Turkish." : "");
+    const user = `Campaigns:\n${list}\n\nDonor says: "${text.slice(0, 500)}"`;
+    let p: z.infer<typeof PlanSchema> | null;
+    if (hasGemini()) {
+      p = await geminiJson(system, user, PlanSchema);
+    } else {
+      const res = await new Anthropic().messages.parse({
+        model: "claude-opus-5-5",
+        max_tokens: 4000,
+        output_config: { effort: "low", format: zodOutputFormat(PlanSchema) },
+        system,
+        messages: [{ role: "user", content: user }],
+      });
+      p = res.stop_reason === "refusal" ? null : res.parsed_output;
+    }
     if (!p) return fallback;
     const budget = Math.min(10000, p.budget_usd > 0 ? p.budget_usd : fallback.budget);
     const allocations = p.allocations
@@ -105,7 +112,7 @@ export async function planDonation(text: string, state: ChainState | null, lang:
       .map((a) => ({ campaignId: a.campaign_id, amount: Math.round(a.amount_usd), reason: a.reason }));
     const sum = allocations.reduce((s, a) => s + a.amount, 0);
     if (!allocations.length || sum > budget + 1) return fallback;
-    return { reply: p.reply, budget, allocations, mode: "claude" };
+    return { reply: p.reply, budget, allocations, mode: hasGemini() ? "gemini" : "claude" };
   } catch (e) {
     console.warn("[assistant] Claude unavailable, using rules:", (e as Error).message);
     return fallback;
