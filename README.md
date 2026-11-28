@@ -1,12 +1,16 @@
+![WhiteDon](docs/banner.png)
+
 # WhiteDon
 
-**Give once. See exactly where every dollar went.**
+**Give once. See exactly where every dollar went.** Kindness deserves proof, not promises.
 
 WhiteDon is a donation platform on Solana where donors can follow every dollar to the invoice it paid. Donations wait in a vault owned by the program. Money only reaches a supplier through an invoice that an **AI Auditor** has reviewed and **independent signers** have approved. Any single signer can veto. Everything, from each receipt to each audit verdict and signature, is on chain and readable by anyone.
 
 **Live demo: [whitedon.vercel.app](https://whitedon.vercel.app)** (Solana devnet; set Phantom to devnet and use "Get 500 test dollars").
 
 Built for the Dev3pack Global Hackathon (Solana Foundation), November 2026. Runs on **Solana devnet**.
+
+A narrated demo video (under 3 minutes) walks through the whole site, and **Demo mode** on the site replays the full story as six real devnet transactions.
 
 ![Home](docs/screenshots/home.jpg)
 
@@ -37,8 +41,7 @@ After a disaster people give fast and then lose sight of the money. Reports arri
 | Badges | Soulbound badge per cause, claimed with your own donation receipt; grows Bronze → Silver → Gold |
 | Faith-based giving | Pick your tradition: Islam (zakat, 2.5%, eligible causes enforced on chain), Christianity (tithe, 10%), Judaism (tzedakah / ma'aser, 10%), Sikhism (dasvandh, 10%), Hinduism & Buddhism (dāna, voluntary). Each gift is labelled on chain |
 | Signer panel | Act as any of the three keyholders: queue and decision history |
-| Demo mode | The whole story as six real devnet transactions, one click |
-| EN / TR | English by default; agents and the assistant also speak Turkish |
+| Demo mode | A presenter stage: the whole story as six real devnet transactions, with a progress bar, step-by-step visuals and Explorer links |
 
 ### Three AI agents
 
@@ -48,13 +51,15 @@ After a disaster people give fast and then lose sight of the money. Reports arri
 | **Donation assistant** | Turns "I have $100 for kids and animals" into a split across campaigns; one wallet approval for all gifts | Suggests only; the donor edits and signs |
 | **Campaign agent** | Turns one sentence from an organiser into a campaign draft with a priced budget | A human reviews every field before it opens on chain |
 
-Each agent runs a deterministic rule engine, and uses Claude (`claude-opus-5-5`, structured outputs) when `ANTHROPIC_API_KEY` is set, or Google Gemini (free tier) when `GEMINI_API_KEY` is set. Any model error falls back to the rules, and without a key everything still works.
+On the live site the agents run on **Google Gemini** (`GEMINI_API_KEY`, structured JSON output). Claude is also supported through `ANTHROPIC_API_KEY`. Every agent has a deterministic rule engine underneath: any model error or timeout falls back to the rules, so the app keeps working without a key.
 
 | | |
 | --- | --- |
-| ![Invoice review](docs/screenshots/invoice-review.jpg) | ![Donation assistant](docs/screenshots/assistant.jpg) |
-| ![My donations](docs/screenshots/my-donations.jpg) | ![Badges](docs/screenshots/badges.jpg) |
-| ![Zakat](docs/screenshots/zakat.jpg) | ![Dark theme](docs/screenshots/home-dark.jpg) |
+| ![AI Auditor hold](docs/screenshots/invoice-review.jpg) | ![Donation assistant](docs/screenshots/assistant.jpg) |
+| ![Faith-based giving](docs/screenshots/faith-giving.jpg) | ![Badges](docs/screenshots/badges.jpg) |
+| ![My donations](docs/screenshots/my-donations.jpg) | ![Signer panel](docs/screenshots/signers.jpg) |
+
+![Demo mode](docs/screenshots/demo-mode.jpg)
 
 ## On chain
 
@@ -83,7 +88,7 @@ Requirements: Node 22+, and for the program: Rust, Solana CLI and Anchor 1.2 (we
 # web app
 cd app
 npm install
-cp .env.example .env.local   # optional: private RPC and Claude key
+cp .env.example .env.local   # optional: private RPC, Gemini or Claude key
 npm run dev                  # http://localhost:3000
 ```
 
@@ -92,7 +97,7 @@ Set Phantom to devnet (Settings → Developer Settings → Testnet Mode → Sola
 ```bash
 # program (inside WSL / Linux)
 bash scripts/build.sh                 # anchor build + keys sync
-bash scripts/test.sh --skip-build     # 8 tests on a local validator
+bash scripts/test.sh --skip-build     # 9 tests on a local validator
 bash scripts/deploy.sh                # deploy or upgrade on devnet
 node scripts/seed-devnet.mjs          # demo mint, keys, 6 campaigns, gifts, invoices
 ```
@@ -106,7 +111,7 @@ programs/whitedon/src/lib.rs   Anchor program
 tests/whitedon.ts              program tests
 scripts/                       build, test, deploy, seed, checks
 app/app/                       Next.js pages and API routes
-app/lib/auditor.ts             AI Auditor (rules + Claude)
+app/lib/auditor.ts             AI Auditor (rules + Gemini / Claude)
 app/lib/assistant.ts           donation assistant
 app/lib/campaignAgent.ts       campaign agent
 app/lib/prices.json            fair-price reference used by the Auditor
