@@ -30,6 +30,8 @@ export type CampaignMeta = {
   photo: string;
   /** Rough map position on the "Trace your donations" band, 0-100. */
   pin: { x: number; y: number };
+  /** Original Turkish text when the organiser wrote it in Turkish (the site shows English). */
+  tr?: { title: string; org: string; blurb: string };
 };
 
 export const CAMPAIGNS: CampaignMeta[] = [

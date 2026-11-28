@@ -11,6 +11,7 @@ import { CATEGORIES, CATEGORY_PHOTO, type CampaignMeta } from "./catalog";
 import { CHAIN, MINT, toUnits } from "./chain";
 import prices from "./prices.json";
 import { geminiJson, hasGemini } from "./gemini";
+import { looksTurkish } from "./i18n";
 import { getState, keys, loadRegistry, programAs, saveRegistry, sendTx } from "./server";
 
 export type Draft = {
@@ -148,17 +149,27 @@ export async function openCampaign(d: Draft): Promise<{ meta: CampaignMeta; sig:
       .instruction()
   );
   const sig = await sendTx(tx, [org]);
-  const slug = d.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40) + "-" + id;
+  // The site is English: keep an English title/org/blurb and store the
+  // organiser's Turkish words alongside (the browser translates for TR users).
+  const turkish = looksTurkish(`${d.title} ${d.org} ${d.blurb}`);
+  const en = turkish ? ruleDraft(d.blurb || d.title, "en") : null;
+  const enTitle = en ? en.title : d.title;
+  const enOrg = turkish && /doğrulanmış|yerel ortak/i.test(d.org) ? "Verified local partner" : d.org;
+  const enBlurb = en
+    ? `${en.title}: ${d.lines.map((l) => `${l.qty} × ${prices.items.find((p) => p.tr === l.item)?.name ?? l.item}`).join(", ") || "help for families in need"}.`
+    : d.blurb;
+  const slug = enTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40) + "-" + id;
   const meta: CampaignMeta = {
     id,
     slug,
-    title: d.title,
+    title: enTitle,
     category: d.category,
     urgent: d.urgent,
     goalUsd: d.goalUsd,
     location: d.location,
-    org: d.org,
-    blurb: d.blurb,
+    org: enOrg,
+    blurb: enBlurb,
+    ...(turkish ? { tr: { title: d.title, org: d.org, blurb: d.blurb } } : {}),
     photo: CATEGORY_PHOTO[d.category],
     pin: { x: 20 + ((id * 37) % 60), y: 25 + ((id * 23) % 45) },
   };
