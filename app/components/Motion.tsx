@@ -54,7 +54,7 @@ export function ActivityFeed() {
   // re-render every second so "12s ago" keeps ticking
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now() / 1000), 1000);
+    const id = setInterval(() => setNow(Date.now() / 1000), 15000);
     return () => clearInterval(id);
   }, []);
   // remember which events were already on screen, to flash the new ones

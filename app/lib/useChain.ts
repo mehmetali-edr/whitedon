@@ -10,6 +10,8 @@ const subs = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
 
 async function load() {
+  // no network or re-render while the tab is in the background
+  if (typeof document !== "undefined" && document.hidden && state) return;
   try {
     const r = await fetch("/api/state", { cache: "no-store" });
     const j = await r.json();

@@ -1,0 +1,33 @@
+/* =====================================================================
+   PERFORMANCE: same look, far less GPU work.
+   - backdrop-filter on dozens of cards forced a re-blur of everything
+     behind them on every scroll frame; cards now use an opaque-ish fill.
+   - aurora blobs used filter: blur(90px) + blend modes while moving;
+     they are now soft radial gradients moved with transform only.
+   ===================================================================== */
+
+.card { backdrop-filter: none; background: color-mix(in srgb, var(--surface) 92%, transparent); }
+.ticker, .activity, .search, .hero-stats > div, .btn.glass, .hero-badge, .manifesto, .side-card { backdrop-filter: none; }
+.hero-stats > div { background: rgba(255, 255, 255, 0.12); }
+.btn.glass { background: rgba(255, 255, 255, 0.16); }
+.hero-badge { background: rgba(255, 255, 255, 0.16); }
+.top { backdrop-filter: blur(10px); } /* one blurred bar is fine */
+
+.aurora .blob { filter: none; mix-blend-mode: normal; opacity: 1; will-change: transform; width: 60vw; height: 60vw; }
+.aurora .b1 { background: radial-gradient(closest-side, rgba(185, 162, 255, 0.45), transparent 70%); }
+.aurora .b2 { background: radial-gradient(closest-side, rgba(255, 194, 226, 0.45), transparent 70%); }
+.aurora .b3 { background: radial-gradient(closest-side, rgba(166, 227, 255, 0.35), transparent 70%); }
+[data-theme="dark"] .aurora .blob { mix-blend-mode: normal; opacity: 1; }
+[data-theme="dark"] .aurora .b1 { background: radial-gradient(closest-side, rgba(109, 61, 245, 0.28), transparent 70%); }
+[data-theme="dark"] .aurora .b2 { background: radial-gradient(closest-side, rgba(176, 53, 155, 0.24), transparent 70%); }
+[data-theme="dark"] .aurora .b3 { background: radial-gradient(closest-side, rgba(29, 111, 184, 0.22), transparent 70%); }
+
+/* animate only transform/opacity, and tell the browser up front */
+.hero .kenburns, .c-head img, .ticker-run, .act-track, .wallet-card::before, .page-hero::before, .manifesto::before { will-change: transform; }
+.chip.urgent { animation-duration: 3s; }
+.inv .verdict.hold { animation: none; }
+.act i { animation: none; }
+
+/* infinite loops pause when the tab is hidden or the user prefers less motion */
+@media (prefers-reduced-motion: reduce) { .aurora { display: none; } }
+.card.wallet-card { background: linear-gradient(135deg, #5b2fe0, #8b5cf6 55%, #c06bff); }
