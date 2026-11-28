@@ -23,7 +23,7 @@ export const IconSun = () => (
   <svg viewBox="0 0 24 24" width="19" height="19" {...P}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
 );
 export const LogoMark = ({ size = 20 }: { size?: number }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="#5b2fe0" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="#b4592a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
     <path d="M4 13c3-1 5-4 6-8 1 3 3 5 6 5-1 5-5 9-10 9" />
     <path d="M14 10c2 0 4 1 6 3-3 0-5 1-6 4" />
   </svg>

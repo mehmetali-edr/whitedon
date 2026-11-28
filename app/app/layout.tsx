@@ -17,6 +17,7 @@ const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"] });
 const serif = Instrument_Serif({ variable: "--font-serif", subsets: ["latin", "latin-ext"], weight: "400", style: ["normal", "italic"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://whitedon.vercel.app"),
   title: "WhiteDon · Traceable donations on Solana",
   description: "Donate to verified campaigns and follow every dollar to the invoice it paid. Multi-signer approval, AI Auditor, open ledger.",
 };
