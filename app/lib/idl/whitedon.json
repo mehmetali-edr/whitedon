@@ -252,7 +252,7 @@
       "name": "donate",
       "docs": [
         "Donor -> vault. Writes a public Donation receipt (the open ledger).",
-        "`kind`: 0 = general gift, 1 = zakat. Zakat is only accepted by",
+        "`kind`: 0 gift, 1 zakat, 2 tithe, 3 tzedakah, 4 dasvandh, 5 dana. Zakat is only accepted by",
         "campaigns whose category serves eligible recipients (disaster relief",
         "for people in need, scholarships for students in need)."
       ],
@@ -643,7 +643,7 @@
     {
       "code": 6013,
       "name": "BadKind",
-      "msg": "Donation kind must be 0 (gift) or 1 (zakat)"
+      "msg": "Unknown donation kind"
     },
     {
       "code": 6014,
@@ -805,7 +805,7 @@
           {
             "name": "kind",
             "docs": [
-              "Appended in v2: 0 general, 1 zakat."
+              "Appended in v2: 0 general, 1 zakat, 2-5 other faith-based gifts."
             ],
             "type": "u8"
           }

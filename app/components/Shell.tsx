@@ -20,7 +20,7 @@ const WalletMultiButton = dynamic(
 const NAV = [
   { group: "Give", href: "/", label: "Home", icon: IconHome, tab: "Home" },
   { group: "Give", href: "/#campaigns", label: "Campaigns", icon: IconHeart },
-  { group: "Give", href: "/zakat", label: "Zakat", icon: IconMoonStar, tab: "Zakat" },
+  { group: "Give", href: "/faith", label: "Faith-based giving", icon: IconMoonStar, tab: "Faith" },
   { group: "You", href: "/impact", label: "My donations", icon: IconWallet, tab: "Mine" },
   { group: "You", href: "/badges", label: "Badges", icon: IconMedal, tab: "Badges" },
   { group: "Trust", href: "/ledger", label: "Open ledger", icon: IconLedger, tab: "Ledger" },
@@ -46,7 +46,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     localStorage.setItem("whitedon-theme", t);
     setTheme(t);
   };
-  const on = (href: string) => (href === "/" ? path === "/" : path.startsWith(href.replace("/#campaigns", "/campaign")));
+  const on = (href: string) => (href === "/" ? path === "/" : href === "/faith" ? path.startsWith("/faith") || path.startsWith("/zakat") : path.startsWith(href.replace("/#campaigns", "/campaign")));
 
   return (
     <div className="shell">

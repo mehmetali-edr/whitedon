@@ -1,6 +1,7 @@
 "use client";
 // Small motion pieces: animated aurora background, count-up numbers and a
 // live on-chain ticker. All of them respect prefers-reduced-motion via CSS.
+import { KIND_LABEL } from "@/lib/faith";
 import { useEffect, useRef, useState } from "react";
 import { usd, short } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
@@ -61,7 +62,7 @@ export function ActivityFeed() {
   const seen = useRef<Set<string> | null>(null);
   const items = state
     ? [
-        ...state.donations.slice(0, 14).map((d) => ({ id: d.pda, t: d.time, k: d.kind === "zakat" ? "zakat" : "in", title: `${usd(d.amount)} donated`, sub: campaignName(d.campaign), who: short(d.donor) })),
+        ...state.donations.slice(0, 14).map((d) => ({ id: d.pda, t: d.time, k: d.kindId > 0 ? "zakat" : "in", title: d.kindId > 0 ? `${usd(d.amount)} ${(KIND_LABEL[d.kindId]?.en ?? "faith gift").toLowerCase()}` : `${usd(d.amount)} donated`, sub: campaignName(d.campaign), who: short(d.donor) })),
         ...state.invoices.slice(0, 10).map((i) => ({
           id: i.pda + i.status + i.approvals.length,
           t: i.time,
@@ -153,7 +154,7 @@ export function LiveTicker() {
   const { state } = useChain();
   if (!state) return <div className="ticker skeleton" />;
   const items = [
-    ...state.donations.slice(0, 8).map((d) => ({ t: d.time, k: "in", text: `${usd(d.amount)} ${d.kind === "zakat" ? "zakat " : ""}to ${campaignName(d.campaign)}`, who: short(d.donor) })),
+    ...state.donations.slice(0, 8).map((d) => ({ t: d.time, k: "in", text: `${usd(d.amount)} ${d.kindId > 0 ? (KIND_LABEL[d.kindId]?.en ?? "").toLowerCase() + " " : ""}to ${campaignName(d.campaign)}`, who: short(d.donor) })),
     ...state.invoices.filter((i) => i.status !== "pending").slice(0, 6).map((i) => ({
       t: i.time,
       k: i.status === "paid" ? "paid" : "veto",

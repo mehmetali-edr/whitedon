@@ -197,4 +197,13 @@ describe("whitedon", () => {
     expect(b.owner.toBase58()).to.eq(donor.publicKey.toBase58());
     expect(b.category).to.eq(0);
   });
+  it("accepts other faith-based gift kinds, rejects unknown kinds", async () => {
+    const lib = PublicKey.findProgramAddressSync([Buffer.from("campaign"), new BN(2).toArrayLike(Buffer, "le", 8)], program.programId)[0];
+    const libVault = PublicKey.findProgramAddressSync([Buffer.from("vault"), lib.toBuffer()], program.programId)[0];
+    const accts = { donor: donor.publicKey, campaign: lib, mint, vault: libVault, donorToken: donorAta, tokenProgram: TOKEN_PROGRAM_ID };
+    await program.methods.donate(new BN(5e6), 2).accounts(accts).signers([donor]).rpc(); // tithe
+    const ds: any[] = await program.account.donation.all();
+    expect(ds.some((d) => d.account.kind === 2)).to.eq(true);
+    await expectErr(program.methods.donate(new BN(1e6), 9).accounts(accts).signers([donor]).rpc(), "BadKind");
+  });
 });

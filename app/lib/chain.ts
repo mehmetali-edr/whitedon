@@ -83,7 +83,7 @@ export type CampaignView = {
   auditor: string;
   zakatRaised: number;
 };
-export type DonationView = { pda: string; campaign: number; donor: string; amount: number; index: number; time: number; kind: "gift" | "zakat" };
+export type DonationView = { pda: string; campaign: number; donor: string; amount: number; index: number; time: number; kind: "gift" | "zakat" | "faith"; kindId: number };
 export type InvoiceView = {
   pda: string;
   campaign: number;

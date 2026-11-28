@@ -81,3 +81,17 @@ a:hover .chip, .chip:hover { transform: translateY(-1px); }
 /* sidebar promise: just the words, set in an elegant serif */
 .m-quote { font-family: var(--font-serif), Georgia, serif; font-weight: 400; font-size: 25px; line-height: 1.12; letter-spacing: -0.005em; margin: 2px 0 12px; }
 .m-quote em { font-family: inherit; font-style: italic; font-weight: 400; }
+
+/* faith-based giving */
+.faith-picker { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.faith-tab { display: flex; gap: 12px; align-items: center; text-align: left; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--text); transition: transform 0.2s var(--ease), border-color 0.2s, box-shadow 0.2s; }
+.faith-tab:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); }
+.faith-tab.on { border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 16%, transparent); }
+.faith-tab > span:last-child { display: grid; min-width: 0; }
+.faith-symbol { width: 42px; height: 42px; flex: none; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); }
+.faith-symbol.big { width: 64px; height: 64px; font-size: 32px; border-radius: 20px; }
+.faith-about { display: flex; gap: 18px; align-items: center; margin-top: 16px; animation: rise 0.45s var(--ease) both; }
+.faith-embed .page-hero { display: none; }
+.faith-embed > .c-grid { margin-top: 20px !important; }
+@media (max-width: 1100px) { .faith-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .faith-picker { grid-template-columns: 1fr; } }

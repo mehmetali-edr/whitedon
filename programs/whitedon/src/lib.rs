@@ -67,12 +67,12 @@ pub mod whitedon {
     }
 
     /// Donor -> vault. Writes a public Donation receipt (the open ledger).
-    /// `kind`: 0 = general gift, 1 = zakat. Zakat is only accepted by
+    /// `kind`: 0 gift, 1 zakat, 2 tithe, 3 tzedakah, 4 dasvandh, 5 dana. Zakat is only accepted by
     /// campaigns whose category serves eligible recipients (disaster relief
     /// for people in need, scholarships for students in need).
     pub fn donate(ctx: Context<Donate>, amount: u64, kind: u8) -> Result<()> {
         require!(amount > 0, WdError::ZeroAmount);
-        require!(kind <= KIND_ZAKAT, WdError::BadKind);
+        require!(kind <= KIND_MAX, WdError::BadKind);
         if kind == KIND_ZAKAT {
             require!(zakat_eligible(ctx.accounts.campaign.category), WdError::ZakatNotEligible);
         }
@@ -228,6 +228,8 @@ pub mod whitedon {
 }
 
 pub const KIND_ZAKAT: u8 = 1;
+/// Faith-based gift kinds: 2 tithe (Christian), 3 tzedakah (Jewish), 4 dasvandh (Sikh), 5 dana (Hindu / Buddhist).
+pub const KIND_MAX: u8 = 5;
 
 /// Categories that may receive zakat: 0 disaster relief, 5 scholarships.
 pub fn zakat_eligible(category: u8) -> bool {
@@ -276,7 +278,7 @@ pub struct Donation {
     pub index: u64,
     pub created_at: i64,
     pub bump: u8,
-    /// Appended in v2: 0 general, 1 zakat.
+    /// Appended in v2: 0 general, 1 zakat, 2-5 other faith-based gifts.
     pub kind: u8,
 }
 
@@ -452,7 +454,7 @@ pub enum WdError {
     NotEnoughApprovals,
     #[msg("Vault balance is too low")]
     InsufficientFunds,
-    #[msg("Donation kind must be 0 (gift) or 1 (zakat)")]
+    #[msg("Unknown donation kind")]
     BadKind,
     #[msg("This campaign cannot receive zakat")]
     ZakatNotEligible,

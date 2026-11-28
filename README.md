@@ -35,7 +35,7 @@ After a disaster people give fast and then lose sight of the money. Reports arri
 | Open ledger | Every donation and invoice, read straight from program accounts, with Solana Explorer links |
 | My donations | Each gift split over the invoices it paid, the approvers, and the vetoed share |
 | Badges | Soulbound badge per cause, claimed with your own donation receipt; grows Bronze → Silver → Gold |
-| Zakat | Nisab (gold/silver) and 2.5% calculator; the program only accepts zakat for eligible causes |
+| Faith-based giving | Pick your tradition: Islam (zakat, 2.5%, eligible causes enforced on chain), Christianity (tithe, 10%), Judaism (tzedakah / ma'aser, 10%), Sikhism (dasvandh, 10%), Hinduism & Buddhism (dāna, voluntary). Each gift is labelled on chain |
 | Signer panel | Act as any of the three keyholders: queue and decision history |
 | Demo mode | The whole story as six real devnet transactions, one click |
 | EN / TR | English by default; agents and the assistant also speak Turkish |
@@ -64,14 +64,14 @@ Each agent runs a deterministic rule engine, and uses Claude (`claude-opus-5-5`,
 | Instruction | Who | Rule |
 | --- | --- | --- |
 | `create_campaign` | organiser | 1–5 unique signers, threshold ≤ signers, AI Auditor key |
-| `donate(amount, kind)` | donor | `kind` 0 gift / 1 zakat; zakat only for disaster relief and scholarships |
+| `donate(amount, kind)` | donor | `kind` 0 gift, 1 zakat, 2 tithe, 3 tzedakah, 4 dasvandh, 5 dāna; zakat only for disaster relief and scholarships |
 | `submit_invoice` | organiser | PDA seeded by invoice hash: no duplicates |
 | `audit(score, hold)` | AI Auditor key only | pending invoices only |
 | `approve` / `veto` | campaign signers | one veto ends it |
 | `execute` | anyone | audited, enough approvals (all if held), vault has the funds |
 | `claim_badge(category)` | donor | proof = own donation receipt to that cause; non-transferable |
 
-Accounts: `Campaign`, `Donation`, `Invoice`, `Badge` (all PDAs). Tests: 8 passing on a local validator.
+Accounts: `Campaign`, `Donation`, `Invoice`, `Badge` (all PDAs). Tests: 9 passing on a local validator.
 
 **Why Solana:** fractions of a cent per transaction and sub-second finality let us record every receipt, audit verdict and signature, instead of a summary.
 

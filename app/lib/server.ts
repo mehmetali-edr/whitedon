@@ -169,7 +169,8 @@ async function fetchState(): Promise<ChainState> {
       amount: fromUnits(a.amount),
       index: a.index.toNumber(),
       time: a.createdAt.toNumber(),
-      kind: a.kind === 1 ? ("zakat" as const) : ("gift" as const),
+      kind: a.kind === 1 ? ("zakat" as const) : a.kind > 1 ? ("faith" as const) : ("gift" as const),
+      kindId: a.kind ?? 0,
     }))
     .sort((x: DonationView, y: DonationView) => y.time - x.time);
   const invoices: InvoiceView[] = is

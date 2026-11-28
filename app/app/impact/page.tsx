@@ -1,4 +1,5 @@
 "use client";
+import { KIND_LABEL } from "@/lib/faith";
 import { useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
@@ -91,7 +92,7 @@ export default function Impact() {
                     <div className="note">{ago(d.time)} · receipt <AddrLink addr={d.pda}>{short(d.pda)}</AddrLink> · {(share * 100).toFixed(2)}% of the campaign</div>
                   </div>
                 </div>
-                {d.kind === "zakat" ? <span className="chip brand">Zakat</span> : <span className="chip">Gift</span>}
+                {d.kindId > 0 ? <span className="chip brand">{KIND_LABEL[d.kindId]?.en ?? "Faith gift"}</span> : <span className="chip">Gift</span>}
               </div>
               {paid.map(({ inv, part }) => (
                 <div className="li" key={inv.pda}>
