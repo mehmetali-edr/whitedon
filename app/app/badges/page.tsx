@@ -10,6 +10,7 @@ import { confirmTx } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { programError } from "@/lib/errors";
 import { AddrLink, TxLink } from "@/components/Bits";
+import { BADGE_THEME, BadgeIcon, BadgeWatermark } from "@/components/BadgeIcons";
 
 const readWallet = () => new URLSearchParams(window.location.search).get("wallet") ?? "";
 
@@ -64,51 +65,52 @@ export default function Badges() {
         {wallet ? <span className="chip brand mono">{short(wallet)}</span> : <button className="btn" onClick={() => setVisible(true)}>Connect Phantom</button>}
       </div>
 
-      <div className="cards">
-        {CATEGORIES.map((cat, i) => {
-          const total = mine.filter((d) => metaById(d.campaign)?.category === i).reduce((s, d) => s + d.amount, 0);
-          const badge = owned.get(i);
-          const level = levelFor(total);
-          const next = LEVELS[LEVELS.indexOf(level) + 1];
-          const progress = next ? Math.min(1, total / next.min) : 1;
-          const can = total > 0 && !badge;
-          return (
-            <div key={cat.key} className={`card pad badge ${badge ? "owned" : total > 0 ? "ready" : "locked"}`} style={{ ["--tint" as string]: BADGES[i].tint }}>
-              <Medal icon={cat.icon} progress={badge ? progress : 0} lit={!!badge} level={badge ? level.name : ""} />
-              <div style={{ textAlign: "center" }}>
-                <h3 style={{ fontSize: 18 }}>{BADGES[i].name}</h3>
-                <div className="note">{cat.label}</div>
-              </div>
-              <div className="note" style={{ textAlign: "center" }}>
+      <section className="badge-stage">
+        <div className="badge-grid">
+          {CATEGORIES.map((cat, i) => {
+            const total = mine.filter((d) => metaById(d.campaign)?.category === i).reduce((s, d) => s + d.amount, 0);
+            const badge = owned.get(i);
+            const level = levelFor(total);
+            const next = LEVELS[LEVELS.indexOf(level) + 1];
+            const progress = next ? Math.min(1, total / next.min) : 1;
+            const can = total > 0 && !badge;
+            const theme = BADGE_THEME[i];
+            return (
+              <div key={cat.key} className={`bcard ${badge ? "owned" : total > 0 ? "ready" : "locked"}`} style={{ ["--tint" as string]: theme.tint }}>
+                <BadgeWatermark cat={i} />
+                <div className="borb">
+                  <BadgeIcon cat={i} />
+                  {badge && <span className="blevel">{level.name}</span>}
+                </div>
+                <h3>{BADGES[i].name}</h3>
+                <div className="bsub">{theme.sub}</div>
                 {badge ? (
-                  <>{level.name} · {usd(total)} given{next ? ` · ${usd(next.min - total)} to ${next.name}` : " · top level"}<br /><AddrLink addr={badge.pda}>badge account</AddrLink></>
-                ) : total > 0 ? `You gave ${usd(total)}. Claim your badge.` : "Donate to any campaign in this cause to unlock."}
+                  <>
+                    <div className="bprog"><i style={{ width: progress * 100 + "%" }} /></div>
+                    <div className="bnote">
+                      {usd(total)} given{next ? ` · ${usd(next.min - total)} to ${next.name}` : " · top level"} · <AddrLink addr={badge.pda}>badge account</AddrLink>
+                    </div>
+                  </>
+                ) : can ? (
+                  <button className="btn gold bclaim" disabled={busy !== null || !publicKey || (param !== "" && param !== publicKey.toBase58())} onClick={() => claim(i)}>
+                    {busy === i ? "Minting…" : "Claim badge →"}
+                  </button>
+                ) : (
+                  <span className="btag">{cat.icon} {theme.tag}</span>
+                )}
+                {!badge && !can && <div className="bnote">Donate to any {cat.label.toLowerCase()} campaign to unlock.</div>}
+                {can && <div className="bnote">You gave {usd(total)}. Claim it with your receipt.</div>}
               </div>
-              {can && (
-                <button className="btn" disabled={busy !== null || !publicKey || (param !== "" && param !== publicKey.toBase58())} onClick={() => claim(i)}>
-                  {busy === i ? "Minting…" : "Claim badge"}
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+        <svg className="badge-heart" viewBox="0 0 600 260" aria-hidden>
+          <path d="M0 230 C 160 200 300 190 430 200 S 560 170 600 120" />
+          <path d="M470 205 C 420 160 400 120 430 100 C 455 84 472 100 478 116 C 486 98 506 84 528 98 C 556 118 532 160 470 205 Z" />
+        </svg>
+      </section>
       {msg && <div className={`verdict ${msg.ok ? "fair" : "hold"}`} style={{ marginTop: 20 }}>{msg.text} {msg.sig && <TxLink sig={msg.sig} />}</div>}
     </>
   );
 }
 
-function Medal({ icon, progress, lit, level }: { icon: string; progress: number; lit: boolean; level: string }) {
-  const r = 46;
-  const c = 2 * Math.PI * r;
-  return (
-    <svg viewBox="0 0 120 132" width="120" height="132" style={{ justifySelf: "center" }} aria-hidden>
-      <circle cx="60" cy="60" r={r} fill="none" stroke="var(--line)" strokeWidth="7" />
-      <circle cx="60" cy="60" r={r} fill="none" stroke="var(--tint)" strokeWidth="7" strokeLinecap="round"
-        strokeDasharray={`${c * progress} ${c}`} transform="rotate(-90 60 60)" style={{ transition: "stroke-dasharray .8s" }} />
-      <circle cx="60" cy="60" r="36" fill={lit ? "var(--tint)" : "var(--surface-2)"} opacity={lit ? 0.18 : 1} />
-      <text x="60" y="70" textAnchor="middle" fontSize="30" style={{ filter: lit ? "none" : "grayscale(1)", opacity: lit ? 1 : 0.45 }}>{icon}</text>
-      {level && <text x="60" y="128" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--tint)">{level.toUpperCase()}</text>}
-    </svg>
-  );
-}
