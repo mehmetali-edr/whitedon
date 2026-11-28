@@ -132,3 +132,43 @@ h1 em, h2 em { color: var(--brand); }
   .page-hero { flex-direction: column; align-items: flex-start !important; }
 }
 @media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- faith picker: dusk stage, glass pills, gold symbols ---- */
+.faith-stage { position: relative; overflow: hidden; border-radius: 28px; padding: 22px; margin-top: 4px;
+  background: radial-gradient(70% 90% at 80% 110%, rgba(240, 140, 60, 0.55), transparent 60%), radial-gradient(60% 80% at 10% -10%, rgba(120, 60, 110, 0.45), transparent 60%), linear-gradient(180deg, #2a1712 0%, #1d1013 100%);
+  box-shadow: 0 30px 60px rgba(40, 18, 10, 0.3); }
+.faith-picker { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.faith-tab { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 999px; text-align: left; color: #f6ece4;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)); border: 1px solid rgba(255, 220, 180, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); transition: transform 0.25s var(--ease), border-color 0.25s, box-shadow 0.25s, background 0.25s; }
+.faith-tab:hover { transform: translateY(-2px); border-color: rgba(243, 201, 138, 0.4); }
+.faith-tab b { font-family: var(--display); font-weight: 400; font-size: 21px; letter-spacing: 0; display: block; line-height: 1.1; }
+.faith-sub { font-size: 13px; color: #d8c2b2; }
+.faith-tab.on { border-color: rgba(243, 201, 138, 0.75); background: linear-gradient(180deg, rgba(243, 201, 138, 0.16), rgba(243, 201, 138, 0.05)); box-shadow: 0 0 0 1px rgba(243, 201, 138, 0.25), 0 0 28px rgba(232, 160, 90, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+.faith-tab.on::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #f3c98a; box-shadow: 0 0 12px #f0a95a, 0 0 4px #fff; }
+.faith-svg { flex: none; filter: drop-shadow(0 0 6px rgba(240, 170, 90, 0.45)); transition: transform 0.3s var(--ease); }
+.faith-tab:hover .faith-svg, .faith-tab.on .faith-svg { transform: scale(1.08); }
+
+.faith-about { position: relative; overflow: hidden; display: flex; align-items: center; gap: 26px; margin-top: 20px; padding: 22px 28px; border-radius: 26px; color: #f6ece4;
+  background: linear-gradient(90deg, rgba(30, 16, 14, 0.85) 0%, rgba(40, 22, 18, 0.6) 60%, rgba(60, 30, 20, 0.35) 100%); border: 1px solid rgba(243, 201, 138, 0.28); animation: rise 0.45s var(--ease) both; }
+.faith-ring { position: relative; width: 120px; height: 120px; flex: none; display: grid; place-items: center; }
+.faith-ring-frame { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 8px rgba(240, 170, 90, 0.4)); }
+.faith-emblem { width: 78px; height: 52px; filter: drop-shadow(0 0 6px rgba(240, 170, 90, 0.4)); }
+.faith-divider { width: 1px; align-self: stretch; background: linear-gradient(180deg, transparent, rgba(243, 201, 138, 0.6), transparent); }
+.faith-text { position: relative; z-index: 1; max-width: 760px; }
+.faith-text h2 { font-family: var(--display); font-weight: 400; font-size: clamp(30px, 2.6vw, 40px); margin: 0; color: #fff; }
+.faith-text h2 span { color: #f3c98a; font-style: italic; font-size: 0.7em; }
+.faith-text p { margin: 8px 0 0; font-family: var(--display); font-style: italic; font-size: 19px; line-height: 1.4; color: #ead8ca; }
+.faith-skyline { position: absolute; right: -10px; bottom: -6px; width: 360px; height: 220px; color: #000; opacity: 0.38; pointer-events: none; mask-image: linear-gradient(90deg, transparent, #000 40%); }
+
+@media (max-width: 1300px) { .faith-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 820px) {
+  .faith-stage { padding: 14px; border-radius: 22px; }
+  .faith-picker { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .faith-tab { padding: 10px 12px; gap: 10px; }
+  .faith-tab b { font-size: 18px; }
+  .faith-tab .faith-svg { width: 34px; height: 34px; }
+  .faith-about { flex-direction: column; align-items: flex-start; gap: 14px; padding: 18px; }
+  .faith-divider { display: none; }
+  .faith-ring { width: 92px; height: 92px; }
+  .faith-skyline { width: 220px; height: 140px; }
+}

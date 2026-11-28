@@ -11,6 +11,7 @@ import { programError } from "@/lib/errors";
 import { TRADITIONS, type Tradition } from "@/lib/faith";
 import { useLang } from "@/lib/lang";
 import { TxLink } from "@/components/Bits";
+import { FaithEmblem, FaithSymbol } from "@/components/FaithIcons";
 import ZakatPage from "../zakat/page";
 
 const SAVE = "whitedon-faith";
@@ -41,25 +42,41 @@ export default function Faith() {
         </div>
       </div>
 
-      <div className="faith-picker" role="tablist" aria-label="Tradition">
-        {TRADITIONS.map((x) => (
-          <button key={x.key} role="tab" aria-selected={x.key === key} className={`faith-tab ${x.key === key ? "on" : ""}`} onClick={() => pick(x.key)}>
-            <span className="faith-symbol" aria-hidden>{x.symbol}</span>
-            <span>
-              <b>{x.faith[lang]}</b>
-              <span className="note">{x.practice[lang]}{x.rate ? ` · ${Math.round(x.rate * 1000) / 10}%` : lang === "tr" ? " · gönüllü" : " · voluntary"}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-
-      <div className="card pad faith-about" key={t.key}>
-        <span className="faith-symbol big" aria-hidden>{t.symbol}</span>
-        <div>
-          <h2 style={{ fontSize: 20 }}>{t.practice[lang]}</h2>
-          <p style={{ margin: "6px 0 0" }}>{t.about[lang]}</p>
+      <section className="faith-stage">
+        <div className="faith-picker" role="tablist" aria-label="Tradition">
+          {TRADITIONS.map((x) => (
+            <button key={x.key} role="tab" aria-selected={x.key === key} className={`faith-tab ${x.key === key ? "on" : ""}`} onClick={() => pick(x.key)}>
+              <FaithSymbol k={x.key} />
+              <span>
+                <b>{x.faith[lang]}</b>
+                <span className="faith-sub">{x.practice[lang]}{x.rate ? ` · ${Math.round(x.rate * 1000) / 10}%` : lang === "tr" ? " · gönüllü" : " · voluntary"}</span>
+              </span>
+            </button>
+          ))}
         </div>
-      </div>
+
+        <div className="faith-about" key={t.key}>
+          <span className="faith-ring">
+            <svg viewBox="0 0 120 120" className="faith-ring-frame" aria-hidden>
+              <defs>
+                <linearGradient id="ringGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fbe3b8" /><stop offset="1" stopColor="#c2743a" /></linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="52" fill="none" stroke="url(#ringGold)" strokeWidth="1.6" />
+              <circle cx="60" cy="60" r="45" fill="none" stroke="url(#ringGold)" strokeWidth="0.8" strokeDasharray="2 5" />
+              {[0, 90, 180, 270].map((d) => (
+                <path key={d} d="M60 3l4 5-4 5-4-5Z" fill="url(#ringGold)" transform={`rotate(${d} 60 60)`} />
+              ))}
+            </svg>
+            <FaithEmblem k={t.key} className="faith-emblem" />
+          </span>
+          <span className="faith-divider" aria-hidden />
+          <div className="faith-text">
+            <h2>{t.faith[lang]} <span>· {t.practice[lang]}</span></h2>
+            <p>{t.about[lang]}</p>
+          </div>
+          <FaithEmblem k={t.key} className="faith-skyline" gold={false} />
+        </div>
+      </section>
 
       {t.key === "islam" ? (
         <div className="faith-embed">
