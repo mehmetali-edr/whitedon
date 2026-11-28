@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
-import { CAMPAIGNS, CATEGORIES } from "@/lib/catalog";
+import { CAMPAIGNS, CATEGORIES, SUNSET_PHOTO } from "@/lib/catalog";
 import { usd, confirmTx } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { buildDonateTx, preflight } from "@/lib/donate";
@@ -12,7 +12,7 @@ import { TRADITIONS, type Tradition } from "@/lib/faith";
 import { useLang } from "@/lib/lang";
 import { TxLink } from "@/components/Bits";
 import { FaithEmblem, FaithSymbol } from "@/components/FaithIcons";
-import SunsetScene from "@/components/SunsetScene";
+
 import ZakatPage from "../zakat/page";
 
 const SAVE = "whitedon-faith";
@@ -44,7 +44,8 @@ export default function Faith() {
       </div>
 
       <section className="faith-stage">
-        <SunsetScene />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={SUNSET_PHOTO} alt="" className="sunset-photo" />
         <div className="faith-picker" role="tablist" aria-label="Tradition">
           {TRADITIONS.map((x) => (
             <button key={x.key} role="tab" aria-selected={x.key === key} className={`faith-tab ${x.key === key ? "on" : ""}`} onClick={() => pick(x.key)}>

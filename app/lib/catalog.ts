@@ -15,6 +15,8 @@ const u = (id: string, w = 1200) => `https://images.unsplash.com/${id}?auto=form
 
 export const HERO_PHOTO = u("photo-1650638727175-347f9f3a83c8", 1800);
 /** Tent camp at dusk feel; warm grading is added in CSS. */
+/** Lake at sunset with branch silhouettes: background of the faith stage. */
+export const SUNSET_PHOTO = u("photo-1495616811223-4d98c6e9c869", 2000);
 export const CINE_PHOTO = u("photo-1724349620843-99aba60eab8d", 2000);
 
 export type CampaignMeta = {
