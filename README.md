@@ -10,7 +10,7 @@ WhiteDon is a donation platform on Solana where donors can follow every dollar t
 
 Built for the Dev3pack Global Hackathon (Solana Foundation), November 2026. Runs on **Solana devnet**.
 
-A narrated demo video (under 3 minutes) walks through the whole site, and **Demo mode** on the site replays the full story as six real devnet transactions.
+**Demo video: [youtube.com/watch?v=BFYgi0y2Py4](https://www.youtube.com/watch?v=BFYgi0y2Py4)** (narrated, under 3 minutes) walks through the whole site, and **Demo mode** on the site replays the full story as six real devnet transactions.
 
 ![Home](docs/screenshots/home.jpg)
 
