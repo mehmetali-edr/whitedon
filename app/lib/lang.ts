@@ -41,14 +41,8 @@ function start() {
   new MutationObserver(sync).observe(h, { attributes: true, attributeFilter: ["lang"] });
 }
 
+/** The site is English only (Mali, 2026-11-28). Kept as a hook so the
+ * existing call sites stay simple; it always returns "en". */
 export function useLang(): Lang {
-  return useSyncExternalStore(
-    (f) => {
-      start();
-      subs.add(f);
-      return () => subs.delete(f);
-    },
-    () => lang,
-    () => "en"
-  );
+  return "en";
 }

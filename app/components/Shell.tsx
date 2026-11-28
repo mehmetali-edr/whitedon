@@ -80,11 +80,6 @@ export default function Shell({ children }: { children: ReactNode }) {
           </label>
           <div className="top-actions">
             <span className="chip brand" title="All transactions run on Solana devnet">Devnet</span>
-            <div className="lang-switch top-lang" role="group" aria-label="Language" translate="no">
-              {(["en", "tr"] as const).map((l) => (
-                <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
-              ))}
-            </div>
             <button className="icon-btn" onClick={toggle} aria-label="Toggle theme">
               {theme === "light" ? <IconMoon /> : <IconSun />}
             </button>

@@ -47,7 +47,7 @@ export default function DonationAssistant() {
 
   async function ask(text: string) {
     if (!text.trim() || busy) return;
-    const l: Lang = looksTurkish(text) ? "tr" : lang;
+    const l: Lang = lang;
     setLang(l);
     setInput("");
     say({ role: "user", text });
@@ -118,11 +118,6 @@ export default function DonationAssistant() {
             <div className="row between">
               <b>{t.title}</b>
               <div className="row" style={{ gap: 8 }}>
-                <div className="lang-switch" role="group" aria-label="Language">
-                  {(["en", "tr"] as Lang[]).map((l) => (
-                    <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
-                  ))}
-                </div>
                 <button className="assist-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
               </div>
             </div>

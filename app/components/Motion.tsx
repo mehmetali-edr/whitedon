@@ -25,26 +25,17 @@ export function Manifesto() {
       <p className="m-quote">
         Kindness deserves <em>proof</em>, not promises.
       </p>
-      <svg className="m-flow" viewBox="0 0 200 44" aria-hidden>
-        <path d="M14 22 H186" className="m-line" />
-        <path d="M14 22 H186" className="m-dash" />
-        {[
-          { x: 14, t: "Donor" },
-          { x: 100, t: "Vault" },
-          { x: 186, t: "Supplier" },
-        ].map((n) => (
-          <g key={n.t}>
-            <circle cx={n.x} cy={22} r={6} className="m-node" />
-            <text x={n.x} y={42} textAnchor="middle" className="m-label">{n.t}</text>
-          </g>
-        ))}
-        <text x={57} y={12} textAnchor="middle" className="m-step">receipt</text>
-        <text x={143} y={12} textAnchor="middle" className="m-step">audit + 2 of 3</text>
+      <svg className="m-heart" viewBox="0 0 220 120" aria-hidden>
+        <defs>
+          <linearGradient id="mh-gold" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#f3c98a" stopOpacity="0" />
+            <stop offset="0.35" stopColor="#f3c98a" />
+            <stop offset="1" stopColor="#e8a560" />
+          </linearGradient>
+        </defs>
+        <path className="m-heart-line" d="M0 104 C 50 100 84 98 112 92 C 120 90 126 84 124 76 C 98 60 84 44 92 30 C 100 16 118 18 126 32 C 134 18 152 16 160 30 C 168 44 154 60 128 76 C 126 84 132 90 140 92 C 170 98 196 96 220 80" fill="none" stroke="url(#mh-gold)" strokeWidth="2.2" strokeLinecap="round" />
+        <circle cx="126" cy="30" r="2.4" fill="#fff4dc" className="m-heart-spark" />
       </svg>
-      <div className="m-foot">
-        <span className="sol-mark" aria-hidden />
-        Built on Solana · every step on chain
-      </div>
     </div>
   );
 }
