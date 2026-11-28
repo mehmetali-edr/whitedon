@@ -1,0 +1,78 @@
+/* =====================================================================
+   DESIGN v4: polish pass (decision stamp, hero entrance, micro-motion,
+   mobile tightening). No layout or flow changes.
+   ===================================================================== */
+
+/* ---- decision stamp ---- */
+.stamp-overlay { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(15, 8, 40, 0.42); backdrop-filter: blur(3px); animation: fadeIn 0.25s ease both; cursor: pointer; }
+.stamp-card { display: grid; justify-items: center; gap: 10px; padding: 34px 46px 28px; border-radius: 26px; background: var(--surface); box-shadow: 0 40px 90px rgba(0, 0, 0, 0.35); text-align: center; animation: popIn 0.45s var(--ease) both; max-width: min(520px, 92vw); }
+.stamp { font-size: clamp(44px, 7vw, 72px); font-weight: 900; letter-spacing: 0.08em; padding: 6px 26px; border: 6px solid currentColor; border-radius: 14px; transform: rotate(-8deg); animation: stampIn 0.55s 0.12s cubic-bezier(0.2, 1.6, 0.4, 1) both; mix-blend-mode: multiply; }
+.stamp-overlay.veto .stamp { color: #e0445b; }
+.stamp-overlay.paid .stamp { color: #12a37a; }
+.stamp-overlay.approved .stamp { color: #6d3df5; font-size: clamp(34px, 5vw, 52px); }
+[data-theme="dark"] .stamp { mix-blend-mode: normal; }
+.stamp-sub { font-size: 20px; font-weight: 800; margin-top: 8px; animation: rise 0.5s 0.45s var(--ease) both; }
+.stamp-line { color: var(--muted); font-size: 14px; animation: rise 0.5s 0.55s var(--ease) both; }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes popIn { from { opacity: 0; transform: scale(0.92) translateY(12px); } }
+@keyframes stampIn { 0% { opacity: 0; transform: rotate(-8deg) scale(2.4); } 70% { opacity: 1; transform: rotate(-8deg) scale(0.94); } 100% { transform: rotate(-8deg) scale(1); } }
+
+/* ---- hero entrance ---- */
+.hero > .hero-badge { animation: rise 0.6s 0.05s var(--ease) both; }
+.hero > h1 { animation: headIn 0.9s 0.12s var(--ease) both; }
+.hero > p { animation: rise 0.7s 0.3s var(--ease) both; }
+.hero > .row { animation: rise 0.7s 0.42s var(--ease) both; }
+.hero > .hero-stats > div { animation: rise 0.7s var(--ease) both; }
+.hero > .hero-stats > div:nth-child(1) { animation-delay: 0.55s; }
+.hero > .hero-stats > div:nth-child(2) { animation-delay: 0.62s; }
+.hero > .hero-stats > div:nth-child(3) { animation-delay: 0.69s; }
+.hero > .hero-stats > div:nth-child(4) { animation-delay: 0.76s; }
+@keyframes headIn { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.glow-text { background-size: 220% 100%; animation: glowShift 7s ease-in-out infinite alternate; }
+@keyframes glowShift { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+
+/* ---- micro-motion ---- */
+.btn { position: relative; overflow: hidden; }
+.btn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%); transform: translateX(-120%); transition: transform 0.7s var(--ease); pointer-events: none; }
+.btn:hover::after { transform: translateX(120%); }
+.btn:active { transform: translateY(0) scale(0.97); }
+.btn:focus-visible, .filter button:focus-visible, .icon-btn:focus-visible, a:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px color-mix(in srgb, var(--brand) 55%, transparent); }
+.filter button { transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.2s var(--ease); }
+.filter button:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
+.chip { transition: transform 0.2s var(--ease); }
+a:hover .chip, .chip:hover { transform: translateY(-1px); }
+.icon-btn { transition: transform 0.2s var(--ease), border-color 0.2s; }
+.icon-btn:hover { transform: rotate(-12deg); border-color: var(--brand); }
+.signer.done { animation: approvedPop 0.5s var(--ease); }
+@keyframes approvedPop { 40% { transform: scale(1.03); } }
+.inv .verdict.hold { animation: holdPulse 2.6s ease-in-out infinite; }
+@keyframes holdPulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--bad) 10%, transparent); } }
+
+/* ---- mobile tightening ---- */
+@media (max-width: 820px) {
+  .page { padding: 6px 14px 104px; }
+  .hero { min-height: 0; padding: 22px 18px; border-radius: 22px; }
+  .hero h1 { font-size: 28px; }
+  .hero p { font-size: 14.5px; margin: 10px 0 16px; }
+  .page-hero { padding: 22px 18px; border-radius: 22px; }
+  .page-hero h1 { font-size: 24px !important; }
+  .card.pad, .pad { padding: 16px; }
+  .inv { padding: 16px; gap: 12px; }
+  .inv h3 { font-size: 16px !important; }
+  .verdict { padding: 12px; font-size: 13.5px; }
+  .signer { padding: 10px; }
+  .signer .row { flex-wrap: wrap; }
+  .urgent-band .body { padding: 18px; }
+  .urgent-band h3 { font-size: 21px; }
+  .section-title { margin: 26px 0 12px; }
+  .section-title h2 { font-size: 20px; }
+  .filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .filter button { white-space: nowrap; }
+  .trace { padding: 20px; border-radius: 22px; }
+  .stamp-card { padding: 26px 22px; }
+  .c-head { min-height: 260px; padding: 20px; }
+  .t { font-size: 13px; }
+  .top { padding: 10px 14px; }
+  .top-lang { display: none; }
+}
+@media (max-width: 1100px) { .c-grid > aside, .c-grid aside.stack { position: static !important; } }

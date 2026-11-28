@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import Stamp, { type StampData } from "@/components/Stamp";
 import { CAMPAIGNS, SIGNER_ROLES } from "@/lib/catalog";
 import { requiredApprovals, short, usd, type CampaignView, type InvoiceView } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
@@ -8,6 +9,8 @@ import { StatusChip, TxLink, ago, campaignName } from "@/components/Bits";
 type Toast = { ok: boolean; text: string; sig?: string } | null;
 
 export default function Review() {
+  const [stamp, setStamp] = useState<StampData>(null);
+  const clearStamp = useCallback(() => setStamp(null), []);
   const { state } = useChain();
   const [toast, setToast] = useState<Toast>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -62,7 +65,7 @@ export default function Review() {
             const c = state!.campaigns.find((x) => x.id === inv.campaign)!;
             return <InvoiceCard key={inv.pda} inv={inv} c={c} busy={busy} onSign={async (signer, action) => {
               const j = await call("/api/sign", { invoice: inv.pda, signer, action }, inv.pda + signer + action);
-              if (j) setToast({ ok: true, text: action === "veto" ? "Vetoed. These funds stay in the vault." : j.paid ? "Approved and paid to the supplier." : "Approval recorded on chain.", sig: j.sig });
+              if (j) setStamp({ kind: action === "veto" ? "veto" : j.paid ? "paid" : "approved", amount: usd(inv.amount), line: inv.description, sig: j.sig });
             }} />;
           })}
 
@@ -89,6 +92,7 @@ export default function Review() {
         }} />
       </div>
 
+      <Stamp data={stamp} onDone={clearStamp} />
       {toast && (
         <div className="card toast" role="status">
           {toast.text} {toast.sig && <TxLink sig={toast.sig} />}

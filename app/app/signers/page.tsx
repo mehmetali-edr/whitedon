@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import Stamp, { type StampData } from "@/components/Stamp";
 import { SIGNER_ROLES } from "@/lib/catalog";
 import { CHAIN, requiredApprovals, short, usd } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
@@ -12,6 +13,8 @@ const ROLE_NOTES = [
 ];
 
 export default function Signers() {
+  const [stamp, setStamp] = useState<StampData>(null);
+  const clearStamp = useCallback(() => setStamp(null), []);
   const { state } = useChain();
   const [who, setWho] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
@@ -31,6 +34,8 @@ export default function Signers() {
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
       setMsg({ ok: true, text: action === "veto" ? "Vetoed. Funds stay in the vault." : j.paid ? "Approved. That was the last signature, so the supplier was paid." : "Approval recorded.", sig: j.sig });
+      const inv = invs.find((i) => i.pda === invoice);
+      if (inv) setStamp({ kind: action === "veto" ? "veto" : j.paid ? "paid" : "approved", amount: usd(inv.amount), line: inv.description, sig: j.sig });
       await refreshChain();
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
@@ -41,6 +46,7 @@ export default function Signers() {
 
   return (
     <>
+      <Stamp data={stamp} onDone={clearStamp} />
       <div className="section-title page-hero">
         <div>
           <span className="eyebrow">Signer panel</span>
