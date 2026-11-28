@@ -5,6 +5,7 @@ import "./design-v2.css";
 import "./design-v3.css";
 import "./design-v4.css";
 import "./design-perf.css";
+import "./design-v5.css";
 import Providers from "@/components/Providers";
 import Shell from "@/components/Shell";
 import TranslateGuard from "@/components/TranslateGuard";

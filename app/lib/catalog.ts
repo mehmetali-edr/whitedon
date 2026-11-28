@@ -14,6 +14,8 @@ export const CATEGORIES = [
 const u = (id: string, w = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
 
 export const HERO_PHOTO = u("photo-1650638727175-347f9f3a83c8", 1800);
+/** Tent camp at dusk feel; warm grading is added in CSS. */
+export const CINE_PHOTO = u("photo-1724349620843-99aba60eab8d", 2000);
 
 export type CampaignMeta = {
   id: number;

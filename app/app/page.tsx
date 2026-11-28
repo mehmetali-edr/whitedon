@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CAMPAIGNS, CATEGORIES, HERO_PHOTO } from "@/lib/catalog";
+import { CAMPAIGNS, CATEGORIES, CINE_PHOTO } from "@/lib/catalog";
 import { usd, short } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
 import { CampaignCard, Progress, ago, campaignName } from "@/components/Bits";
@@ -25,103 +25,125 @@ export default function Home() {
 
   const urgent = [...CAMPAIGNS].reverse().find((m) => m.urgent)!;
   const urgentView = byId.get(urgent.id);
-  const list = CAMPAIGNS.filter((m) => m.id !== urgent.id && (cat === null || m.category === cat)).sort((a, b) => Number(b.urgent) - Number(a.urgent));
+  const list = CAMPAIGNS.filter((m) => cat === null || m.category === cat).sort((a, b) => Number(b.urgent) - Number(a.urgent));
+  const lead = CAMPAIGNS.find((m) => m.id === 1) ?? urgent;
+  const featured = [lead, ...CAMPAIGNS.filter((m) => m.id !== lead.id).sort((a, b) => Number(b.urgent) - Number(a.urgent) || b.id - a.id).slice(0, 2)];
   const lastAudit = state?.invoices.filter((i) => i.note).sort((a, b) => (b.note!.at - a.note!.at))[0];
 
   return (
     <div className="home-wrap">
       <div className="home-main">
-      <div className="home-top">
-        <section className="hero">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={HERO_PHOTO} alt="" className="kenburns" />
-          <span className="hero-badge"><span className="pulse" /> Transparent giving on Solana</span>
-          <h1 style={{ marginTop: 14 }}>
-            Give once. See exactly <span className="glow-text">where every dollar went.</span>
-          </h1>
+      <section className="cine">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={CINE_PHOTO} alt="" className="cine-bg kenburns" />
+        <Link href="/review" className="cine-auditor">
+          <span className="cine-shield" aria-hidden>
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z" /><path d="m9 12 2 2 4-4" /></svg>
+          </span>
+          <span>
+            <b>AI Auditor active <span className="pulse" /></b>
+            <span className="cine-sub">{lastAudit?.note ? `Last check: risk ${lastAudit.note.score}/100 · ${lastAudit.status === "vetoed" ? "stopped by veto" : lastAudit.status === "paid" ? "paid" : lastAudit.note.hold ? "held" : "fair"}` : "Every invoice is checked before money moves"}</span>
+          </span>
+          <svg className="cine-spark" viewBox="0 0 60 22" aria-hidden><polyline points="0,16 8,14 14,17 20,9 26,13 32,6 38,12 44,4 50,10 60,8" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
+        </Link>
+        <div className="cine-copy">
+          <span className="cine-eyebrow">Together, traceably</span>
+          <h1>Give once. Watch it <em>arrive.</em></h1>
           <p>
-            Donations wait in an on-chain vault. Suppliers are paid only after an AI Auditor reviews the invoice and
-            independent signers approve it. Anyone can check the ledger.
+            Donations wait in an on-chain vault on Solana. Suppliers are paid only after an AI Auditor checks the invoice and
+            independent signers approve it. Every step is public.
           </p>
-          <div className="row wrap">
-            <Link href={`/campaign/${urgent.slug}`} className="btn white">Donate to urgent relief →</Link>
-            <Link href="/ledger" className="btn glass">Open the ledger</Link>
+          <div className="row wrap" style={{ gap: 14 }}>
+            <Link href={`/campaign/${urgent.slug}`} className="btn gold"><span aria-hidden>♥</span> Donate now →</Link>
+            <a href="#trace" className="btn outline"><span aria-hidden>▶</span> How it works</a>
           </div>
-          <div className="hero-stats">
-            <div><b>{state ? <CountUp value={totals.raised} format={money} /> : "—"}</b><span>raised on chain</span></div>
-            <div><b>{state ? <CountUp value={totals.spent} format={money} /> : "—"}</b><span>paid to verified suppliers</span></div>
-            <div><b>{state ? <CountUp value={totals.donors} format={(n) => String(Math.round(n))} /> : "—"}</b><span>donor wallets</span></div>
-            <div><b>{state ? <CountUp value={totals.held} format={(n) => String(Math.round(n))} /> : "—"}</b><span>invoices held by AI</span></div>
+          <div className="cine-stats">
+            <span><b>{state ? <CountUp value={totals.raised} format={money} /> : "—"}</b> raised</span>
+            <span><b>{state ? <CountUp value={totals.spent} format={money} /> : "—"}</b> paid to suppliers</span>
+            <span><b>{state ? <CountUp value={totals.donors} format={(n) => String(Math.round(n))} /> : "—"}</b> donors</span>
+            <span><b>{state ? <CountUp value={totals.held} format={(n) => String(Math.round(n))} /> : "—"}</b> held by AI</span>
           </div>
-        </section>
-        <div className="stack">
-          <WalletCard />
-          <Link href="/review" className="card pad grid agent-card" style={{ gap: 10 }}>
-            <div className="row" style={{ gap: 10 }}>
-              <span className="pulse" />
-              <b>AI Auditor is watching</b>
-            </div>
-            {lastAudit?.note ? (
-              <>
-                <div className="note">Latest verdict · {campaignName(lastAudit.campaign)}</div>
-                {lastAudit.status === "vetoed" ? (
-                  <>
-                    <div style={{ fontSize: 14 }}>
-                      Flagged {lastAudit.description} (risk {lastAudit.note.score}/100). The signers vetoed it, so {usd(lastAudit.amount)} stayed in the vault.
-                    </div>
-                    <span className="chip bad" style={{ justifySelf: "start" }}>Stopped by veto</span>
-                  </>
-                ) : lastAudit.status === "paid" ? (
-                  <>
-                    <div style={{ fontSize: 14 }}>
-                      Cleared {lastAudit.description} (risk {lastAudit.note.score}/100). Signers approved and the supplier was paid {usd(lastAudit.amount)}.
-                    </div>
-                    <span className="chip ok" style={{ justifySelf: "start" }}>Paid</span>
-                  </>
-                ) : (
-                  <>
-                    <div style={{ fontSize: 14 }}>{lastAudit.note.verdict}</div>
-                    <span className={`chip ${lastAudit.note.hold ? "bad" : "ok"}`} style={{ justifySelf: "start" }}>
-                      Risk {lastAudit.note.score}/100 {lastAudit.note.hold ? "· held, waiting for signers" : "· fair"}
-                    </span>
-                  </>
-                )}
-              </>
-            ) : (
-              <div className="note">Every invoice is priced against fair-market data before a single dollar can move.</div>
-            )}
-          </Link>
         </div>
+        <div className="cine-featured">
+          <div className="row between wrap" style={{ marginBottom: 14 }}>
+            <h2 className="cine-h2">Featured <em>campaigns</em></h2>
+            <a href="#campaigns" className="btn outline sm">All campaigns →</a>
+          </div>
+          <div className="cine-cards">
+            {featured.map((m) => {
+              const c = byId.get(m.id);
+              const raised = c?.raised ?? 0;
+              const goal = c?.goal ?? m.goalUsd;
+              const status = raised >= goal ? "funded" : m.urgent ? "urgent" : "ongoing";
+              const donors = new Set(state?.donations.filter((d) => d.campaign === m.id).map((d) => d.donor)).size;
+              return (
+                <Link key={m.id} href={`/campaign/${m.slug}`} className="cine-card">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={m.photo} alt="" />
+                  <span className={`cine-badge ${status}`}>{status === "urgent" ? "● Urgent" : status === "funded" ? "Funded" : "● Ongoing"}</span>
+                  <div className="cine-card-body">
+                    <b>📍 {m.title}</b>
+                    <span className="cine-card-blurb">{m.blurb}</span>
+                    <div className={`cine-bar ${status}`}><i style={{ width: Math.min(100, (raised / goal) * 100) + "%" }} /></div>
+                    <div className="row between">
+                      <span translate="no"><b>{usd(raised)}</b> / {usd(goal)}</span>
+                      <span className="cine-donors">👥 {donors} donors</span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <div className="home-pair">
+        <WalletCard />
+        <Link href="/review" className="card pad grid agent-card" style={{ gap: 10 }}>
+          <div className="row" style={{ gap: 10 }}>
+            <span className="pulse" />
+            <b>AI Auditor is watching</b>
+          </div>
+          {lastAudit?.note ? (
+            <>
+              <div className="note">Latest verdict · {campaignName(lastAudit.campaign)}</div>
+              {lastAudit.status === "vetoed" ? (
+                <>
+                  <div style={{ fontSize: 14 }}>
+                    Flagged {lastAudit.description} (risk {lastAudit.note.score}/100). The signers vetoed it, so {usd(lastAudit.amount)} stayed in the vault.
+                  </div>
+                  <span className="chip bad" style={{ justifySelf: "start" }}>Stopped by veto</span>
+                </>
+              ) : lastAudit.status === "paid" ? (
+                <>
+                  <div style={{ fontSize: 14 }}>
+                    Cleared {lastAudit.description} (risk {lastAudit.note.score}/100). Signers approved and the supplier was paid {usd(lastAudit.amount)}.
+                  </div>
+                  <span className="chip ok" style={{ justifySelf: "start" }}>Paid</span>
+                </>
+              ) : (
+                <>
+                  <div style={{ fontSize: 14 }}>{lastAudit.note.verdict}</div>
+                  <span className={`chip ${lastAudit.note.hold ? "bad" : "ok"}`} style={{ justifySelf: "start" }}>
+                    Risk {lastAudit.note.score}/100 {lastAudit.note.hold ? "· held, waiting for signers" : "· fair"}
+                  </span>
+                </>
+              )}
+            </>
+          ) : (
+            <div className="note">Every invoice is priced against fair-market data before a single dollar can move.</div>
+          )}
+        </Link>
       </div>
 
       <LiveTicker />
 
       {error && !state && <div className="card pad" style={{ marginTop: 20 }}>Could not reach Solana devnet: {error}</div>}
 
-      <div className="section-title">
-        <div>
-          <span className="eyebrow">Needs help now</span>
-          <h2>Urgent disaster relief</h2>
-        </div>
-      </div>
-      <Link href={`/campaign/${urgent.slug}`} className="card urgent-band">
-        <div className="ph">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={urgent.photo} alt="" />
-        </div>
-        <div className="body">
-          <div className="row"><span className="chip urgent">Urgent</span><span className="chip">{urgent.location}</span></div>
-          <h3>{urgent.title}</h3>
-          <p className="muted" style={{ margin: 0 }}>{urgent.blurb}</p>
-          <Progress c={urgentView ?? { raised: 0, goal: urgent.goalUsd, spent: 0 }} />
-          <span className="btn" style={{ justifySelf: "start", alignSelf: "start" }}>Donate now</span>
-        </div>
-      </Link>
-
       <div className="section-title" id="campaigns">
         <div>
           <span className="eyebrow">All causes</span>
-          <h2>Campaigns</h2>
+          <h2>All <em>campaigns</em></h2>
         </div>
         <div className="filter">
           <button className={cat === null ? "on" : ""} onClick={() => setCat(null)}>All</button>
@@ -136,7 +158,7 @@ export default function Home() {
         {list.map((m) => <CampaignCard key={m.id} meta={m} c={byId.get(m.id)} />)}
       </div>
 
-      <section className="trace" style={{ marginTop: 40 }}>
+      <section className="trace" id="trace" style={{ marginTop: 40 }}>
         <div>
           <span className="eyebrow" style={{ color: "#cdbdff" }}>Follow the money</span>
           <h2 style={{ fontSize: 28, marginTop: 8 }}>Trace your donations</h2>
@@ -154,7 +176,7 @@ export default function Home() {
       <div className="section-title">
         <div>
           <span className="eyebrow">Live from the chain</span>
-          <h2>Latest donations</h2>
+          <h2>Latest <em>donations</em></h2>
         </div>
         <Link href="/ledger" className="btn ghost sm">Full ledger</Link>
       </div>
