@@ -1,0 +1,245 @@
+{
+  "audits": {
+    "EoyvAYh8MVi91DmodA4JvCx4iTUJUeuoPVmuvhc4UNhF": {
+      "score": 64,
+      "hold": true,
+      "verdict": "Held: Unit price $310.00 is 41% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+      "reasons": [
+        "Unit price $310.00 is 41% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+        "Invoice exceeds the vault balance ($12,300)."
+      ],
+      "mode": "rules",
+      "at": 1795786727480,
+      "tx": "cFwgF6t4gxY4L97HnHDwzX1NxXphbyruq9acnhLHf9dkVWTecxQJs67twAUTX2dZWCZcd59SyeWFu5fmSyJktDN"
+    },
+    "HPjkhGgCppaFDy6cK97mAJ71uAkDcQcdkPxpXMqjKtUG": {
+      "score": 67,
+      "hold": true,
+      "verdict": "Held: Unit price $38.00 is 52% above the fair range for Hygiene kit ($12.00–$25.00).",
+      "reasons": [
+        "Unit price $38.00 is 52% above the fair range for Hygiene kit ($12.00–$25.00)."
+      ],
+      "mode": "rules",
+      "at": 1795786759557,
+      "tx": "9hsNRBARcRNqnt9aC1yxLnVS8JmhQPGTFeS8LLs1noAgBuZmoijigaUMicfEJkH9Fz5NJVJ1G2wZXa5sEXzuh4E"
+    },
+    "CWfzucmmaBse9hkYj1E9f9q2hs1oVqaQfQKUmMhZwFDe": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Looks fair. Unit price $8.00 is within the fair range for Children's book ($4.00–$12.00).",
+      "reasons": [
+        "Unit price $8.00 is within the fair range for Children's book ($4.00–$12.00)."
+      ],
+      "mode": "rules",
+      "at": 1795786786492,
+      "tx": "4bG3y7nrBfm9dp6T1jxGwXMo786tvQa5HQngC2aUZdGGDgEeKosUbqUm43VTwpt3748c5fxZsEE9fxkfYgoWijuR"
+    },
+    "56oUBBNby2kQ6arZ6RehvwvQyC7NX166joPmgwRG2dug": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Looks fair. Unit price $4.50 is within the fair range for Hot meal ($2.50–$6.00).",
+      "reasons": [
+        "Unit price $4.50 is within the fair range for Hot meal ($2.50–$6.00)."
+      ],
+      "mode": "rules",
+      "at": 1795799863093,
+      "tx": "8w5bpxx2uqmcrnkX1aTPkBeDGS6xnP5ZQMEpdHo9YNeeC1AdJpr4CxVSJ4FAp5qwsAK1GMfw9uJxdv4wMGfsxk2"
+    },
+    "5gsME5GeHw5C7rBxgQcznGdBSBQoRvQHbSEMjrszKox9": {
+      "score": 70,
+      "hold": true,
+      "verdict": "Held: Unit price $320.00 is 45% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+      "reasons": [
+        "Unit price $320.00 is 45% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+        "Invoice exceeds the vault balance ($9,000)."
+      ],
+      "mode": "rules",
+      "at": 1795799866204,
+      "tx": "5Ehx3zxMjoPt6yfVJYQKxf6X5cLt64E13VXbte9Qxc7WFLa3JZiWVnbySkT5pD2cifrnnduepmMVMCurCgrZJcGt"
+    },
+    "DSF7JiqCn8Nb5xN3YBuJJ6a2cVDudAgscruQvUxquNML": {
+      "score": 67,
+      "hold": true,
+      "verdict": "Hygiene kit is priced 52% above market. Held until every signer approves.",
+      "reasons": [
+        "Unit price $38.00 is 52% above the fair range for Hygiene kit ($12.00–$25.00)."
+      ],
+      "mode": "rules",
+      "at": 1795817129352,
+      "tx": "49sXMaPxJtwpJsQvUJNpHP2ycfuqTLxxGQCqGeHVTE4gf8ki51cvComdi1ybuHorSssCAojJrnMWf6B1RQs7D4V9"
+    },
+    "Bx1u934HCbQbafFUpieusHg5VrH5GEW5W5JndyjM9GnB": {
+      "score": 92,
+      "hold": true,
+      "verdict": "Hygiene kit is priced 52% above market. Held until every signer approves.",
+      "reasons": [
+        "Unit price $38.00 is 52% above the fair range for Hygiene kit ($12.00–$25.00).",
+        "An identical line item was already submitted for this campaign."
+      ],
+      "mode": "rules",
+      "at": 1795817192063,
+      "tx": "sJ4wC2mDkGPpE3pcStwpsXgbDJy26HTW59XPXUpznKF3kVRNQdvpFx988TvKS2Wr5WM6ysMKe9rjob24vss5riW"
+    },
+    "E5hSzXNrPtjzxEnJsqH3mUpmzAdfPq3HYnVKPQgGnxVA": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $12.00 is within the fair range for Hygiene kit ($12.00–$25.00)."
+      ],
+      "mode": "rules",
+      "at": 1795817214525,
+      "tx": "X8Tz8KtdzUBoQbAxSdpYm28FVhWr3iZMeBXSdZbcWG3ME3DkzJWcQXVJHRKuujmpDNbtVrxRjx7rxDDqR5eK3zw"
+    },
+    "5FEaFhFJ4r7tw8L1UAr4CUSWW7wUFKUtjqbf2873HrJd": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $12.00 is within the fair range for Hygiene kit ($12.00–$25.00)."
+      ],
+      "mode": "rules",
+      "at": 1795817277031,
+      "tx": "536g2mdTJTpvbaWKnKiTn9a2fVsJ3A3HrZMBKeXwpNH7DLKfZyugd8D33ZxQw12h4QL4gbtff6qsphDMCbda6Pf4"
+    },
+    "5GHEKz5Zb7U36TyVDhywRwk23geoyyekNNdDPacZpkPL": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $15.00 is within the fair range for Hygiene kit ($12.00–$25.00)."
+      ],
+      "mode": "rules",
+      "at": 1795817485072,
+      "tx": "5fGFdagW3NJZsu72b9Y1Gd5R3JiEyTZX4w7zHoc8hinzojgy4a3556Yh6p1t2zdjAkrvU3T91vJ5aPKpMXAtWaaS"
+    },
+    "8nfLQ3nzPy3FAZmNnXUQ5yJmX123CLsdcGe3zMLkbQ6G": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $4.50 is within the fair range for Hot meal ($2.50–$6.00)."
+      ],
+      "mode": "rules",
+      "at": 1795818639464,
+      "tx": "4cuPpPu8K7DuwP5dNgavaVkF96p9ZJUUT1RiRi1Z7KVstiwb5aQxPY7cmjJNTkK2dS5HiYridDenzoZoTssbGpKR"
+    },
+    "4orjsq5faMYXdj5ctqjw1z1QAH54nWPCotRyuPLQRFKc": {
+      "score": 70,
+      "hold": true,
+      "verdict": "Family tent (4-person) is priced 45% above market. Held until every signer approves.",
+      "reasons": [
+        "Unit price $320.00 is 45% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+        "Invoice exceeds the vault balance ($9,000)."
+      ],
+      "mode": "rules",
+      "at": 1795818641091,
+      "tx": "4fkW9et7mbpdAieLB9MPRUL52RZZ494R4YSeSRZUueWUMwVWWa3PcCzEHQqMw5VbyGiY6dB3WHDSf6KCtFfYmjxS"
+    },
+    "37fhgefL7SnXiBM3AeQsrmrrsJ6qnrYfm3PDpSuXp1VK": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $4.50 is within the fair range for Hot meal ($2.50–$6.00)."
+      ],
+      "mode": "rules",
+      "at": 1795818719710,
+      "tx": "4SGyygYK61pfbKJLdABq1dUyZgKGAATg3eg8mqSLF6zVTjYUbB1XPw7sm2peyVk1BNrZAuJE2nUygWwAjEmnz1jJ"
+    },
+    "9jzVQKu4gnsG6g4hQLeXnb2WdMDJBWH1sJKgXnzNhcXk": {
+      "score": 70,
+      "hold": true,
+      "verdict": "Family tent (4-person) is priced 45% above market. Held until every signer approves.",
+      "reasons": [
+        "Unit price $320.00 is 45% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+        "Invoice exceeds the vault balance ($9,000)."
+      ],
+      "mode": "rules",
+      "at": 1795818721341,
+      "tx": "3mF2fg9nhFCfWT1UnHAj4SfCeUyjFSNTTQbAyfkDjJGj9Zqy7bqdV29tdW9LeMk32nA36KsBByUnURwjwzatg8bi"
+    },
+    "2Pd4zbh8jfNdVuWTsXw3TNBLrD3116xaYxyciFEgFN2T": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $4.50 is within the fair range for Hot meal ($2.50–$6.00)."
+      ],
+      "mode": "rules",
+      "at": 1795819066853,
+      "tx": "3992Bw8YXn3xymL2hkgLi3xzMywWircNA14HXodtGq7HWQrLhfFQfXxykhsgDJK8H1sph3jS6WTmp4XhXfeQFXT"
+    },
+    "AE27TiyL3svd4douKuczFrLYhizGYVhQZeBDmtt5HEzb": {
+      "score": 70,
+      "hold": true,
+      "verdict": "Family tent (4-person) is priced 45% above market. Held until every signer approves.",
+      "reasons": [
+        "Unit price $320.00 is 45% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+        "Invoice exceeds the vault balance ($9,000)."
+      ],
+      "mode": "rules",
+      "at": 1795819068412,
+      "tx": "i2qD9i7tKLfPP5iK8prfxnGoZKia35c8zH7LvGnj46Bk4r5jiErgGMqAJSkn3GDZQADaHWWs2srUdg83DMNfWYt"
+    },
+    "3bMdwr6g5epYuX6Uam1rCLQFpdVmDPbTH1R77BKcsoYE": {
+      "score": 64,
+      "hold": true,
+      "verdict": "Family tent (4-person) is priced 41% above market. Held until every signer approves.",
+      "reasons": [
+        "Unit price $310.00 is 41% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+        "Invoice exceeds the vault balance ($10,700)."
+      ],
+      "mode": "rules",
+      "at": 1795820593743,
+      "tx": "4ngZjb2EakG7S671K3xp6E1FBXg36EUnEeoLQr8W8iqDhHCourNpaqcdVGhTi2iuCJoK5AS2zpyrcUkZjB431oYC"
+    },
+    "Hv9ycfT8cUHA5dyyhmFLSzcsgUwQgHcRucD5PDZSwydy": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $4.50 is within the fair range for Hot meal ($2.50–$6.00)."
+      ],
+      "mode": "rules",
+      "at": 1795866978607,
+      "tx": "5oTCGebYciensfGT8tHuaqiwkx6itqt6H3uA6ndWVFUespg6oqAD6SZc3NhwHs1TYhGawAb2GX73vCR9oeFQH5Lu"
+    },
+    "9AyA7hEys5T4JYt74AhkvZkPg6NyZ8AdYFhRwkm41vpu": {
+      "score": 70,
+      "hold": true,
+      "verdict": "Family tent (4-person) is priced 45% above market. Held until every signer approves.",
+      "reasons": [
+        "Unit price $320.00 is 45% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+        "Invoice exceeds the vault balance ($9,000)."
+      ],
+      "mode": "rules",
+      "at": 1795866980186,
+      "tx": "3RXmy2do3fYxo9USV3NyBsMmuquFsLnnym9ANF7t2g5UYSpSwBjuMdQFjxP87WaUBrsthY8tLfufaS4SA7FqytBJ"
+    },
+    "4CwQDnxdvYYDTBQJiJzwKb9oj2yKn5hjARLpdGF9jKYK": {
+      "score": 64,
+      "hold": true,
+      "verdict": "Family tent (4-person) is priced 41% above market. Held until every signer approves.",
+      "reasons": [
+        "Unit price $310.00 is 41% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+        "Invoice exceeds the vault balance ($10,723)."
+      ],
+      "mode": "rules",
+      "at": 1795867257179,
+      "tx": "UeqqdnEW9po6tw1gu8REz7Sw1wETYiVFHhMUUWtPjTGWai4J1g92TjDbpj4KPEpPeQSafjjwoiwUsbD8kM6zQDS"
+    },
+    "CMgeDyeFJeyczcCZSQD8FxsLctKvmGWHjfqFmhA8qSzk": {
+      "score": 64,
+      "hold": true,
+      "verdict": "Family tent (4-person) is priced 41% above market. Held until every signer approves.",
+      "reasons": [
+        "Unit price $310.00 is 41% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+        "Invoice exceeds the vault balance ($10,723)."
+      ],
+      "mode": "rules",
+      "at": 1795867702519,
+      "tx": "2sU26pN6D9e83894DmVLgCUasn6voMDrn5EzKJvKjEwKtPHStUvKAsCmMAf8taX7FyxpnunPBuzRx3irAQYs8aei"
+    }
+  }
+}

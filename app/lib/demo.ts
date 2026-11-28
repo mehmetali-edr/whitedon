@@ -13,9 +13,9 @@ import {
 import { CHAIN, MINT, badgePda, campaignPda, donationPda, invoicePda, toUnits, vaultPda } from "./chain";
 import { openCampaign } from "./campaignAgent";
 import { auditInvoice } from "./auditor";
-import { executeIxs, getState, keys, loadRegistry, programAs, saveRegistry, sendTx } from "./server";
+import { executeIxs, getState, keys, loadKey, loadRegistry, programAs, saveRegistry, sendTx } from "./server";
 
-const FILE = path.resolve(process.cwd(), ".data", "demo.json");
+const FILE = process.env.VERCEL ? "/tmp/whitedon-data/demo.json" : path.resolve(process.cwd(), ".data", "demo.json");
 type Demo = { campaignId?: number; slug?: string; fair?: string; inflated?: string; donor?: string; txs: Record<string, string[]> };
 const read = (): Demo => {
   try {
@@ -29,7 +29,7 @@ const write = (d: Demo) => {
   fs.writeFileSync(FILE, JSON.stringify(d, null, 2));
 };
 const donorKey = (i: number): Keypair =>
-  Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "..", ".keys", `donor-${i}.json`), "utf8"))));
+  loadKey(`donor-${i}`);
 
 export const STEPS = ["campaign", "donate", "invoices", "audit", "sign", "impact"] as const;
 export type Step = (typeof STEPS)[number];

@@ -22,13 +22,22 @@ import {
   type InvoiceView,
 } from "./chain";
 import { registerCampaigns, type CampaignMeta } from "./catalog";
+import seedCampaigns from "./seed-data/campaigns.json";
+import seedNotes from "./seed-data/notes.json";
 
 const KEYS_DIR = path.resolve(process.cwd(), "..", ".keys");
-const DATA_DIR = path.resolve(process.cwd(), ".data");
+// On Vercel the app folder is read-only: keep runtime notes in /tmp and start
+// from the snapshot committed in lib/seed-data (public, no secrets).
+const DATA_DIR = process.env.VERCEL ? "/tmp/whitedon-data" : path.resolve(process.cwd(), ".data");
 
-function loadKey(name: string): Keypair {
-  const raw = fs.readFileSync(path.join(KEYS_DIR, name + ".json"), "utf8");
-  return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw)));
+// Demo keys: from the WHITEDON_KEYS env var (JSON {name: secretKeyArray})
+// when hosted, otherwise from ../.keys on the dev machine. Devnet only.
+let envKeys: Record<string, number[]> | null | undefined;
+export function loadKey(name: string): Keypair {
+  if (envKeys === undefined) envKeys = process.env.WHITEDON_KEYS ? JSON.parse(process.env.WHITEDON_KEYS) : null;
+  const secret = envKeys ? envKeys[name] : JSON.parse(fs.readFileSync(path.join(KEYS_DIR, name + ".json"), "utf8"));
+  if (!secret) throw new Error(`Missing demo key "${name}"`);
+  return Keypair.fromSecretKey(Uint8Array.from(secret));
 }
 export const keys = {
   get org() { return loadKey("org"); },
@@ -49,7 +58,7 @@ export function readNotes(): Notes {
   try {
     return JSON.parse(fs.readFileSync(NOTES_FILE, "utf8"));
   } catch {
-    return { audits: {} };
+    return structuredClone(seedNotes) as Notes;
   }
 }
 export function saveAuditNote(invoicePda: string, note: AuditNote) {
@@ -94,7 +103,7 @@ function withNotes(s: ChainState): ChainState {
 // ---------------------------------------------------------------- agent campaigns
 const REGISTRY = path.join(DATA_DIR, "campaigns.json");
 export function loadRegistry(): CampaignMeta[] {
-  let list: CampaignMeta[] = [];
+  let list: CampaignMeta[] = seedCampaigns as CampaignMeta[];
   try {
     list = JSON.parse(fs.readFileSync(REGISTRY, "utf8"));
   } catch {}
