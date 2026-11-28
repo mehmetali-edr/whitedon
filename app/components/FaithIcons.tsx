@@ -102,6 +102,8 @@ export function FaithEmblem({ k, className, gold = true }: { k: string; classNam
             <rect x="34" y="46" width="52" height="26" />
             <path d="M18 54c0-5 3.6-9 8-9s8 4 8 9Z" /><rect x="18" y="54" width="16" height="18" />
             <path d="M86 54c0-5 3.6-9 8-9s8 4 8 9Z" /><rect x="86" y="54" width="16" height="18" />
+            {/* Nishan Sahib: the tall flagpole that marks every gurdwara */}
+            <rect x="110" y="6" width="2.2" height="66" /><path d="M112.2 7l7.8 4-7.8 4Z" />
           </>
         )}
         {k === "dharmic" && (
