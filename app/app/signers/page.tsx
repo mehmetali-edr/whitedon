@@ -5,6 +5,7 @@ import { SIGNER_ROLES } from "@/lib/catalog";
 import { CHAIN, requiredApprovals, short, usd } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { AddrLink, StatusChip, TxLink, ago, campaignName } from "@/components/Bits";
+import { MultisigFlow, SIGNER_THEME, SignerIcon } from "@/components/SignerIcons";
 
 const ROLE_NOTES = [
   "Works on the ground with the organiser. Confirms goods were delivered.",
@@ -57,15 +58,21 @@ export default function Signers() {
         </div>
       </div>
 
-      <div className="signers" style={{ marginBottom: 20 }}>
-        {SIGNER_ROLES.map((r, i) => (
-          <button key={r} className={`card pad signer-pick ${who === i ? "on" : ""}`} onClick={() => setWho(i)}>
-            <b>{r}</b>
-            <span className="note">{ROLE_NOTES[i]}</span>
-            <span className="mono note">{short(CHAIN.signers[i] ?? "")}</span>
-          </button>
-        ))}
-      </div>
+      <section className="badge-stage signer-stage">
+        <MultisigFlow />
+        <div className="signer-grid">
+          {SIGNER_ROLES.map((r, i) => (
+            <button key={r} className={`bcard signer-card ${who === i ? "on" : ""}`} style={{ ["--tint" as string]: SIGNER_THEME[i].tint }} onClick={() => setWho(i)}>
+              <div className="borb small"><SignerIcon i={i} /></div>
+              <h3>{r}</h3>
+              <span className="btag">{SIGNER_THEME[i].tag}</span>
+              <span className="bnote">{ROLE_NOTES[i]}</span>
+              <span className="bnote mono">{short(CHAIN.signers[i] ?? "")}</span>
+              {who === i && <span className="blevel">Signing as</span>}
+            </button>
+          ))}
+        </div>
+      </section>
 
       <div className="c-grid" style={{ marginTop: 0 }}>
         <div className="grid">
