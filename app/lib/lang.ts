@@ -24,11 +24,18 @@ export function setLang(l: Lang) {
 function start() {
   if (started || typeof window === "undefined") return;
   started = true;
-  const saved = localStorage.getItem(KEY);
-  if (saved === "tr" || saved === "en") lang = saved;
+  // The page itself is English; agent text must match what the reader sees.
+  // So follow the browser's translation both ways (TR when the page is
+  // translated to Turkish, back to EN when translation is turned off), and
+  // start in English otherwise. A manual pick still works for the session.
+  localStorage.removeItem(KEY);
   const h = document.documentElement;
+  let last = h.lang;
   const sync = () => {
-    if (h.lang?.toLowerCase().startsWith("tr") && lang !== "tr") setLang("tr");
+    const tr = h.lang?.toLowerCase().startsWith("tr");
+    if (tr && lang !== "tr") setLang("tr");
+    if (!tr && last?.toLowerCase().startsWith("tr") && lang !== "en") setLang("en");
+    last = h.lang;
   };
   sync();
   new MutationObserver(sync).observe(h, { attributes: true, attributeFilter: ["lang"] });
