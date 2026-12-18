@@ -6,6 +6,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useChain } from "@/lib/useChain";
 import { usd } from "@/lib/chain";
 import { ago, campaignName } from "@/components/Bits";
+import VerifyFile from "@/components/VerifyFile";
 
 const OK = /^[1-9A-HJ-NP-Za-km-z]{32,90}$/;
 
@@ -46,6 +47,7 @@ export default function TrackSearch() {
             <div className="note">No donation yet? See a recent one: <Link className="x" href={"/track/" + state.donations[0].pda}>{usd(state.donations[0].amount, 2)} to {campaignName(state.donations[0].campaign)} →</Link></div>
           )}
         </div>
+        <VerifyFile />
       </div>
     </>
   );

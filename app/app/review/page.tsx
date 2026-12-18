@@ -5,6 +5,11 @@ import { CAMPAIGNS, SIGNER_ROLES } from "@/lib/catalog";
 import { requiredApprovals, short, usd, type CampaignView, type InvoiceView } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { StatusChip, TxLink, ago, campaignName } from "@/components/Bits";
+import VerifyFile from "@/components/VerifyFile";
+import { refreshEvidence, useEvidence } from "@/lib/useEvidence";
+import { explorer } from "@/lib/chain";
+import { sha256File } from "@/lib/memo";
+import type { Evidence } from "@/lib/evidence";
 
 type Toast = { ok: boolean; text: string; sig?: string } | null;
 
@@ -15,6 +20,7 @@ export default function Review() {
   const [toast, setToast] = useState<Toast>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const evidence = useEvidence();
 
   const pending = state?.invoices.filter((i) => i.status === "pending") ?? [];
   const done = state?.invoices.filter((i) => i.status !== "pending") ?? [];
@@ -23,10 +29,10 @@ export default function Review() {
     setBusy(key);
     setToast(null);
     try {
-      const r = await fetch(url, { method: "POST", body: JSON.stringify(body) });
+      const r = await fetch(url, { method: "POST", body: body instanceof FormData ? body : JSON.stringify(body) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Request failed");
-      await refreshChain();
+      await Promise.all([refreshChain(), refreshEvidence()]);
       return j;
     } catch (e) {
       setToast({ ok: false, text: (e as Error).message });
@@ -63,7 +69,14 @@ export default function Review() {
           {!state && <div className="card pad note">Reading the chain…</div>}
           {pending.map((inv) => {
             const c = state!.campaigns.find((x) => x.id === inv.campaign)!;
-            return <InvoiceCard key={inv.pda} inv={inv} c={c} busy={busy} onSign={async (signer, action) => {
+            return <InvoiceCard key={inv.pda} inv={inv} c={c} busy={busy} evidence={(evidence ?? []).filter((e) => e.invoice === inv.pda)} onPhoto={async (f) => {
+              const fd = new FormData();
+              fd.append("invoice", inv.pda);
+              fd.append("file", f);
+              fd.append("sha256", await sha256File(f));
+              const j = await call("/api/evidence", fd, inv.pda + "photo");
+              if (j) setToast({ ok: true, text: "Delivery photo fingerprinted and signed on Solana by the charity.", sig: j.evidence.anchorTx });
+            }} onSign={async (signer, action) => {
               const j = await call("/api/sign", { invoice: inv.pda, signer, action }, inv.pda + signer + action);
               if (j) setStamp({ kind: action === "veto" ? "veto" : j.paid ? "paid" : "approved", amount: usd(inv.amount), line: inv.description, sig: j.sig });
             }} />;
@@ -86,10 +99,13 @@ export default function Review() {
             </div>
           )}
         </div>
-        <SubmitInvoice busy={busy} onSubmit={async (b) => {
-          const j = await call("/api/invoice", b, "submit");
-          if (j) setToast({ ok: !j.note?.hold, text: j.note ? `Submitted. AI Auditor: ${j.note.verdict} (risk ${j.note.score}/100)` : "Submitted.", sig: j.note?.tx ?? j.sig });
-        }} />
+        <div className="grid" style={{ gap: 16, alignContent: "start" }}>
+          <SubmitInvoice busy={busy} onSubmit={async (b) => {
+            const j = await call("/api/invoice", b, "submit");
+            if (j) setToast({ ok: !j.note?.hold, text: j.note ? `Submitted. AI Auditor: ${j.note.verdict} (risk ${j.note.score}/100)` : "Submitted.", sig: j.note?.tx ?? j.sig });
+          }} />
+          <VerifyFile compact />
+        </div>
       </div>
 
       <Stamp data={stamp} onDone={clearStamp} />
@@ -103,9 +119,28 @@ export default function Review() {
   );
 }
 
-function InvoiceCard({ inv, c, busy, onSign }: {
+function EvidenceList({ evidence, inv, busy, onPhoto }: { evidence: Evidence[]; inv: InvoiceView; busy: string | null; onPhoto: (f: File) => void }) {
+  return (
+    <div className="row wrap note" style={{ gap: 10 }}>
+      {evidence.map((e) => (
+        <span key={e.id} className="chip" title={e.sha256}>
+          {e.kind === "invoice" ? "🧾 invoice file" : "📷 delivery photo"} {e.withdrawn ? "(withdrawn)" : ""}
+          {e.anchorTx && <> · <a className="x" href={explorer("tx", e.anchorTx)} target="_blank" rel="noreferrer">on Solana ↗</a></>}
+        </span>
+      ))}
+      {!evidence.some((e) => e.kind === "invoice") && <span>No invoice file attached (demo text invoice).</span>}
+      <label className="btn ghost sm" style={{ cursor: busy ? "wait" : "pointer" }}>
+        {busy === inv.pda + "photo" ? "Signing…" : "＋ Delivery photo"}
+        <input type="file" accept="image/*" style={{ display: "none" }} disabled={busy !== null} onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = ""; }} />
+      </label>
+    </div>
+  );
+}
+
+function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto }: {
   inv: InvoiceView; c: CampaignView; busy: string | null;
   onSign: (signer: number, action: "approve" | "veto") => void;
+  evidence: Evidence[]; onPhoto: (f: File) => void;
 }) {
   const need = requiredApprovals(c, inv);
   const n = inv.note;
@@ -120,6 +155,7 @@ function InvoiceCard({ inv, c, busy, onSign }: {
         </div>
         <StatusChip inv={inv} required={need} />
       </div>
+      <EvidenceList evidence={evidence} inv={inv} busy={busy} onPhoto={onPhoto} />
 
       <div className={`verdict ${cls}`}>
         {!inv.audited ? (
@@ -167,6 +203,16 @@ function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: 
   const [qty, setQty] = useState(60);
   const [item, setItem] = useState("Hygiene kit");
   const [unit, setUnit] = useState(38);
+  const [file, setFile] = useState<File | null>(null);
+  const [sha, setSha] = useState("");
+  async function submit() {
+    if (!file) return onSubmit({ campaign, qty, item, unit });
+    const fd = new FormData();
+    Object.entries({ campaign, qty, item, unit }).forEach(([k, v]) => fd.append(k, String(v)));
+    fd.append("file", file);
+    fd.append("sha256", sha);
+    onSubmit(fd);
+  }
   return (
     <aside className="card pad grid" style={{ gap: 12, position: "sticky", top: 90 }}>
       <h3 style={{ fontSize: 18 }}>Submit a supplier invoice</h3>
@@ -186,7 +232,14 @@ function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: 
       <label className="grid" style={{ gap: 6 }}><span className="note">Item</span>
         <input className="input" value={item} onChange={(e) => setItem(e.target.value)} /></label>
       <div className="row between"><span className="note">Total</span><b>{usd(qty * unit, 2)}</b></div>
-      <button className="btn" disabled={busy !== null} onClick={() => onSubmit({ campaign, qty, item, unit })}>
+      <label className="grid" style={{ gap: 6 }}><span className="note">Invoice file (PDF or photo, optional)</span>
+        <input className="input" type="file" accept="application/pdf,image/*" onChange={async (e) => {
+          const f = e.target.files?.[0] ?? null;
+          setFile(f);
+          setSha(f ? await sha256File(f) : "");
+        }} /></label>
+      {sha && <div className="note mono" style={{ fontSize: 11, wordBreak: "break-all" }}>sha256 {sha}<br />This fingerprint becomes the invoice account&apos;s hash on Solana.</div>}
+      <button className="btn" disabled={busy !== null} onClick={submit}>
         {busy === "submit" ? "Submitting and auditing…" : "Submit invoice"}
       </button>
       <div className="note">Try a fair price (hygiene kit $18) and an inflated one ($38) to see the hold.</div>

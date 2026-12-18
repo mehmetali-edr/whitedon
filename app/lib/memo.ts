@@ -3,7 +3,7 @@
 // signed by the wallet that vouches for the record (the charity, the review desk, a supplier).
 import { PublicKey, TransactionInstruction } from "@solana/web3.js";
 
-export const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKd2iVoPhebNWx3tkKBUMR4mwjH1B4v");
+export const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 
 export const memoText = (kind: string, sha256: string, ref?: string | number) => `whitedon:${kind}:${sha256}${ref !== undefined && ref !== "" ? ":" + ref : ""}`;
 
