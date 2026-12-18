@@ -55,7 +55,7 @@ export default function Home() {
           </p>
           <div className="row wrap" style={{ gap: 14 }}>
             <Link href={`/campaign/${urgent.slug}`} className="btn gold"><span aria-hidden>♥</span> Donate now →</Link>
-            <a href="#trace" className="btn outline"><span aria-hidden>▶</span> How it works</a>
+            <Link href="/try" className="btn outline"><span aria-hidden>▶</span> Try it in 60 seconds</Link>
           </div>
           <div className="cine-stats">
             <span><b>{state ? <CountUp value={totals.raised} format={money} /> : "—"}</b> raised</span>

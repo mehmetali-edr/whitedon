@@ -20,6 +20,7 @@ const WalletMultiButton = dynamic(
 const NAV = [
   { group: "Give", href: "/", label: "Home", icon: IconHome, tab: "Home" },
   { group: "Give", href: "/#campaigns", label: "Campaigns", icon: IconHeart },
+  { group: "Give", href: "/try", label: "Try it in 60 seconds", icon: IconPlay },
   { group: "Give", href: "/faith", label: "Faith-based giving", icon: IconMoonStar, tab: "Faith" },
   { group: "Give", href: "/zakat/wallet", label: "Zakat wallet", icon: IconCalc },
   { group: "Give", href: "/goods", label: "Give goods", icon: IconBox },
