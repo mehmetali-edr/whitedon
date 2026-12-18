@@ -1,13 +1,22 @@
 "use client";
 // WhiteDon's verification desk: checks a charity's licence off line, then signs the approval.
 // On devnet the desk key is held by the server (like the signer keys), so anyone can try the role.
+import RoleGate from "@/components/RoleGate";
 import { useState } from "react";
 import Link from "next/link";
 import { explorer, short } from "@/lib/chain";
 import { DESK } from "@/lib/orgTypes";
 import { orgPost, useOrgs } from "@/lib/useOrgs";
 
-export default function Desk() {
+export default function DeskPage() {
+  return (
+    <RoleGate need="desk" title="Verification desk">
+      <Desk />
+    </RoleGate>
+  );
+}
+
+function Desk() {
   const data = useOrgs();
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);

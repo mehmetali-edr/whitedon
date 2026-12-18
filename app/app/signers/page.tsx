@@ -1,9 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
-import { useWallet } from "@solana/wallet-adapter-react";
+import RoleGate from "@/components/RoleGate";
+import { useCallback, useState } from "react";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { signReview } from "@/lib/signReview";
 import Stamp, { type StampData } from "@/components/Stamp";
 import { SIGNER_ROLES } from "@/lib/catalog";
-import { CHAIN, requiredApprovals, short, usd } from "@/lib/chain";
+import { requiredApprovals, short, usd } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { AddrLink, StatusChip, TxLink, ago, campaignName } from "@/components/Bits";
 import { MultisigFlow, SIGNER_THEME, SignerIcon } from "@/components/SignerIcons";
@@ -14,32 +16,39 @@ const ROLE_NOTES = [
   "Speaks for the community the campaign serves.",
 ];
 
-export default function Signers() {
+export default function SignersPage() {
+  return (
+    <RoleGate need="signer" title="Signer panel">
+      <Signers />
+    </RoleGate>
+  );
+}
+
+function Signers() {
   const [stamp, setStamp] = useState<StampData>(null);
   const clearStamp = useCallback(() => setStamp(null), []);
   const { state } = useChain();
-  const [who, setWho] = useState(0);
+  const { connection } = useConnection();
+  const wallet = useWallet();
+  const me = wallet.publicKey?.toBase58() ?? "";
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
-  const key = CHAIN.signers[who] ?? "";
-  const { publicKey } = useWallet();
-  const mineIdx = publicKey ? CHAIN.signers.indexOf(publicKey.toBase58()) : -1;
-  useEffect(() => {
-    if (mineIdx >= 0) setWho(mineIdx);
-  }, [mineIdx]);
 
-  const invs = state?.invoices ?? [];
-  const queue = invs.filter((i) => i.status === "pending" && !i.withdrawn && !i.approvals.includes(who));
-  const history = invs.filter((i) => i.approvals.includes(who) || i.vetoedBy === key);
+  // The campaigns where the connected wallet is a signer, and its seat (0-2) on each.
+  const seats = new Map((state?.campaigns ?? []).filter((c) => c.signers.includes(me)).map((c) => [c.id, c.signers.indexOf(me)]));
+  const roleIdx = [...new Set(seats.values())];
+  const who = roleIdx[0] ?? 0;
+  const key = me;
+  const invs = (state?.invoices ?? []).filter((i) => seats.has(i.campaign));
+  const queue = invs.filter((i) => i.status === "pending" && !i.withdrawn && !i.approvals.includes(seats.get(i.campaign)!));
+  const history = invs.filter((i) => i.approvals.includes(seats.get(i.campaign)!) || i.vetoedBy === key);
   const vetoes = invs.filter((i) => i.vetoedBy === key).length;
 
   async function act(invoice: string, action: "approve" | "veto") {
     setBusy(invoice + action);
     setMsg(null);
     try {
-      const r = await fetch("/api/sign", { method: "POST", body: JSON.stringify({ invoice, signer: who, action }) });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error);
+      const j = await signReview(connection, wallet, invoice, action);
       setMsg({ ok: true, text: action === "veto" ? "Vetoed. Funds stay in the vault." : j.paid ? "Approved. That was the last signature, so the supplier was paid." : "Approval recorded.", sig: j.sig });
       const inv = invs.find((i) => i.pda === invoice);
       if (inv) setStamp({ kind: action === "veto" ? "veto" : j.paid ? "paid" : "approved", amount: usd(inv.amount), line: inv.description, sig: j.sig });
@@ -59,24 +68,22 @@ export default function Signers() {
           <span className="eyebrow">Signer panel</span>
           <h1 style={{ fontSize: 30 }}>Sign as one of the vault keyholders</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
-            Every campaign vault has three independent signers. Pick a role card to act as that signer. On devnet their keys are held by the server so you can try each role; if your connected wallet is one of the signer keys, its card is picked for you.
+            Every campaign vault has three independent signers. You sign in your own wallet: the server only prepares the transaction, and the program checks on chain that your key is one of the campaign&apos;s signers. You are a signer on {seats.size} campaign{seats.size === 1 ? "" : "s"}.
           </p>
         </div>
       </div>
 
       <section className="badge-stage signer-stage">
         <MultisigFlow />
-        <div className="signer-grid" role="group" aria-label="Choose the signer role to act as">
+        <div className="signer-grid" role="group" aria-label="The three signer seats">
           {SIGNER_ROLES.map((r, i) => (
-            <button key={r} type="button" aria-pressed={who === i} className={`bcard signer-card ${who === i ? "on" : ""}`} style={{ ["--tint" as string]: SIGNER_THEME[i].tint }} onClick={() => setWho(i)}>
+            <div key={r} aria-current={roleIdx.includes(i) ? "true" : undefined} className={`bcard signer-card ${roleIdx.includes(i) ? "on" : ""}`} style={{ ["--tint" as string]: SIGNER_THEME[i].tint }}>
               <div className="borb small"><SignerIcon i={i} /></div>
               <h3>{r}</h3>
               <span className="btag">{SIGNER_THEME[i].tag}</span>
               <span className="bnote">{ROLE_NOTES[i]}</span>
-              <span className="bnote mono">{short(CHAIN.signers[i] ?? "")}</span>
-              {mineIdx === i && <span className="chip ok mine">Your wallet</span>}
-              {who === i && <span className="blevel">Signing as</span>}
-            </button>
+              {roleIdx.includes(i) && <span className="chip ok mine">Your seat</span>}
+            </div>
           ))}
         </div>
       </section>
@@ -124,7 +131,7 @@ export default function Signers() {
           </div>
         </div>
         <aside className="card pad grid" style={{ gap: 12, position: "sticky", top: 90 }}>
-          <h3 style={{ fontSize: 18 }}>{SIGNER_ROLES[who]}</h3>
+          <h3 style={{ fontSize: 18 }}>{roleIdx.length ? roleIdx.map((i) => SIGNER_ROLES[i]).join(" · ") : SIGNER_ROLES[who]}</h3>
           <div className="row between"><span className="note">Key</span>{key && <AddrLink addr={key}>{short(key)}</AddrLink>}</div>
           <div className="row between"><span className="note">Approvals given</span><b>{history.length - vetoes}</b></div>
           <div className="row between"><span className="note">Vetoes</span><b>{vetoes}</b></div>

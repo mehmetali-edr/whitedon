@@ -2,6 +2,7 @@
 // Charity: place purchase orders BEFORE buying. Each order's hash goes on Solana; the supplier
 // confirms it; the invoice must then match it; the delivery photo comes before any approval; the
 // program pays the supplier's wallet directly.
+import RoleGate from "@/components/RoleGate";
 import { useState } from "react";
 import Link from "next/link";
 import { CAMPAIGNS } from "@/lib/catalog";
@@ -16,7 +17,15 @@ import PriceCompare from "@/components/PriceCompare";
 import { QUOTE_THRESHOLD, MIN_QUOTES, quoteChecks } from "@/lib/priceRules";
 import { sha256File } from "@/lib/memo";
 
-export default function Orders() {
+export default function OrdersPage() {
+  return (
+    <RoleGate need="charity" title="Purchase orders">
+      <Orders />
+    </RoleGate>
+  );
+}
+
+function Orders() {
   const orders = useOrders();
   const [made, setMade] = useState<{ order: OrderView; code: string } | null>(null);
   const [filter, setFilter] = useState<number | 0>(0);

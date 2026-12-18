@@ -19,5 +19,21 @@
       "org": "Doğrulanmış yerel ortak",
       "blurb": "Rize'de bu gece sel oldu, 80 aileye çadır, battaniye ve sıcak yemek lazım"
     }
+  },
+  {
+    "id": 18,
+    "slug": "winter-coats-for-200-children-in-kars-18",
+    "title": "Winter coats for 200 children in Kars",
+    "category": 0,
+    "urgent": true,
+    "goalUsd": 9000,
+    "location": "Kars, Türkiye",
+    "org": "Anatolia Relief Network",
+    "blurb": "It drops to −25 °C in Kars. Warm coats, boots and gloves for 200 children of families who lost work this winter. This campaign takes Circle's USDC on Solana devnet.",
+    "photo": "https://images.unsplash.com/photo-1724349620843-99aba60eab8d?auto=format&fit=crop&w=1200&q=70",
+    "pin": {
+      "x": 26,
+      "y": 34
+    }
   }
 ]

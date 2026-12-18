@@ -7,10 +7,13 @@ import {
 } from "@solana/spl-token";
 import { MINT, toUnits } from "@/lib/chain";
 import { conn, keys, sendTx } from "@/lib/server";
+import { limited } from "@/lib/ratelimit";
 
 const last = new Map<string, number>();
 
 export async function POST(req: Request) {
+  const rl = limited(req, "faucet", 5, 600);
+  if (rl) return rl;
   let owner: PublicKey;
   try {
     owner = new PublicKey((await req.json()).wallet);
@@ -27,7 +30,7 @@ export async function POST(req: Request) {
     .add(createAssociatedTokenAccountIdempotentInstruction(org.publicKey, ata, owner, MINT))
     .add(createMintToInstruction(MINT, ata, org.publicKey, toUnits(500).toNumber()));
   if ((await conn.getBalance(owner)) < 0.01 * LAMPORTS_PER_SOL)
-    tx.add(SystemProgram.transfer({ fromPubkey: org.publicKey, toPubkey: owner, lamports: 0.02 * LAMPORTS_PER_SOL }));
+    tx.add(SystemProgram.transfer({ fromPubkey: org.publicKey, toPubkey: owner, lamports: 0.01 * LAMPORTS_PER_SOL }));
   try {
     const sig = await sendTx(tx, [org]);
     return Response.json({ sig });

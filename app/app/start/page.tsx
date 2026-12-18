@@ -1,4 +1,5 @@
 "use client";
+import RoleGate from "@/components/RoleGate";
 import { useState } from "react";
 import Link from "next/link";
 import { CATEGORIES, CATEGORY_PHOTO, type CampaignMeta } from "@/lib/catalog";
@@ -25,7 +26,15 @@ const EXAMPLES = {
   ],
 };
 
-export default function Start() {
+export default function StartPage() {
+  return (
+    <RoleGate need="charity" title="Start a campaign">
+      <Start />
+    </RoleGate>
+  );
+}
+
+function Start() {
   const lang = useLang();
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);

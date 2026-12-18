@@ -2,15 +2,18 @@
 // a large order needs quotes, a non-lowest pick needs a reason, a Malatya tent priced at today's
 // surge is compared with the pre-disaster baseline, and a far-too-high invoice is held.
 // Run: npx tsx scripts/price-e2e.mts [baseUrl]
+import { localKey, signInAs } from "./signin.mts";
+import { Connection, Transaction } from "@solana/web3.js";
 import { randomBytes } from "node:crypto";
 
 const BASE = process.argv[2] ?? "http://localhost:3201";
+const { cookie } = await signInAs(BASE, localKey("org"));
 const ok = (c: unknown, m: string) => {
   if (!c) throw new Error("FAIL: " + m);
   console.log("ok  " + m);
 };
 const post = async (path: string, body: unknown) => {
-  const r = await fetch(BASE + path, { method: "POST", body: JSON.stringify(body) });
+  const r = await fetch(BASE + path, { method: "POST", headers: { cookie }, body: JSON.stringify(body) });
   return { ok: r.ok, ...(await r.json()) };
 };
 const h = () => randomBytes(32).toString("hex");

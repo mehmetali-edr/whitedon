@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import DonationAssistant from "./DonationAssistant";
 import { Aurora, Manifesto } from "./Motion";
 import { setLang, useLang } from "@/lib/lang";
+import { useSession } from "@/lib/useSession";
 import {
   IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark,
   IconWallet, IconMedal, IconPen, IconSpark, IconPlay, IconRoute, IconFileCheck, IconBuilding, IconCalc, IconBox, IconDepot, IconCart,
@@ -32,6 +33,7 @@ const PRO: Item[] = [
   { href: "/signers", label: "Signer panel", icon: IconPen, match: ["/signers"] },
   { href: "/depot", label: "Depot", icon: IconDepot, match: ["/depot"] },
   { href: "/start", label: "Start a campaign", icon: IconSpark, match: ["/start"] },
+  { href: "/sandbox", label: "Role sandbox", icon: IconPen, match: ["/sandbox"] },
   { href: "/demo", label: "Demo mode", icon: IconPlay, match: ["/demo"] },
 ];
 /** Tab strips shown above pages that share a sidebar entry. */
@@ -59,6 +61,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     localStorage.setItem("whitedon-theme", t);
     setTheme(t);
   };
+  const { anyRole } = useSession();
   const inPro = PRO.some((it) => isOn(path, it));
   const [proOpen, setProOpen] = useState(inPro);
   useEffect(() => {
@@ -83,7 +86,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             </Link>
           ))}
           <button type="button" className={`nav-fold ${proOpen ? "open" : ""}`} aria-expanded={proOpen} onClick={() => setProOpen(!proOpen)}>
-            <span>For charities &amp; signers</span>
+            <span>{anyRole ? "" : "🔒 "}For charities &amp; signers</span>
             <span className="nav-fold-caret" aria-hidden>▾</span>
           </button>
           {proOpen && (

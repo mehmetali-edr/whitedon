@@ -1,11 +1,12 @@
 "use client";
 // Top-bar wallet button: connect, or the short address with a menu (copy, balance, test dollars,
 // switch, disconnect). It uses the wallet adapter every page uses, so the state stays in step.
+import { useSession } from "@/lib/useSession";
 import { useEffect, useRef, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { LAMPORTS_PER_SOL } from "@solana/web3.js";
-import { explorer } from "@/lib/chain";
+import { USDC_FAUCET, USDC_MINT, explorer } from "@/lib/chain";
 import { tokenBalanceOf } from "@/lib/tokenBalance";
 
 function useSwitch() {
@@ -27,7 +28,7 @@ export default function HeaderWallet() {
   const switchWallet = useSwitch();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [bal, setBal] = useState<{ sol: number; usd: number } | null>(null);
+  const [bal, setBal] = useState<{ sol: number; usd: number; usdc: number } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const address = publicKey?.toBase58() ?? null;
@@ -36,7 +37,9 @@ export default function HeaderWallet() {
     if (!open || !publicKey) return;
     let live = true;
     const load = () =>
-      Promise.all([connection.getBalance(publicKey).catch(() => 0), tokenBalanceOf(connection, publicKey)]).then(([l, u]) => live && setBal({ sol: l / LAMPORTS_PER_SOL, usd: u }));
+      Promise.all([connection.getBalance(publicKey).catch(() => 0), tokenBalanceOf(connection, publicKey), tokenBalanceOf(connection, publicKey, USDC_MINT)]).then(
+        ([l, u, c]) => live && setBal({ sol: l / LAMPORTS_PER_SOL, usd: u, usdc: c })
+      );
     load();
     const t = setInterval(load, 8000);
     return () => {
@@ -85,15 +88,18 @@ export default function HeaderWallet() {
           <div className="mono note" style={{ wordBreak: "break-all", fontSize: 11 }}>{address}</div>
           <div className="wm-net"><span className="net-dot ok" /> Solana devnet (WhiteDon&apos;s network)</div>
           <div className="row between note" style={{ padding: "0 10px" }}>
-            <span>{bal ? `$${bal.usd.toFixed(2)} tUSD` : "…"}</span>
+            <span>{bal ? `$${bal.usdc.toFixed(2)} USDC` : "…"}</span>
+            <span>{bal ? `$${bal.usd.toFixed(2)} tUSD` : ""}</span>
             <span>{bal ? `${bal.sol.toFixed(3)} SOL` : ""}</span>
           </div>
           <button role="menuitem" className="wm-item" onClick={() => navigator.clipboard.writeText(address).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>
             {copied ? "Copied ✓" : "Copy address"}
           </button>
-          <button role="menuitem" className="wm-item" onClick={faucet}>Get test dollars</button>
+          <a role="menuitem" className="wm-item" href={USDC_FAUCET} target="_blank" rel="noreferrer">Get devnet USDC (Circle faucet) ↗</a>
+          <button role="menuitem" className="wm-item" onClick={faucet}>Get tUSD test dollars + SOL</button>
           <a role="menuitem" className="wm-item" href={explorer("address", address)} target="_blank" rel="noreferrer">View on the explorer ↗</a>
           <a role="menuitem" className="wm-item" href="/impact">My donations</a>
+          <SessionItems />
           {msg && <div className="note" style={{ padding: "0 10px" }}>{msg}</div>}
           <div className="wm-warn note" style={{ fontSize: 11.5, padding: "0 10px" }}>If a transaction fails, check that your wallet is set to devnet (Phantom: Settings → Developer settings → Testnet mode).</div>
           <button role="menuitem" className="wm-item" onClick={() => { setOpen(false); switchWallet(); }}>Switch wallet</button>
@@ -118,5 +124,45 @@ export function WalletBar({ label = "Connect wallet" }: { label?: string }) {
       <button className="chip" onClick={switchWallet}>Switch</button>
       <button className="chip" onClick={() => disconnect().catch(() => {})}>Disconnect</button>
     </div>
+  );
+}
+
+/** Sign in with Solana from the wallet menu, and what the signed-in wallet may do. */
+function SessionItems() {
+  const s = useSession();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  if (s.active) {
+    const r = s.roles;
+    const parts = [r.charity.length && `charity for ${r.charity.length} campaign${r.charity.length > 1 ? "s" : ""}`, r.signer.length && `signer on ${r.signer.length}`, r.desk && "verification desk"].filter(Boolean);
+    return (
+      <>
+        <div className="note" style={{ padding: "0 10px", fontSize: 12 }}>✓ Signed in{parts.length ? ` · ${parts.join(" · ")}` : " · donor"}</div>
+        <button role="menuitem" className="wm-item" onClick={() => s.signOut()}>Sign out</button>
+      </>
+    );
+  }
+  return (
+    <>
+      <button
+        role="menuitem"
+        className="wm-item"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setErr("");
+          try {
+            await s.signIn();
+          } catch (e) {
+            setErr((e as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? "Check your wallet…" : "Sign in with Solana (charities, signers)"}
+      </button>
+      {err && <div className="note" style={{ padding: "0 10px", color: "var(--bad)" }}>{err}</div>}
+    </>
   );
 }

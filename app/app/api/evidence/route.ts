@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { addDeliveryPhoto, listEvidence } from "@/lib/evidence";
 import { getState } from "@/lib/server";
 import { limited } from "@/lib/ratelimit";
+import { requireRole } from "@/lib/auth";
 import { listMetas } from "@/lib/invoiceMeta";
 import { getOrder } from "@/lib/orders";
 
@@ -27,6 +28,8 @@ export async function POST(req: Request) {
     const state = await getState(0);
     const inv = state.invoices.find((i) => i.pda === invoice);
     if (!inv) return Response.json({ error: "Invoice not found" }, { status: 404 });
+    const deny = await requireRole(req, { kind: "charity", campaign: inv.campaign });
+    if (deny) return deny;
     if (inv.status === "vetoed") return Response.json({ error: "This invoice was vetoed; nothing is delivered for it." }, { status: 400 });
     const bytes = Buffer.from(await file.arrayBuffer());
     const sha256 = createHash("sha256").update(bytes).digest("hex");

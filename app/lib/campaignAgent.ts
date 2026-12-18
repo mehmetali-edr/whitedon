@@ -8,7 +8,7 @@ import { z } from "zod";
 import { PublicKey, Transaction } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { CATEGORIES, CATEGORY_PHOTO, type CampaignMeta } from "./catalog";
-import { CHAIN, MINT, toUnits } from "./chain";
+import { CHAIN, USDC_MINT, toUnits } from "./chain";
 import prices from "./prices.json";
 import { geminiJson, hasGemini } from "./gemini";
 import { looksTurkish } from "./i18n";
@@ -129,9 +129,10 @@ export async function draftCampaign(text: string, lang: "en" | "tr" = "en"): Pro
 }
 
 /** Opens the reviewed draft on chain and registers its presentation data. */
-export async function openCampaign(d: Draft): Promise<{ meta: CampaignMeta; sig: string }> {
+export async function openCampaign(d: Draft, mint: PublicKey = USDC_MINT): Promise<{ meta: CampaignMeta; sig: string }> {
   const state = await getState(0);
-  const id = Math.max(6, ...state.campaigns.map((c) => c.id)) + 1;
+  // Sandbox campaigns use ids from 1e9 up; agent campaigns count on from the showcase ones.
+  const id = Math.max(6, ...state.campaigns.map((c) => c.id).filter((x) => x < 1e9)) + 1;
   const org = keys.org;
   const tx = new Transaction().add(
     await programAs(org)
@@ -145,7 +146,8 @@ export async function openCampaign(d: Draft): Promise<{ meta: CampaignMeta; sig:
         2,
         new PublicKey(CHAIN.auditor)
       )
-      .accounts({ authority: org.publicKey, mint: MINT, tokenProgram: TOKEN_PROGRAM_ID })
+      // New campaigns hold Circle devnet USDC.
+      .accounts({ authority: org.publicKey, mint, tokenProgram: TOKEN_PROGRAM_ID })
       .instruction()
   );
   const sig = await sendTx(tx, [org]);

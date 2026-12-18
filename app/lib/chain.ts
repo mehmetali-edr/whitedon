@@ -5,7 +5,14 @@ import idl from "./idl/whitedon.json";
 import cfg from "./chain-config.json";
 
 export const PROGRAM_ID = new PublicKey(idl.address);
+/** WhiteDon's own devnet test dollar (tUSD). The first campaigns hold it; the faucet mints it. */
 export const MINT = new PublicKey(cfg.mint);
+/** Circle's USDC on Solana devnet (developers.circle.com/stablecoins/usdc-contract-addresses). New campaigns hold it. */
+export const USDC_MINT = new PublicKey("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
+export const USDC_FAUCET = "https://faucet.circle.com/";
+export const isUsdc = (mint?: string | PublicKey | null) => !!mint && mint.toString() === USDC_MINT.toBase58();
+/** Short token name for a campaign's mint. */
+export const tokenName = (mint?: string | PublicKey | null) => (isUsdc(mint) ? "USDC" : "tUSD");
 export const DECIMALS = 6;
 export const RPC = process.env.NEXT_PUBLIC_WHITEDON_RPC || cfg.rpc;
 export const CHAIN = cfg;
@@ -70,6 +77,10 @@ export type CampaignView = {
   id: number;
   pda: string;
   vault: string;
+  /** Token the vault holds: Circle devnet USDC, or the older tUSD test token. */
+  mint: string;
+  /** The wallet that runs the campaign on chain (posts invoices). */
+  authority: string;
   category: number;
   urgent: boolean;
   title: string;

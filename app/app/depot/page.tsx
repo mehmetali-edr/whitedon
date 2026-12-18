@@ -1,4 +1,5 @@
 "use client";
+import RoleGate from "@/components/RoleGate";
 import { useState } from "react";
 import { metaById } from "@/lib/catalog";
 
@@ -8,7 +9,15 @@ import { ShipmentCard } from "@/components/Inkind";
 
 type Alt = { campaign: number; title: string; city: string; left: number };
 
-export default function Depot() {
+export default function DepotPage() {
+  return (
+    <RoleGate need="charity" title="Depot">
+      <Depot />
+    </RoleGate>
+  );
+}
+
+function Depot() {
   const data = useInkind();
   const [code, setCode] = useState("");
   const [qty, setQty] = useState<number | "">("");

@@ -4,10 +4,12 @@ import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react
 import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import "@solana/wallet-adapter-react-ui/styles.css";
 import { RPC } from "@/lib/chain";
+import { SandboxWalletAdapter } from "@/lib/sandbox";
 
 export default function Providers({ children }: { children: ReactNode }) {
-  // Phantom and other Wallet Standard wallets register themselves.
-  const wallets = useMemo(() => [], []);
+  // Phantom and other Wallet Standard wallets register themselves. The sandbox wallet signs
+  // with the test keys the role sandbox made in this browser (devnet only).
+  const wallets = useMemo(() => [new SandboxWalletAdapter()], []);
   return (
     <ConnectionProvider endpoint={RPC}>
       <WalletProvider

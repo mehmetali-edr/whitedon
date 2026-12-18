@@ -8,7 +8,6 @@ import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction } from "@solana/spl-token";
 import {
   CHAIN,
-  MINT,
   connection,
   confirmTx,
   getProgram,
@@ -151,6 +150,8 @@ async function fetchState(): Promise<ChainState> {
       id: a.id.toNumber(),
       pda: publicKey.toBase58(),
       vault: a.vault.toBase58(),
+      mint: a.mint.toBase58(),
+      authority: a.authority.toBase58(),
       category: a.category,
       urgent: a.urgent,
       title: a.title,
@@ -217,21 +218,21 @@ export async function sendTx(tx: Transaction, signers: Keypair[]) {
 }
 
 /** Builds an execute ix (and the payee's token account if missing). */
-export async function executeIxs(campaign: CampaignView, inv: InvoiceView) {
-  const org = keys.org;
-  const p = programAs(org);
+export async function executeIxs(campaign: CampaignView, inv: InvoiceView, payer: PublicKey = keys.org.publicKey) {
+  const p = programAs(keys.org);
+  const mint = new PublicKey(campaign.mint);
   const payee = new PublicKey(inv.payee);
-  const payeeAta = getAssociatedTokenAddressSync(MINT, payee);
+  const payeeAta = getAssociatedTokenAddressSync(mint, payee);
   const camp = new PublicKey(campaign.pda);
   return [
-    createAssociatedTokenAccountIdempotentInstruction(org.publicKey, payeeAta, payee, MINT),
+    createAssociatedTokenAccountIdempotentInstruction(payer, payeeAta, payee, mint),
     await p.methods
       .execute()
       .accounts({
-        payer: org.publicKey,
+        payer,
         campaign: camp,
         invoice: new PublicKey(inv.pda),
-        mint: MINT,
+        mint,
         vault: vaultPda(camp),
         payeeToken: payeeAta,
         tokenProgram: TOKEN_PROGRAM_ID,

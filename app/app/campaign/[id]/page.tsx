@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CATEGORIES, SIGNER_ROLES, metaBySlug } from "@/lib/catalog";
-import { requiredApprovals, short, usd } from "@/lib/chain";
+import { USDC_FAUCET, isUsdc, requiredApprovals, short, tokenName, usd } from "@/lib/chain";
 import { confirmTx } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { buildDonateTx, preflight } from "@/lib/donate";
@@ -98,7 +98,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
         </div>
 
         <aside className="stack" style={{ position: "sticky", top: 90 }}>
-          <DonateBox campaignId={meta.id} title={meta.title} org={meta.org} slug={meta.slug} />
+          <DonateBox campaignId={meta.id} title={meta.title} org={meta.org} slug={meta.slug} mint={c?.mint} />
           <div className="card pad">
             <h3 style={{ fontSize: 16, marginBottom: 6 }}>Recent donors</h3>
             {donations.slice(0, 6).map((d) => (
@@ -115,12 +115,13 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
   );
 }
 
-function DonateBox({ campaignId, title, org, slug }: { campaignId: number; title: string; org: string; slug: string }) {
+function DonateBox({ campaignId, title, org, slug, mint }: { campaignId: number; title: string; org: string; slug: string; mint?: string }) {
+  const usdc = isUsdc(mint);
   const verified = useVerified(org);
   const { connection } = useConnection();
   const { publicKey, sendTransaction } = useWallet();
   const { setVisible } = useWalletModal();
-  const { bal, refresh } = useTokenBalance();
+  const { bal, refresh } = useTokenBalance(mint);
   const [amount, setAmount] = useState(25);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
@@ -132,7 +133,7 @@ function DonateBox({ campaignId, title, org, slug }: { campaignId: number; title
     try {
       const tx = await buildDonateTx(connection, publicKey, [{ campaignId, amount }]);
       const problem = await preflight(connection, tx, publicKey, amount);
-      if (problem) return setResult({ ok: false, text: problem.reason + (problem.faucet ? " Use “Get test dollars” below." : "") });
+      if (problem) return setResult({ ok: false, text: problem.reason + (problem.faucet && !problem.usdc ? " Use “Get test dollars” below." : "") });
       const sig = await sendTransaction(tx, connection);
       await confirmTx(connection, sig);
       setResult({ ok: true, text: `Thank you! ${usd(amount)} is now in the vault for ${title}.`, sig });
@@ -171,11 +172,19 @@ function DonateBox({ campaignId, title, org, slug }: { campaignId: number; title
       </button>
       {publicKey && (
         <div className="row between note">
-          <span>Balance: {bal === null ? "…" : usd(bal, 2)} tUSD</span>
-          <button className="btn ghost sm" onClick={faucet} disabled={busy}>Get test dollars</button>
+          <span>Balance: {bal === null ? "…" : usd(bal, 2)} {tokenName(mint)}</span>
+          {usdc ? (
+            <a className="btn ghost sm" href={USDC_FAUCET} target="_blank" rel="noreferrer">Get test USDC ↗</a>
+          ) : (
+            <button className="btn ghost sm" onClick={faucet} disabled={busy}>Get test dollars</button>
+          )}
         </div>
       )}
-      {low && <div className="note" style={{ color: "var(--warn)" }}>Not enough test dollars. Use “Get test dollars” first.</div>}
+      {low && (
+        <div className="note" style={{ color: "var(--warn)" }}>
+          {usdc ? "Not enough devnet USDC. Get free test USDC from Circle's faucet (choose Solana Devnet), then come back." : "Not enough test dollars. Use “Get test dollars” first."}
+        </div>
+      )}
       {result && (
         <div className={`verdict ${result.ok ? "fair" : "hold"}`}>
           {result.text} {result.sig && <TxLink sig={result.sig} />}
@@ -183,7 +192,11 @@ function DonateBox({ campaignId, title, org, slug }: { campaignId: number; title
         </div>
       )}
       <Link className="note x" href={`/give/${slug}`}>📱 Give from your phone: Solana Pay QR or Blink →</Link>
-      <div className="note">Devnet only: tUSD is a test token with no real value. Your donation receipt is public on Solana.</div>
+      <div className="note">
+        {usdc
+          ? "This campaign takes Circle's USDC on Solana devnet (test USDC, no real value). Your donation receipt is public on Solana."
+          : "Devnet only: this campaign holds tUSD, WhiteDon's own test token with no real value. Your donation receipt is public on Solana."}
+      </div>
     </div>
   );
 }

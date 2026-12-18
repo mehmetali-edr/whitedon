@@ -1,8 +1,11 @@
 // Runs the AI Auditor over every pending invoice it has not reviewed yet.
 import { getState } from "@/lib/server";
 import { auditInvoice } from "@/lib/auditor";
+import { limited } from "@/lib/ratelimit";
 
-export async function POST() {
+export async function POST(req: Request) {
+  const rl = limited(req, "auditor", 6, 60);
+  if (rl) return rl;
   const state = await getState(0);
   const todo = state.invoices.filter((i) => i.status === "pending" && !i.audited);
   const results = [];

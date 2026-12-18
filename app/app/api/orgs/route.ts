@@ -3,6 +3,7 @@
 // apply-demo: the demo charity key signs for a known org; approve: the desk signs the approval.
 import { apply, applyDemo, applyMemo, approve, knownOrgs, listOrgs } from "@/lib/orgs";
 import { limited } from "@/lib/ratelimit";
+import { requireRole } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,11 @@ export async function POST(req: Request) {
       case "apply-memo": return Response.json({ memo: applyMemo(b).memo });
       case "apply": return Response.json({ org: await apply(b) });
       case "apply-demo": return Response.json({ org: await applyDemo(b) });
-      case "approve": return Response.json({ org: await approve(String(b.name)) });
+      case "approve": {
+        const deny = await requireRole(req, { kind: "desk" });
+        if (deny) return deny;
+        return Response.json({ org: await approve(String(b.name)) });
+      }
       default: return Response.json({ error: "Unknown action" }, { status: 400 });
     }
   } catch (e) {

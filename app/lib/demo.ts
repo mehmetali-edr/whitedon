@@ -56,7 +56,7 @@ export async function runStep(step: Step) {
       blurb: "Overnight floods left 80 families without shelter. Tents, blankets and hot meals for the first two weeks.",
       lines: [],
       mode: "rules",
-    });
+    }, MINT); // the demo mints tUSD to its donors, so its campaign holds tUSD
     write({ campaignId: meta.id, slug: meta.slug, txs: { campaign: [sig] } });
     return { text: `Campaign agent opened "${meta.title}" as campaign #${meta.id}, with 3 signers and the AI Auditor.`, txs: [sig], link: `/campaign/${meta.slug}` };
   }

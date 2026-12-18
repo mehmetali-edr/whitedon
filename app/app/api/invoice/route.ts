@@ -10,6 +10,7 @@ import { auditInvoice } from "@/lib/auditor";
 import { programError } from "@/lib/errors";
 import { findByHash, recordInvoiceFile } from "@/lib/evidence";
 import { limited } from "@/lib/ratelimit";
+import { requireRole } from "@/lib/auth";
 import { saveMeta } from "@/lib/invoiceMeta";
 import { linkInvoice, orderForInvoice } from "@/lib/orders";
 
@@ -30,6 +31,10 @@ export async function POST(req: Request) {
     const f = fd.get("file");
     if (f instanceof File && f.size > 0) file = f;
   } else b = (await req.json()) as Body;
+
+  // Only the charity that runs the campaign posts its invoices.
+  const deny = await requireRole(req, { kind: "charity", campaign: Number(b.campaign) });
+  if (deny) return deny;
 
   const qty = Math.round(Number(b.qty));
   const unit = Number(b.unit);

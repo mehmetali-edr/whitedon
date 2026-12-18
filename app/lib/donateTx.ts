@@ -8,9 +8,12 @@ import {
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
-import { MINT, campaignPda, donationPda, getProgram, toUnits, vaultPda } from "./chain";
+import { campaignPda, donationPda, getProgram, toUnits, vaultPda } from "./chain";
 
 export type Gift = { campaignId: number; amount: number };
+/** Dollars needed per token mint (base58), set on the transaction for the preflight check. */
+export type MintNeeds = Map<string, number>;
+export const needsOf = (tx: Transaction): MintNeeds => ((tx as unknown as { whitedonNeeds?: MintNeeds }).whitedonNeeds ?? new Map());
 export const KIND = { gift: 0, zakat: 1 } as const;
 
 function readOnlyProgram(conn: Connection) {
@@ -29,20 +32,26 @@ export async function buildDonateTx(conn: Connection, donor: PublicKey, gifts: G
   if (!merged.size) throw new Error("Choose at least one amount");
 
   const program = readOnlyProgram(conn);
-  const donorToken = getAssociatedTokenAddressSync(MINT, donor);
-  const tx = new Transaction().add(createAssociatedTokenAccountIdempotentInstruction(donor, donorToken, donor, MINT));
+  const tx = new Transaction();
   const ids = [...merged.keys()];
   const campaigns = ids.map(campaignPda);
   const states = await program.account.campaign.fetchMultiple(campaigns);
+  const needs: MintNeeds = new Map();
   for (let i = 0; i < ids.length; i++) {
     const campaign = campaigns[i];
+    if (!states[i]) throw new Error(`Campaign #${ids[i]} is not on chain.`);
+    // Each campaign's vault holds one token (Circle devnet USDC, or the older tUSD test token).
+    const mint: PublicKey = states[i].mint;
+    const donorToken = getAssociatedTokenAddressSync(mint, donor);
+    if (!needs.has(mint.toBase58())) tx.add(createAssociatedTokenAccountIdempotentInstruction(donor, donorToken, donor, mint));
+    needs.set(mint.toBase58(), (needs.get(mint.toBase58()) ?? 0) + merged.get(ids[i])!);
     tx.add(
       await program.methods
         .donate(toUnits(merged.get(ids[i])!), kind)
         .accounts({
           donor,
           campaign,
-          mint: MINT,
+          mint,
           vault: vaultPda(campaign),
           donorToken,
           donation: donationPda(campaign, states[i].donationCount.toNumber()),
@@ -52,6 +61,7 @@ export async function buildDonateTx(conn: Connection, donor: PublicKey, gifts: G
         .instruction()
     );
   }
+  (tx as unknown as { whitedonNeeds: MintNeeds }).whitedonNeeds = needs;
   return tx;
 }
 

@@ -3,6 +3,7 @@
 // zakat and gifts, evidence, verification status and a CSV export. On devnet the campaign
 // authority key is held by the server, so anyone can play the charity; a real charity applies
 // for verification with its own wallet.
+import RoleGate from "@/components/RoleGate";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -28,7 +29,15 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-export default function OrgPanel() {
+export default function OrgPanelPage() {
+  return (
+    <RoleGate need="charity" title="Charity panel">
+      <OrgPanel />
+    </RoleGate>
+  );
+}
+
+function OrgPanel() {
   const { state } = useChain();
   const orgs = useOrgs();
   const evidence = useEvidence();

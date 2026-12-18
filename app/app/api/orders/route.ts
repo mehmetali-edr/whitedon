@@ -1,7 +1,8 @@
 // Purchase orders API. GET: all orders (or ?id=) with their live status (delivery photo and the
 // invoice's state on chain). POST: create (charity), confirm-wallet / confirm-code / confirm-demo
 // (supplier), cancel (charity, with a reason).
-import { cancelOrder, confirmByCode, confirmByWallet, confirmDemo, confirmText, createOrder, listOrders } from "@/lib/orders";
+import { cancelOrder, confirmByCode, confirmByWallet, confirmDemo, confirmText, createOrder, getOrder, listOrders } from "@/lib/orders";
+import { requireRole } from "@/lib/auth";
 import { publicOrder, type Order } from "@/lib/orderTypes";
 import { listEvidence } from "@/lib/evidence";
 import { getState } from "@/lib/server";
@@ -39,6 +40,13 @@ export async function POST(req: Request) {
   if (rl) return rl;
   const b = await req.json().catch(() => ({}));
   try {
+    // Placing, cancelling or demo-confirming an order is the charity's job: the signed-in wallet must run that campaign.
+    if (["create", "cancel", "confirm-demo"].includes(b.action)) {
+      const campaign = b.action === "create" ? Number(b.campaign) : (await getOrder(String(b.id)))?.campaign;
+      if (campaign === undefined) return Response.json({ error: "Order not found" }, { status: 404 });
+      const deny = await requireRole(req, { kind: "charity", campaign });
+      if (deny) return deny;
+    }
     switch (b.action) {
       case "create": {
         const { order, code } = await createOrder({ campaign: Number(b.campaign), supplier: Number(b.supplier), line: b.line ?? {}, quotes: b.quotes, quoteReason: b.quoteReason });

@@ -5,14 +5,14 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { tokenBalance } from "@/lib/donate";
 import { short, usd } from "@/lib/chain";
 
-export function useTokenBalance() {
+export function useTokenBalance(mint?: string) {
   const { connection } = useConnection();
   const { publicKey } = useWallet();
   const [bal, setBal] = useState<number | null>(null);
   const refresh = useCallback(async () => {
     if (!publicKey) return setBal(null);
-    setBal(await tokenBalance(connection, publicKey));
-  }, [connection, publicKey]);
+    setBal(await tokenBalance(connection, publicKey, mint));
+  }, [connection, publicKey, mint]);
   useEffect(() => {
     refresh();
   }, [refresh]);

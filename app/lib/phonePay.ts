@@ -5,7 +5,8 @@
 import "server-only";
 import { Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 import { metaBySlug, type CampaignMeta } from "./catalog";
-import { buildDonateTx, KIND } from "./donateTx";
+import { buildDonateTx, KIND, needsOf } from "./donateTx";
+import { isUsdc } from "./chain";
 import { listOrgs } from "./orgs";
 import { isVerified } from "./orgTypes";
 import { conn, loadRegistry } from "./server";
@@ -37,11 +38,17 @@ export async function phoneTx(slug: string, account: PublicKey, amount: number, 
   const meta = findCampaign(slug);
   if (!meta) throw new Error("Campaign not found.");
   if (!isVerified(await listOrgs(), meta.org)) throw new Error(`${meta.org} is not verified yet, so this campaign takes no donations.`);
-  const [sol, tusd] = await Promise.all([conn.getBalance(account), tokenBalanceOf(conn, account)]);
-  if (sol < 0.003 * LAMPORTS_PER_SOL) throw new Error("Your wallet needs a little devnet SOL for fees. Get test dollars at whitedon.vercel.app first.");
-  if (tusd + 1e-9 < amount) throw new Error(`You have $${tusd.toFixed(2)} in test dollars; this gift needs $${amount}. Use “Get test dollars” on the site first.`);
   const ref = reference ?? Keypair.generate().publicKey;
   const tx = await buildDonateTx(conn, account, [{ campaignId: meta.id, amount }], KIND.gift, ref);
+  const [mint] = [...needsOf(tx).keys()];
+  const [sol, bal] = await Promise.all([conn.getBalance(account), tokenBalanceOf(conn, account, mint)]);
+  if (sol < 0.003 * LAMPORTS_PER_SOL) throw new Error("Your wallet needs a little devnet SOL for fees. Get test dollars at whitedon.vercel.app first.");
+  if (bal + 1e-9 < amount)
+    throw new Error(
+      isUsdc(mint)
+        ? `You have $${bal.toFixed(2)} in devnet USDC; this gift needs $${amount}. Get free test USDC at faucet.circle.com (Solana Devnet).`
+        : `You have $${bal.toFixed(2)} in test dollars; this gift needs $${amount}. Use “Get test dollars” on the site first.`
+    );
   tx.feePayer = account;
   tx.recentBlockhash = (await conn.getLatestBlockhash("confirmed")).blockhash;
   const transaction = tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");

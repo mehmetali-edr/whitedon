@@ -1,5 +1,9 @@
 "use client";
+import RoleGate from "@/components/RoleGate";
 import { useCallback, useState } from "react";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { useSession } from "@/lib/useSession";
+import { signReview } from "@/lib/signReview";
 import Stamp, { type StampData } from "@/components/Stamp";
 import { CAMPAIGNS, SIGNER_ROLES } from "@/lib/catalog";
 import { SUPPLIERS, validVkn } from "@/lib/suppliers";
@@ -19,7 +23,15 @@ import { normItem } from "@/lib/priceRules";
 
 type Toast = { ok: boolean; text: string; sig?: string } | null;
 
-export default function Review() {
+export default function ReviewPage() {
+  return (
+    <RoleGate need="charity-or-signer" title="Invoice review">
+      <Review />
+    </RoleGate>
+  );
+}
+
+function Review() {
   const [stamp, setStamp] = useState<StampData>(null);
   const clearStamp = useCallback(() => setStamp(null), []);
   const { state } = useChain();
@@ -29,8 +41,13 @@ export default function Review() {
   const evidence = useEvidence();
   const orders = useOrders();
 
-  const pending = state?.invoices.filter((i) => i.status === "pending" && !i.withdrawn) ?? [];
-  const done = state?.invoices.filter((i) => i.status !== "pending" || i.withdrawn) ?? [];
+  const { roles } = useSession();
+  const wallet = useWallet();
+  const { connection } = useConnection();
+  // Only the campaigns this wallet runs or signs for.
+  const mine = (i: InvoiceView) => roles.charity.includes(i.campaign) || roles.signer.includes(i.campaign);
+  const pending = state?.invoices.filter((i) => mine(i) && i.status === "pending" && !i.withdrawn) ?? [];
+  const done = state?.invoices.filter((i) => mine(i) && (i.status !== "pending" || i.withdrawn)) ?? [];
 
   async function call(url: string, body: unknown, key: string) {
     setBusy(key);
@@ -62,7 +79,7 @@ export default function Review() {
           <h1 style={{ fontSize: 30 }}>Nothing is paid until it passes here</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
             The AI Auditor prices each invoice against fair-market data and can put a hold on it. A held invoice needs every signer, not just {""}
-            the usual 2 of 3. One veto stops it for good. For this demo the three signer keys are held by the server so you can play each role.
+            the usual 2 of 3. One veto stops it for good. Each signer approves or vetoes in their own wallet; you see the campaigns your signed-in wallet runs or signs for.
           </p>
         </div>
         <button className="btn" onClick={runAuditor} disabled={busy !== null}>
@@ -84,9 +101,18 @@ export default function Review() {
               fd.append("takenAt", String(f.lastModified));
               const j = await call("/api/evidence", fd, inv.pda + "photo");
               if (j) setToast({ ok: true, text: "Delivery photo fingerprinted and signed on Solana by the charity.", sig: j.evidence.anchorTx });
-            }} onSign={async (signer, action) => {
-              const j = await call("/api/sign", { invoice: inv.pda, signer, action }, inv.pda + signer + action);
-              if (j) setStamp({ kind: action === "veto" ? "veto" : j.paid ? "paid" : "approved", amount: usd(inv.amount), line: inv.description, sig: j.sig });
+            }} me={wallet.publicKey?.toBase58() ?? ""} onSign={async (action) => {
+              setBusy(inv.pda + action);
+              setToast(null);
+              try {
+                const j = await signReview(connection, wallet, inv.pda, action);
+                setStamp({ kind: action === "veto" ? "veto" : j.paid ? "paid" : "approved", amount: usd(inv.amount), line: inv.description, sig: j.sig });
+                await refreshChain();
+              } catch (e) {
+                setToast({ ok: false, text: (e as Error).message });
+              } finally {
+                setBusy(null);
+              }
             }} />;
           })}
 
@@ -145,9 +171,10 @@ function EvidenceList({ evidence, inv, busy, onPhoto }: { evidence: Evidence[]; 
   );
 }
 
-function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order }: {
+function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order, me }: {
+  me: string;
   inv: InvoiceView; c: CampaignView; busy: string | null; order?: OrderView;
-  onSign: (signer: number, action: "approve" | "veto") => void;
+  onSign: (action: "approve" | "veto") => void;
   evidence: Evidence[]; onPhoto: (f: File) => void;
 }) {
   const need = requiredApprovals(c, inv);
@@ -207,11 +234,13 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order }: {
               <div><b>{SIGNER_ROLES[i]}</b><div className="mono note">{short(s)}</div></div>
               {ok ? (
                 <span className="chip ok" style={{ justifySelf: "start" }}>Approved</span>
-              ) : (
+              ) : s === me ? (
                 <div className="row">
-                  <button className="btn ok sm" disabled={busy !== null} onClick={() => onSign(i, "approve")}>Approve</button>
-                  <button className="btn danger sm" disabled={busy !== null} onClick={() => onSign(i, "veto")}>Veto</button>
+                  <button className="btn ok sm" disabled={busy !== null} onClick={() => onSign("approve")}>Approve</button>
+                  <button className="btn danger sm" disabled={busy !== null} onClick={() => onSign("veto")}>Veto</button>
                 </div>
+              ) : (
+                <span className="note">Waiting for this signer&apos;s wallet</span>
               )}
             </div>
           );
@@ -223,8 +252,11 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order }: {
 
 function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: object) => void }) {
   const orders = useOrders();
+  const { roles } = useSession();
+  const runs = CAMPAIGNS.filter((m) => roles.charity.includes(m.id));
+  if (!roles.charity.length) return <div className="card pad note">Invoices are posted by the charity that runs the campaign. Your wallet signs; it does not post invoices.</div>;
   const [order, setOrder] = useState("");
-  const [campaign, setCampaign] = useState(1);
+  const [campaign, setCampaign] = useState(() => runs[0]?.id ?? 1);
   const [supplier, setSupplier] = useState(0);
   const [invoiceNo, setInvoiceNo] = useState("");
   const [vkn, setVkn] = useState(SUPPLIERS[0].vkn);
@@ -251,7 +283,7 @@ function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: 
       <label className="grid" style={{ gap: 6 }}>
         <span className="note">Campaign</span>
         <select className="input" value={campaign} onChange={(e) => { setCampaign(Number(e.target.value)); setOrder(""); }}>
-          {CAMPAIGNS.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+          {runs.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
         </select>
       </label>
       <label className="grid" style={{ gap: 6 }}><span className="note">Purchase order</span>

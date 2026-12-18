@@ -1,18 +1,21 @@
 // Fills a fresh store with a small, realistic showcase through the real APIs (every step signed
 // on devnet): four purchase orders in different states and a few in-kind shipments.
 // Run: npx tsx scripts/seed-showcase.mts [baseUrl]
+import { localKey, signInAs } from "./signin.mts";
+import { Connection, Transaction } from "@solana/web3.js";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import sharp from "sharp";
 import { Keypair } from "@solana/web3.js";
 
 const BASE = process.argv[2] ?? "http://localhost:3201";
+const { cookie } = await signInAs(BASE, localKey("org"));
 const step = (c: unknown, m: string, extra?: unknown) => {
   if (!c) throw new Error("FAIL: " + m + " " + JSON.stringify(extra ?? ""));
   console.log("ok  " + m);
 };
 async function post(path: string, body: unknown) {
-  const r = await fetch(BASE + path, { method: "POST", body: body instanceof FormData ? body : JSON.stringify(body) });
+  const r = await fetch(BASE + path, { method: "POST", headers: { cookie }, body: body instanceof FormData ? body : JSON.stringify(body) });
   const j = await r.json();
   return { ok: r.ok, ...j };
 }
@@ -50,8 +53,8 @@ fd.append("file", new Blob([new Uint8Array(await deliveryPhoto("48 hygiene kits 
 fd.append("takenAt", String(Date.now()));
 const Ap = await post("/api/evidence", fd);
 step(Ap.ok, "delivery photo anchored", Ap);
-const s0 = await post("/api/sign", { invoice: Ai.invoice, signer: 0, action: "approve" });
-const s1 = await post("/api/sign", { invoice: Ai.invoice, signer: 1, action: "approve" });
+const s0 = await signAs(0, Ai.invoice);
+const s1 = await signAs(1, Ai.invoice);
 step(s0.ok && s1.ok && s1.paid, "two signers approved, supplier paid", { s0, s1 });
 
 // ---------- 2. Old receipt: library bookshelves ----------
@@ -95,3 +98,17 @@ const p3 = await post("/api/inkind", { action: "pledge", address: addr("donor-4"
 step(p3.ok, `pledge ${p3.shipment?.code}: 25 bags of pet food`, p3);
 
 console.log("seeded", { paid: A.order.id, old: B.order.id, price: C.order.id, open: D.order.id, inkind: [p1.shipment.code, p2.shipment.code, p3.shipment.code] });
+
+/** A signer approves in its own key (built by /api/sign, signed and sent here). */
+async function signAs(i: number, invoice: string) {
+  const k = localKey("signer-" + i);
+  const r = await fetch(BASE + "/api/sign", { method: "POST", body: JSON.stringify({ invoice, signer: k.publicKey.toBase58(), action: "approve" }) });
+  const j = await r.json();
+  if (!r.ok) return { ok: false, ...j };
+  const conn = new Connection("https://api.devnet.solana.com", "confirmed");
+  const tx = Transaction.from(Buffer.from(j.transaction, "base64"));
+  tx.partialSign(k);
+  const sig = await conn.sendRawTransaction(tx.serialize());
+  await conn.confirmTransaction(sig, "confirmed");
+  return { ok: true, sig, paid: j.paid };
+}
