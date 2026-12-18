@@ -32,9 +32,13 @@ const DATA_DIR = process.env.VERCEL ? "/tmp/whitedon-data" : path.resolve(proces
 
 // Demo keys: from the WHITEDON_KEYS env var (JSON {name: secretKeyArray})
 // when hosted, otherwise from ../.keys on the dev machine. Devnet only.
+// WHITEDON_EXTRA_KEYS (same shape) adds keys, e.g. the supplier keys, without editing WHITEDON_KEYS.
 let envKeys: Record<string, number[]> | null | undefined;
 export function loadKey(name: string): Keypair {
-  if (envKeys === undefined) envKeys = process.env.WHITEDON_KEYS ? JSON.parse(process.env.WHITEDON_KEYS) : null;
+  if (envKeys === undefined)
+    envKeys = process.env.WHITEDON_KEYS
+      ? { ...JSON.parse(process.env.WHITEDON_KEYS), ...(process.env.WHITEDON_EXTRA_KEYS ? JSON.parse(process.env.WHITEDON_EXTRA_KEYS) : {}) }
+      : null;
   const secret = envKeys ? envKeys[name] : JSON.parse(fs.readFileSync(path.join(KEYS_DIR, name + ".json"), "utf8"));
   if (!secret) throw new Error(`Missing demo key "${name}"`);
   return Keypair.fromSecretKey(Uint8Array.from(secret));
