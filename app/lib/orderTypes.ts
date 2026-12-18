@@ -31,10 +31,16 @@ export type Order = {
   codeTries?: number;
   invoice?: string;
   invoicedAt?: number;
+  /** Invoices the charity withdrew from this order (the order then takes a corrected one). */
+  withdrawnInvoices?: string[];
   /** Supplier quotes collected before the order (required above the quote threshold). */
   quotes?: Quote[];
   /** Why a quote other than the lowest was picked (shown to the signers). */
   quoteReason?: string;
+  /** One memo with the SHA-256 of the quote list (each quote's file hash and amount). */
+  quotesTx?: string;
+  /** Price comparison when the order was placed (see priceRules.ts). */
+  price?: import("./priceRules").PriceCheck;
   cancel?: { at: number; reason: string; tx: string };
 };
 

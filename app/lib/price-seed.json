@@ -1,0 +1,1355 @@
+{
+ "_note": "DEMO SEED DATA, not real purchases: made-up price points so the price index has history before real invoices exist. Shown as \"seed\" everywhere. Points after 2026-11-20 in Malatya are surge prices after the aftershock.",
+ "points": [
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 20.04,
+   "date": "2026-01-10",
+   "city": "Konya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Children's book",
+   "unit": "piece",
+   "unitPrice": 5.64,
+   "date": "2026-01-10",
+   "city": "Ankara",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 47.74,
+   "date": "2026-01-17",
+   "city": "Izmir",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Insulated kennel",
+   "unit": "piece",
+   "unitPrice": 38.34,
+   "date": "2026-01-20",
+   "city": "Kayseri",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Pet food (15 kg bag)",
+   "unit": "15 kg bag",
+   "unitPrice": 30.71,
+   "date": "2026-01-23",
+   "city": "Kars",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Roof tile bundle",
+   "unit": "piece",
+   "unitPrice": 23.86,
+   "date": "2026-01-24",
+   "city": "Konya",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Roof insulation (m²)",
+   "unit": "m²",
+   "unitPrice": 9.36,
+   "date": "2026-01-27",
+   "city": "Malatya",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Hot meal",
+   "unit": "piece",
+   "unitPrice": 5.64,
+   "date": "2026-02-03",
+   "city": "Konya",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 37.95,
+   "date": "2026-02-03",
+   "city": "Izmir",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Pine / oak sapling",
+   "unit": "piece",
+   "unitPrice": 1.33,
+   "date": "2026-02-07",
+   "city": "Muğla",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Pine / oak sapling",
+   "unit": "piece",
+   "unitPrice": 1.53,
+   "date": "2026-02-09",
+   "city": "Konya",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Monthly student stipend",
+   "unit": "piece",
+   "unitPrice": 134.62,
+   "date": "2026-02-10",
+   "city": "Van",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 34.2,
+   "date": "2026-02-12",
+   "city": "Malatya",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 36.7,
+   "date": "2026-02-16",
+   "city": "Izmir",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Pine / oak sapling",
+   "unit": "piece",
+   "unitPrice": 0.91,
+   "date": "2026-02-16",
+   "city": "Muğla",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Insulated kennel",
+   "unit": "piece",
+   "unitPrice": 34.96,
+   "date": "2026-02-17",
+   "city": "Malatya",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Roof insulation (m²)",
+   "unit": "m²",
+   "unitPrice": 11.58,
+   "date": "2026-02-22",
+   "city": "Muğla",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Hot meal",
+   "unit": "piece",
+   "unitPrice": 4.13,
+   "date": "2026-02-23",
+   "city": "Diyarbakır",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Pine / oak sapling",
+   "unit": "piece",
+   "unitPrice": 0.77,
+   "date": "2026-02-26",
+   "city": "Muğla",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Hot meal",
+   "unit": "piece",
+   "unitPrice": 3.99,
+   "date": "2026-03-02",
+   "city": "Konya",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Roof insulation (m²)",
+   "unit": "m²",
+   "unitPrice": 9.24,
+   "date": "2026-03-12",
+   "city": "Muğla",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Bookshelf (oak)",
+   "unit": "piece",
+   "unitPrice": 116.15,
+   "date": "2026-03-15",
+   "city": "Kayseri",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 189.29,
+   "date": "2026-03-22",
+   "city": "Muğla",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Hot meal",
+   "unit": "piece",
+   "unitPrice": 5.39,
+   "date": "2026-03-23",
+   "city": "Muğla",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 17.51,
+   "date": "2026-03-23",
+   "city": "Van",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 200.57,
+   "date": "2026-03-24",
+   "city": "Konya",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 136.08,
+   "date": "2026-03-27",
+   "city": "Malatya",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 20.87,
+   "date": "2026-03-27",
+   "city": "Van",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Hot meal",
+   "unit": "piece",
+   "unitPrice": 4.49,
+   "date": "2026-03-28",
+   "city": "Ankara",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Roof tile bundle",
+   "unit": "piece",
+   "unitPrice": 19.18,
+   "date": "2026-03-28",
+   "city": "Izmir",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Insulated kennel",
+   "unit": "piece",
+   "unitPrice": 57.51,
+   "date": "2026-03-28",
+   "city": "Van",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Pine / oak sapling",
+   "unit": "piece",
+   "unitPrice": 1.3,
+   "date": "2026-04-18",
+   "city": "Diyarbakır",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Pine / oak sapling",
+   "unit": "piece",
+   "unitPrice": 1.33,
+   "date": "2026-04-23",
+   "city": "Van",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Bookshelf (oak)",
+   "unit": "piece",
+   "unitPrice": 128.3,
+   "date": "2026-04-27",
+   "city": "Muğla",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 19.76,
+   "date": "2026-04-28",
+   "city": "Kayseri",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Insulated kennel",
+   "unit": "piece",
+   "unitPrice": 43.15,
+   "date": "2026-04-29",
+   "city": "Konya",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Bookshelf (oak)",
+   "unit": "piece",
+   "unitPrice": 104.7,
+   "date": "2026-04-30",
+   "city": "Ankara",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Pine / oak sapling",
+   "unit": "piece",
+   "unitPrice": 1.05,
+   "date": "2026-05-10",
+   "city": "Ankara",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Hot meal",
+   "unit": "piece",
+   "unitPrice": 5.08,
+   "date": "2026-05-11",
+   "city": "Van",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Children's book",
+   "unit": "piece",
+   "unitPrice": 6,
+   "date": "2026-05-12",
+   "city": "Diyarbakır",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Insulated kennel",
+   "unit": "piece",
+   "unitPrice": 58.93,
+   "date": "2026-05-14",
+   "city": "Kayseri",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 33.72,
+   "date": "2026-05-19",
+   "city": "Konya",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Hot meal",
+   "unit": "piece",
+   "unitPrice": 3.78,
+   "date": "2026-05-21",
+   "city": "Diyarbakır",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 45.98,
+   "date": "2026-05-21",
+   "city": "Kayseri",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 14.03,
+   "date": "2026-05-22",
+   "city": "Hatay",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Bookshelf (oak)",
+   "unit": "piece",
+   "unitPrice": 134.07,
+   "date": "2026-05-25",
+   "city": "Hatay",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Insulated kennel",
+   "unit": "piece",
+   "unitPrice": 41.87,
+   "date": "2026-06-01",
+   "city": "Konya",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Pet food (15 kg bag)",
+   "unit": "15 kg bag",
+   "unitPrice": 33.18,
+   "date": "2026-06-01",
+   "city": "Diyarbakır",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Roof insulation (m²)",
+   "unit": "m²",
+   "unitPrice": 15.47,
+   "date": "2026-06-04",
+   "city": "Kayseri",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 15.25,
+   "date": "2026-06-08",
+   "city": "Muğla",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Pine / oak sapling",
+   "unit": "piece",
+   "unitPrice": 1.55,
+   "date": "2026-06-11",
+   "city": "Izmir",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Roof insulation (m²)",
+   "unit": "m²",
+   "unitPrice": 9.98,
+   "date": "2026-06-12",
+   "city": "Malatya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 19.1,
+   "date": "2026-06-13",
+   "city": "Kayseri",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Pet food (15 kg bag)",
+   "unit": "15 kg bag",
+   "unitPrice": 33.14,
+   "date": "2026-06-19",
+   "city": "Muğla",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Bookshelf (oak)",
+   "unit": "piece",
+   "unitPrice": 130.9,
+   "date": "2026-06-25",
+   "city": "Van",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 134.19,
+   "date": "2026-07-03",
+   "city": "Kayseri",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Bookshelf (oak)",
+   "unit": "piece",
+   "unitPrice": 150.97,
+   "date": "2026-07-04",
+   "city": "Izmir",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Pine / oak sapling",
+   "unit": "piece",
+   "unitPrice": 0.88,
+   "date": "2026-07-06",
+   "city": "Konya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Pet food (15 kg bag)",
+   "unit": "15 kg bag",
+   "unitPrice": 39.99,
+   "date": "2026-07-08",
+   "city": "Izmir",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Monthly student stipend",
+   "unit": "piece",
+   "unitPrice": 186.08,
+   "date": "2026-07-09",
+   "city": "Ankara",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Pine / oak sapling",
+   "unit": "piece",
+   "unitPrice": 1.27,
+   "date": "2026-07-17",
+   "city": "Kayseri",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Pet food (15 kg bag)",
+   "unit": "15 kg bag",
+   "unitPrice": 35.83,
+   "date": "2026-07-19",
+   "city": "Hatay",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Monthly student stipend",
+   "unit": "piece",
+   "unitPrice": 168.9,
+   "date": "2026-07-22",
+   "city": "Van",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Children's book",
+   "unit": "piece",
+   "unitPrice": 4.9,
+   "date": "2026-07-23",
+   "city": "Van",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Monthly student stipend",
+   "unit": "piece",
+   "unitPrice": 155.4,
+   "date": "2026-07-24",
+   "city": "Muğla",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Hot meal",
+   "unit": "piece",
+   "unitPrice": 4.63,
+   "date": "2026-07-25",
+   "city": "Diyarbakır",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Roof insulation (m²)",
+   "unit": "m²",
+   "unitPrice": 12.45,
+   "date": "2026-07-29",
+   "city": "Diyarbakır",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 18.73,
+   "date": "2026-08-03",
+   "city": "Diyarbakır",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 37.37,
+   "date": "2026-08-07",
+   "city": "Muğla",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 151.3,
+   "date": "2026-08-08",
+   "city": "Konya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Monthly student stipend",
+   "unit": "piece",
+   "unitPrice": 113.64,
+   "date": "2026-08-09",
+   "city": "Kayseri",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Hot meal",
+   "unit": "piece",
+   "unitPrice": 5.48,
+   "date": "2026-08-11",
+   "city": "Ankara",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Children's book",
+   "unit": "piece",
+   "unitPrice": 10.55,
+   "date": "2026-08-12",
+   "city": "Kars",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Roof tile bundle",
+   "unit": "piece",
+   "unitPrice": 21.38,
+   "date": "2026-08-12",
+   "city": "Kayseri",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Pet food (15 kg bag)",
+   "unit": "15 kg bag",
+   "unitPrice": 31.57,
+   "date": "2026-08-12",
+   "city": "Kayseri",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 11.72,
+   "date": "2026-08-14",
+   "city": "Izmir",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Roof tile bundle",
+   "unit": "piece",
+   "unitPrice": 25.3,
+   "date": "2026-08-15",
+   "city": "Diyarbakır",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Roof insulation (m²)",
+   "unit": "m²",
+   "unitPrice": 12.1,
+   "date": "2026-08-15",
+   "city": "Izmir",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Pet food (15 kg bag)",
+   "unit": "15 kg bag",
+   "unitPrice": 39.35,
+   "date": "2026-08-16",
+   "city": "Konya",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Bookshelf (oak)",
+   "unit": "piece",
+   "unitPrice": 152.14,
+   "date": "2026-08-17",
+   "city": "Hatay",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Roof tile bundle",
+   "unit": "piece",
+   "unitPrice": 18.36,
+   "date": "2026-08-21",
+   "city": "Kars",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 17.7,
+   "date": "2026-08-22",
+   "city": "Kars",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Monthly student stipend",
+   "unit": "piece",
+   "unitPrice": 153.74,
+   "date": "2026-08-22",
+   "city": "Konya",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Bookshelf (oak)",
+   "unit": "piece",
+   "unitPrice": 162.68,
+   "date": "2026-08-23",
+   "city": "Van",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Roof tile bundle",
+   "unit": "piece",
+   "unitPrice": 27.39,
+   "date": "2026-08-23",
+   "city": "Van",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 16.31,
+   "date": "2026-08-24",
+   "city": "Ankara",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Monthly student stipend",
+   "unit": "piece",
+   "unitPrice": 151.18,
+   "date": "2026-08-25",
+   "city": "Izmir",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Children's book",
+   "unit": "piece",
+   "unitPrice": 5.62,
+   "date": "2026-08-30",
+   "city": "Ankara",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 16.41,
+   "date": "2026-09-01",
+   "city": "Izmir",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 17.07,
+   "date": "2026-09-01",
+   "city": "Kayseri",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Roof insulation (m²)",
+   "unit": "m²",
+   "unitPrice": 16.7,
+   "date": "2026-09-05",
+   "city": "Kayseri",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Monthly student stipend",
+   "unit": "piece",
+   "unitPrice": 124.84,
+   "date": "2026-09-07",
+   "city": "Van",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Roof insulation (m²)",
+   "unit": "m²",
+   "unitPrice": 10.37,
+   "date": "2026-09-15",
+   "city": "Malatya",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Roof tile bundle",
+   "unit": "piece",
+   "unitPrice": 17.76,
+   "date": "2026-09-16",
+   "city": "Hatay",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Roof tile bundle",
+   "unit": "piece",
+   "unitPrice": 19.37,
+   "date": "2026-09-18",
+   "city": "Hatay",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Pet food (15 kg bag)",
+   "unit": "15 kg bag",
+   "unitPrice": 34.47,
+   "date": "2026-09-19",
+   "city": "Kayseri",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 13.52,
+   "date": "2026-09-20",
+   "city": "Ankara",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Hot meal",
+   "unit": "piece",
+   "unitPrice": 3.07,
+   "date": "2026-09-20",
+   "city": "Muğla",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Insulated kennel",
+   "unit": "piece",
+   "unitPrice": 56.27,
+   "date": "2026-09-21",
+   "city": "Kayseri",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Roof tile bundle",
+   "unit": "piece",
+   "unitPrice": 21.6,
+   "date": "2026-09-22",
+   "city": "Van",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 14.39,
+   "date": "2026-09-26",
+   "city": "Kars",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Monthly student stipend",
+   "unit": "piece",
+   "unitPrice": 164.38,
+   "date": "2026-09-29",
+   "city": "Diyarbakır",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Pet food (15 kg bag)",
+   "unit": "15 kg bag",
+   "unitPrice": 29.61,
+   "date": "2026-10-04",
+   "city": "Van",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Pet food (15 kg bag)",
+   "unit": "15 kg bag",
+   "unitPrice": 40.01,
+   "date": "2026-10-05",
+   "city": "Konya",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Insulated kennel",
+   "unit": "piece",
+   "unitPrice": 34.74,
+   "date": "2026-10-06",
+   "city": "Kayseri",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Insulated kennel",
+   "unit": "piece",
+   "unitPrice": 52.49,
+   "date": "2026-10-06",
+   "city": "Muğla",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Children's book",
+   "unit": "piece",
+   "unitPrice": 6.53,
+   "date": "2026-10-07",
+   "city": "Izmir",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Children's book",
+   "unit": "piece",
+   "unitPrice": 5.54,
+   "date": "2026-10-08",
+   "city": "Ankara",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 139.47,
+   "date": "2026-10-14",
+   "city": "Muğla",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 33.24,
+   "date": "2026-10-15",
+   "city": "Kars",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Children's book",
+   "unit": "piece",
+   "unitPrice": 10.06,
+   "date": "2026-10-15",
+   "city": "Ankara",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 145.05,
+   "date": "2026-10-16",
+   "city": "Hatay",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 190.89,
+   "date": "2026-10-18",
+   "city": "Konya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 19.92,
+   "date": "2026-10-19",
+   "city": "Ankara",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 180.95,
+   "date": "2026-10-20",
+   "city": "Hatay",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Bookshelf (oak)",
+   "unit": "piece",
+   "unitPrice": 156.61,
+   "date": "2026-10-20",
+   "city": "Izmir",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 15.38,
+   "date": "2026-10-21",
+   "city": "Izmir",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 18.95,
+   "date": "2026-10-22",
+   "city": "Kars",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 200.77,
+   "date": "2026-10-22",
+   "city": "Van",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 17.81,
+   "date": "2026-10-23",
+   "city": "Izmir",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Roof insulation (m²)",
+   "unit": "m²",
+   "unitPrice": 15.96,
+   "date": "2026-10-28",
+   "city": "Hatay",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 36.34,
+   "date": "2026-10-30",
+   "city": "Kars",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Children's book",
+   "unit": "piece",
+   "unitPrice": 9.28,
+   "date": "2026-10-30",
+   "city": "Kars",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Roof tile bundle",
+   "unit": "piece",
+   "unitPrice": 17.18,
+   "date": "2026-11-01",
+   "city": "Malatya",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Children's book",
+   "unit": "piece",
+   "unitPrice": 8.31,
+   "date": "2026-11-02",
+   "city": "Diyarbakır",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Bookshelf (oak)",
+   "unit": "piece",
+   "unitPrice": 156.67,
+   "date": "2026-11-04",
+   "city": "Izmir",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Monthly student stipend",
+   "unit": "piece",
+   "unitPrice": 133.25,
+   "date": "2026-11-05",
+   "city": "Hatay",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 35.55,
+   "date": "2026-11-08",
+   "city": "Hatay",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 23.64,
+   "date": "2026-11-11",
+   "city": "Izmir",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Insulated kennel",
+   "unit": "piece",
+   "unitPrice": 39.25,
+   "date": "2026-11-13",
+   "city": "Izmir",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 63.89,
+   "date": "2026-11-22",
+   "city": "Malatya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 23.86,
+   "date": "2026-11-23",
+   "city": "Malatya",
+   "org": "Seed charity B",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 277.06,
+   "date": "2026-11-24",
+   "city": "Malatya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 69.32,
+   "date": "2026-11-27",
+   "city": "Malatya",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 24.64,
+   "date": "2026-11-28",
+   "city": "Malatya",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 28.41,
+   "date": "2026-11-29",
+   "city": "Malatya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 62.84,
+   "date": "2026-12-01",
+   "city": "Malatya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 23.17,
+   "date": "2026-12-02",
+   "city": "Malatya",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 70.06,
+   "date": "2026-12-03",
+   "city": "Malatya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 26.1,
+   "date": "2026-12-07",
+   "city": "Malatya",
+   "org": "Seed charity C",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 27.88,
+   "date": "2026-12-07",
+   "city": "Malatya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 275.95,
+   "date": "2026-12-08",
+   "city": "Malatya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Thermal blanket",
+   "unit": "piece",
+   "unitPrice": 25.91,
+   "date": "2026-12-09",
+   "city": "Malatya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 259.17,
+   "date": "2026-12-09",
+   "city": "Malatya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 27.25,
+   "date": "2026-12-09",
+   "city": "Malatya",
+   "org": "Seed charity A",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 29.71,
+   "date": "2026-12-10",
+   "city": "Malatya",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Food parcel (family, 1 week)",
+   "unit": "piece",
+   "unitPrice": 64.14,
+   "date": "2026-12-10",
+   "city": "Malatya",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 274.61,
+   "date": "2026-12-13",
+   "city": "Malatya",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Hygiene kit",
+   "unit": "piece",
+   "unitPrice": 29.05,
+   "date": "2026-12-13",
+   "city": "Malatya",
+   "org": "Seed charity D",
+   "source": "seed"
+  },
+  {
+   "item": "Family tent (4-person)",
+   "unit": "piece",
+   "unitPrice": 270.51,
+   "date": "2026-12-14",
+   "city": "Malatya",
+   "org": "Seed charity B",
+   "source": "seed"
+  }
+ ]
+}

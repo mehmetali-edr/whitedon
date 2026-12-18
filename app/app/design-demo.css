@@ -226,3 +226,11 @@ details.audit-more[open] summary { margin-bottom: 8px; }
 a.wm-item { display: block; text-decoration: none; }
 .signer-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
 .signer-card .chip.mine { position: absolute; top: 10px; right: 10px; font-size: 11px; }
+.price-compare { font-size: 13.5px; }
+.price-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.price-table th { text-align: left; font-weight: 600; padding: 4px 10px 4px 0; white-space: nowrap; vertical-align: top; width: 1%; }
+.price-table td { padding: 4px 0; }
+.price-table tr + tr { border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.verdict.warn { background: color-mix(in srgb, #e0a326 14%, transparent); border-color: color-mix(in srgb, #e0a326 40%, transparent); }
+.quote-row { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr auto; gap: 6px; align-items: center; }
+@media (max-width: 760px) { .quote-row { grid-template-columns: 1fr 1fr; } }

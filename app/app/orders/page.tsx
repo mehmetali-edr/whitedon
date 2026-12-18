@@ -12,6 +12,9 @@ import { STATUS_TEXT, unitOf } from "@/lib/orderTypes";
 import { OrderSteps } from "@/components/OrderSteps";
 import { orderPost, useOrders, type OrderView } from "@/lib/useOrders";
 import { TxLink, ago, campaignName } from "@/components/Bits";
+import PriceCompare from "@/components/PriceCompare";
+import { QUOTE_THRESHOLD, MIN_QUOTES, quoteChecks } from "@/lib/priceRules";
+import { sha256File } from "@/lib/memo";
 
 export default function Orders() {
   const orders = useOrders();
@@ -109,9 +112,21 @@ function OrderCard({ o }: { o: OrderView }) {
       <div className="row wrap note" style={{ gap: 12 }}>
         <span>Order hash on Solana: <TxLink sig={o.anchorTx} label="po memo" /></span>
         {o.confirm && <span>Supplier confirmed {o.confirm.by === "wallet" ? "with its wallet" : o.confirm.by === "code" ? "with the one-time code" : "(demo key)"}: <TxLink sig={o.confirm.tx} label="confirm memo" /></span>}
-        {o.invoice && <Link className="x" href={`/track/${o.invoice}`}>Invoice timeline →</Link>}
+        {o.invoice && <Link className="x" href={`/ledger?q=${o.invoice}`}>Invoice on the ledger →</Link>}
         {!o.confirm && o.status === "open" && <Link className="x" href={`/supplier/${o.id}`}>Supplier page →</Link>}
       </div>
+      {o.price && o.price.level !== "unknown" && (
+        <div className={`note`} style={{ color: o.price.level === "hold" ? "var(--bad)" : o.price.level === "flag" ? "var(--warn)" : undefined }}>
+          💹 At order time: {o.price.reason}
+        </div>
+      )}
+      {o.quotes?.length ? (
+        <div className="note">
+          {o.quotes.length} quote(s): {[...o.quotes].sort((a, b) => a.amount - b.amount).map((q) => `${q.supplierName.split(" ")[0]} ${usd(q.amount)}`).join(" · ")}
+          {o.quoteReason && <> · <b>Why not the lowest:</b> {o.quoteReason}</>}
+          {o.quotesTx && <> · <TxLink sig={o.quotesTx} label="quotes memo" /></>}
+        </div>
+      ) : null}
       {o.invoiceView && (
         <div className="note">
           Invoice {usd(o.invoiceView.amount, 2)} · AI risk {o.invoiceView.aiScore}/100{o.invoiceView.aiHeld ? " · HELD" : ""} · {o.invoiceView.approvals} approval(s)
@@ -143,13 +158,22 @@ function NewOrder({ onMade }: { onMade: (m: { order: OrderView; code: string }) 
   const [unitPrice, setUnitPrice] = useState(18);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [quotes, setQuotes] = useState<{ supplier: number; amount: number | ""; name?: string; sha256?: string }[]>([]);
+  const [reason, setReason] = useState("");
   const unit = unitOf(item);
+  const total = Math.round(qty * unitPrice * 100) / 100;
+  const needQuotes = total > QUOTE_THRESHOLD;
+  const qIn = quotes.map((q) => ({ ...q, amount: Number(q.amount) || 0 }));
+  const qc = quoteChecks(total, supplier, qIn, reason);
+  const setQ = (i: number, p: Partial<(typeof quotes)[number]>) => setQuotes(quotes.map((q, j) => (j === i ? { ...q, ...p } : q)));
+  const addQuote = () =>
+    setQuotes([...quotes, { supplier: quotes.length === 0 ? supplier : (supplier + quotes.length) % SUPPLIERS.length, amount: quotes.length === 0 ? total : "" }]);
 
   async function place() {
     setBusy(true);
     setErr(null);
     try {
-      const j = await orderPost<{ order: OrderView; code: string }>({ action: "create", campaign, supplier, line: { item, unit, qty, unitPrice } });
+      const j = await orderPost<{ order: OrderView; code: string }>({ action: "create", campaign, supplier, line: { item, unit, qty, unitPrice }, quotes: quotes.length ? qIn : undefined, quoteReason: reason });
       onMade(j);
     } catch (e) {
       setErr((e as Error).message);
@@ -181,7 +205,38 @@ function NewOrder({ onMade }: { onMade: (m: { order: OrderView; code: string }) 
           <input className="input" type="number" min={0.01} step={0.01} value={unitPrice} onChange={(e) => setUnitPrice(Number(e.target.value))} /></label>
       </div>
       <div className="row between"><span className="note">Total</span><b>{usd(qty * unitPrice, 2)}</b></div>
-      <button className="btn" disabled={busy} onClick={place}>{busy ? "Signing the order on Solana…" : "Place the order"}</button>
+      <PriceCompare item={item} unit={unit} unitPrice={unitPrice} campaign={campaign} compact />
+      {(needQuotes || quotes.length > 0) && (
+        <div className="grid" style={{ gap: 8 }}>
+          <b style={{ fontSize: 14 }}>
+            Supplier quotes {needQuotes ? `(required above $${QUOTE_THRESHOLD.toLocaleString("en-US")}: at least ${MIN_QUOTES})` : "(optional)"}
+          </b>
+          {quotes.map((q, i) => (
+            <div key={i} className="quote-row">
+              <select className="input" value={q.supplier} onChange={(e) => setQ(i, { supplier: Number(e.target.value) })}>
+                {SUPPLIERS.map((s, k) => <option key={s.key} value={k}>{s.name}</option>)}
+              </select>
+              <input className="input" type="number" min={0} step={0.01} placeholder="Quote total $" value={q.amount} onChange={(e) => setQ(i, { amount: e.target.value === "" ? "" : Number(e.target.value) })} />
+              <label className="btn ghost sm" style={{ cursor: "pointer" }} title={q.sha256}>
+                {q.sha256 ? `✓ ${q.name?.slice(0, 14)}` : "Quote file"}
+                <input type="file" accept="application/pdf,image/*" style={{ display: "none" }} onChange={async (e) => { const f = e.target.files?.[0]; if (f) setQ(i, { name: f.name, sha256: await sha256File(f) }); }} />
+              </label>
+              <button className="chip" aria-label="Remove quote" onClick={() => setQuotes(quotes.filter((_, j) => j !== i))}>✕</button>
+            </div>
+          ))}
+          {quotes.length < 3 && <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={addQuote}>＋ Add a quote</button>}
+          {quotes.some((q) => q.supplier === supplier) && !qc.chosenIsLowest && (
+            <label className="grid" style={{ gap: 4 }}>
+              <span className="note">The chosen supplier is not the lowest quote. Why? (the signers see this)</span>
+              <textarea className="input" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. The lowest bidder can deliver only in 3 weeks; families need tents this week." />
+            </label>
+          )}
+          {qc.needed && qc.errors.length > 0 && <div className="note" style={{ color: "var(--warn)" }}>{qc.errors.join(" ")}</div>}
+          <div className="note" style={{ fontSize: 12 }}>Only the files&apos; SHA-256 fingerprints are kept; they go on Solana in one memo with the order.</div>
+        </div>
+      )}
+      {!needQuotes && quotes.length === 0 && <button className="chip" style={{ justifySelf: "start" }} onClick={addQuote}>＋ Add supplier quotes</button>}
+      <button className="btn" disabled={busy || (needQuotes && !qc.ok)} onClick={place}>{busy ? "Signing the order on Solana…" : "Place the order"}</button>
       {err && <div className="verdict hold">{err}</div>}
       <Link className="note x" href="/review">Then submit the supplier&apos;s invoice against it →</Link>
     </aside>

@@ -1,5 +1,5 @@
 import { getState } from "@/lib/server";
-import { ruleAudit } from "@/lib/auditor";
+import { invoicePrice, ruleAudit } from "@/lib/auditor";
 import { listWithdrawn } from "@/lib/withdraw";
 import { listMetas } from "@/lib/invoiceMeta";
 import { listOrders } from "@/lib/orders";
@@ -19,7 +19,7 @@ export async function GET() {
       if (inv.note || !inv.audited) return inv;
       const c = state.campaigns.find((x) => x.id === inv.campaign);
       if (!c) return inv;
-      const r = ruleAudit(inv, c, state, metas, orders);
+      const r = ruleAudit(inv, c, state, metas, orders, invoicePrice(inv, state, orders));
       const over = r.ref && r.line && r.line.unit > r.ref.max ? Math.round((r.line.unit / r.ref.max - 1) * 100) : 0;
       return {
         ...inv,

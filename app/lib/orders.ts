@@ -8,7 +8,9 @@ import { createHash, randomInt } from "node:crypto";
 import { metaById } from "./catalog";
 import { memoText } from "./memo";
 import { anchorAs, checkWalletMemo } from "./memoServer";
-import { keys, loadKey } from "./server";
+import { getState, keys, loadKey } from "./server";
+import { buildPoints, checkPrice } from "./priceIndex";
+import { quoteChecks } from "./priceRules";
 import { store, update } from "./store";
 import { SUPPLIERS } from "./suppliers";
 import { orderRecord, type Order, type OrderLine, type Quote } from "./orderTypes";
@@ -32,7 +34,7 @@ function newId(taken: Record<string, Order>) {
   return id;
 }
 
-export type NewOrder = { campaign: number; supplier: number; line: OrderLine; quotes?: Quote[]; quoteReason?: string; extra?: Partial<Order> };
+export type NewOrder = { campaign: number; supplier: number; line: OrderLine; quotes?: Quote[]; quoteReason?: string };
 
 /** Places an order: anchors its record's hash with the charity key and returns the one-time code (shown once). */
 export async function createOrder(b: NewOrder) {
@@ -48,11 +50,22 @@ export async function createOrder(b: NewOrder) {
   const all = await listOrders();
   const id = newId(all);
   const total = Math.round(qty * unitPrice * 100) / 100;
+  // Quotes: above the threshold, 2+ suppliers with files; a non-lowest pick needs a reason.
+  const quotes: Quote[] = (Array.isArray(b.quotes) ? b.quotes : []).slice(0, 5).map((q) => {
+    const s = SUPPLIERS[Number(q.supplier)];
+    return { supplier: Number(q.supplier), supplierName: s?.name ?? "Unknown supplier", amount: Math.round(Number(q.amount) * 100) / 100, name: q.name ? String(q.name).slice(0, 80) : undefined, sha256: /^[0-9a-f]{64}$/.test(String(q.sha256 ?? "")) ? String(q.sha256) : undefined };
+  }).filter((q) => SUPPLIERS[q.supplier] && q.amount > 0);
+  const qc = quoteChecks(total, Number(b.supplier), quotes, b.quoteReason ?? "");
+  if (!qc.ok) throw new Error(qc.errors.join(" "));
+  // Price comparison with the platform's index (or the pre-disaster baseline).
+  const points = buildPoints(await getState().catch(() => null), Object.values(all));
+  const price = checkPrice(points, item, unit, unitPrice, meta.id);
   const date = new Date().toISOString().slice(0, 10);
   const base = { id, campaign: meta.id, supplierKey: sup.key, vkn: sup.vkn, line: { item, unit, qty, unitPrice }, total, date };
   const record = orderRecord(base);
   const hash = sha(record);
   const anchorTx = await anchorAs(keys.org, memoText("po", hash, id));
+  const quotesTx = quotes.length ? await anchorAs(keys.org, memoText("quotes", sha(quotes.map((q) => `${q.supplier}:${q.amount}:${q.sha256 ?? ""}`).join("|")), id)) : undefined;
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const order: Order = {
     ...base,
@@ -65,9 +78,10 @@ export async function createOrder(b: NewOrder) {
     status: "open",
     codeHash: codeHash(id, code),
     codeTries: 0,
-    quotes: b.quotes?.length ? b.quotes : undefined,
-    quoteReason: b.quoteReason?.trim() || undefined,
-    ...b.extra,
+    quotes: quotes.length ? quotes : undefined,
+    quoteReason: quotes.length && !qc.chosenIsLowest ? b.quoteReason?.trim().slice(0, 500) || undefined : undefined,
+    quotesTx,
+    price,
   };
   await put(order);
   return { order, code };

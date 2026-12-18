@@ -27,6 +27,7 @@ const NAV = [
   { group: "Trust", href: "/ledger", label: "Open ledger", icon: IconLedger, tab: "Ledger" },
   { group: "Trust", href: "/review", label: "Invoice review", icon: IconShield },
   { group: "Trust", href: "/verify", label: "Verify a file", icon: IconFileCheck },
+  { group: "Trust", href: "/prices", label: "Price index", icon: IconCart },
   { group: "Trust", href: "/signers", label: "Signer panel", icon: IconPen },
   { group: "Organisers", href: "/org", label: "Charity panel", icon: IconBuilding },
   { group: "Organisers", href: "/orders", label: "Purchase orders", icon: IconCart },

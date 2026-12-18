@@ -13,6 +13,9 @@ import { sha256File } from "@/lib/memo";
 import type { Evidence } from "@/lib/evidence";
 import { useOrders, refreshOrders, type OrderView } from "@/lib/useOrders";
 import Link from "next/link";
+import PriceCompare from "@/components/PriceCompare";
+import { unitOf } from "@/lib/orderTypes";
+import { normItem } from "@/lib/priceRules";
 
 type Toast = { ok: boolean; text: string; sig?: string } | null;
 
@@ -149,6 +152,8 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order }: {
 }) {
   const need = requiredApprovals(c, inv);
   const n = inv.note;
+  const m = inv.description.match(/^\s*([\d,.]+)\s*[×x]\s*(.+?)\s*@\s*\$?([\d,.]+)/i);
+  const line = m ? { item: m[2], unit: Number(m[3].replace(/,/g, "")) } : null;
   const cls = !inv.audited ? "wait" : inv.aiHeld ? "hold" : "fair";
   return (
     <div className="card inv">
@@ -169,6 +174,10 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order }: {
         </div>
       ) : <div className="note">No purchase order linked.</div>}
       <EvidenceList evidence={evidence} inv={inv} busy={busy} onPhoto={onPhoto} />
+      {line && (
+        <PriceCompare item={line.item} unit={order?.line.unit ?? unitOf(normItem(line.item))} unitPrice={line.unit} campaign={inv.campaign}
+          quotes={order?.quotes} quoteReason={order?.quoteReason} quotesTx={order?.quotesTx} chosen={order?.supplier} />
+      )}
 
       <div className={`verdict ${cls}`}>
         {!inv.audited ? (

@@ -41,7 +41,7 @@ export async function POST(req: Request) {
   try {
     switch (b.action) {
       case "create": {
-        const { order, code } = await createOrder({ campaign: Number(b.campaign), supplier: Number(b.supplier), line: b.line ?? {} });
+        const { order, code } = await createOrder({ campaign: Number(b.campaign), supplier: Number(b.supplier), line: b.line ?? {}, quotes: b.quotes, quoteReason: b.quoteReason });
         return Response.json({ order: publicOrder(order), code });
       }
       case "confirm-wallet":

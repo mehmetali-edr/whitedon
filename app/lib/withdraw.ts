@@ -32,5 +32,15 @@ export async function withdrawInvoice(pda: string, reasonIn: string) {
   await update<{ invoice: string; withdrawn?: Withdrawal }[]>("evidence", [], (l) => {
     for (const e of l) if (e.invoice === pda && !e.withdrawn) e.withdrawn = w;
   });
+  // A purchase order whose invoice was withdrawn is open again for a corrected invoice.
+  await update<Record<string, { invoice?: string; invoicedAt?: number; status: string; confirm?: unknown; withdrawnInvoices?: string[] }>>("orders", {}, (all) => {
+    for (const o of Object.values(all))
+      if (o.invoice === pda) {
+        o.withdrawnInvoices = [...(o.withdrawnInvoices ?? []), pda];
+        o.invoice = undefined;
+        o.invoicedAt = undefined;
+        o.status = o.confirm ? "confirmed" : "open";
+      }
+  });
   return w;
 }

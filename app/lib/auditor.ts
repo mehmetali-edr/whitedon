@@ -17,6 +17,9 @@ import { usd, type AuditNote, type CampaignView, type ChainState, type InvoiceVi
 import { keys, programAs, saveAuditNote, sendTx } from "./server";
 import { crossChecks, orderChecks, type MatchOrder } from "./auditRules";
 import { listOrders } from "./orders";
+import { buildPoints, checkPrice } from "./priceIndex";
+import { normItem, pricePoints, type PriceCheck } from "./priceRules";
+import { unitOf, type Order } from "./orderTypes";
 import type { InvoiceMeta } from "./suppliers";
 import { listMetas, saveMeta } from "./invoiceMeta";
 import { aiFindings, readInvoice } from "./aiReader";
@@ -34,7 +37,15 @@ function priceFor(item: string) {
 }
 
 /** Deterministic checks. Cheap, explainable, always on. */
-export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, metas: Record<string, InvoiceMeta> = {}, orders: MatchOrder[] = []) {
+/** Price-index check for an invoice line (unit from its purchase order, else the catalogue). */
+export function invoicePrice(inv: InvoiceView, state: ChainState, orders: Order[]): PriceCheck | null {
+  const line = parseLine(inv.description);
+  if (!line) return null;
+  const po = orders.find((o) => o.invoice === inv.pda);
+  return checkPrice(buildPoints(state, orders), line.item, po?.line.unit ?? unitOf(normItem(line.item)), line.unit, inv.campaign, inv.time * 1000);
+}
+
+export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, metas: Record<string, InvoiceMeta> = {}, orders: MatchOrder[] = [], price: PriceCheck | null = null) {
   const reasons: string[] = [];
   let score = 5;
   const line = parseLine(inv.description);
@@ -77,10 +88,14 @@ export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, 
     reasons.push(`Invoice would use ${Math.round((inv.amount / c.raised) * 100)}% of everything raised.`);
   }
 
+  // The platform's own price index (pre-disaster baseline in a surge): > 20% flag, > 50% hold.
+  const priceFinding = price && price.level !== "unknown" ? { id: "price-index", points: pricePoints(price), reason: `Price index: ${price.reason}` } : null;
+
   // Splitting, duplicate billing, reused invoice number / ETTN, tax number and date.
   const cross = crossChecks(inv, state.invoices, metas, inv.time + 60);
   // Purchase-order matching (invoices entered through the form, which carry details).
   if (metas[inv.pda]) cross.push(...orderChecks(inv, metas[inv.pda], orders));
+  if (priceFinding) cross.push(priceFinding);
   for (const f of cross) {
     score += f.points;
     reasons.push(f.reason);
@@ -145,7 +160,7 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { 
   if (!c) throw new Error("campaign not found");
   const metas = await listMetas().catch(() => ({}) as Awaited<ReturnType<typeof listMetas>>);
   const orders = Object.values(await listOrders().catch(() => ({})));
-  const rules = ruleAudit(inv, c, state, metas, orders);
+  const rules = ruleAudit(inv, c, state, metas, orders, invoicePrice(inv, state, orders));
   // The AI reader reads the invoice file itself (Gemini, when a key is set), in parallel with the verdict.
   const recent = state.invoices.filter((o) => o.campaign === c.id && o.pda !== inv.pda).slice(0, 8).map((o) => `${o.description} = ${usd(o.amount)} (${o.status})`);
   const reading = doc
@@ -156,7 +171,7 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { 
     hold: rules.hold,
     verdict: rules.hold
       ? rules.hard[0]
-        ? `${rules.hard[0]} Held until every signer approves.`
+        ? `${rules.hard[0]}${/Held until/.test(rules.hard[0]) ? "" : " Held until every signer approves."}`
         : rules.ref && rules.line && rules.line.unit > rules.ref.max
         ? `${rules.ref.name} is priced ${Math.round((rules.line.unit / rules.ref.max - 1) * 100)}% above market. Held until every signer approves.`
         : "This invoice needs a closer look. Held until every signer approves."
