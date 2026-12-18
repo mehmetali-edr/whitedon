@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { addDeliveryPhoto, listEvidence } from "@/lib/evidence";
 import { getState } from "@/lib/server";
 import { limited } from "@/lib/ratelimit";
+import { listMetas } from "@/lib/invoiceMeta";
+import { getOrder } from "@/lib/orders";
 
 export const dynamic = "force-dynamic";
 const MAX = 8 * 1024 * 1024;
@@ -30,7 +32,14 @@ export async function POST(req: Request) {
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     const claimed = String(fd.get("sha256") ?? "");
     if (claimed && claimed !== sha256) return Response.json({ error: "The file changed on the way: the hash from your browser does not match. Nothing was recorded." }, { status: 400 });
-    const ev = await addDeliveryPhoto({ campaign: inv.campaign, invoice, stage: inv.status === "paid" ? "after" : "before", name: file.name, mime: file.type, size: file.size, sha256 });
+    // When the photo was taken (the file's timestamp). For a purchase order it can't predate the order.
+    const t = Number(fd.get("takenAt"));
+    const takenAt = t > 0 && t <= Date.now() + 5 * 60_000 ? t : undefined;
+    const orderId = (await listMetas().catch(() => ({} as Record<string, { order?: string }>)))[invoice]?.order;
+    const order = orderId ? await getOrder(orderId) : undefined;
+    if (order && takenAt && takenAt < order.createdAt)
+      return Response.json({ error: `This photo was taken ${new Date(takenAt).toISOString().slice(0, 16).replace("T", " ")} UTC, before order ${order.id} was placed. Take a photo of this delivery.` }, { status: 400 });
+    const ev = await addDeliveryPhoto({ campaign: inv.campaign, invoice, stage: inv.status === "paid" ? "after" : "before", name: file.name, mime: file.type, size: file.size, sha256, takenAt });
     return Response.json({ evidence: ev });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 400 });

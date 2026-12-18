@@ -9,6 +9,7 @@ import { metaById, SIGNER_ROLES } from "./catalog";
 import { KIND_LABEL } from "./faith";
 import { conn, getState } from "./server";
 import { listEvidence } from "./evidence";
+import { listOrders } from "./orders";
 
 export type Step = {
   kind: "donation" | "vault" | "invoice" | "photo" | "approved" | "released" | "vetoed" | "held" | "waiting";
@@ -75,6 +76,7 @@ export async function track(ref: string): Promise<Track | null> {
   }
   if (!found.length) return null;
   const evidence = await listEvidence().catch(() => []);
+  const orders = Object.values(await listOrders().catch(() => ({})));
 
   const parts: Track["parts"] = [];
   for (const d of found) {
@@ -101,6 +103,16 @@ export async function track(ref: string): Promise<Track | null> {
       const n = inv.description;
       const ev = evidence.filter((e) => e.invoice === inv.pda && !e.withdrawn);
       const file = ev.find((e) => e.kind === "invoice");
+      const po = orders.find((o) => o.invoice === inv.pda);
+      if (po)
+        steps.push({
+          kind: "invoice",
+          title: `Purchase order ${po.id} placed before buying (${po.date}), confirmed by the supplier${po.confirm?.by === "code" ? " with a one-time code" : ""}`,
+          detail: `${po.line.qty} × ${po.line.item} @ ${usd(po.line.unitPrice)} · order hash ${po.hash.slice(0, 12)}… signed by the charity`,
+          tx: po.anchorTx,
+          at: Math.floor(po.createdAt / 1000),
+          tone: "ok",
+        });
       steps.push({
         kind: "invoice",
         title: `Invoice: ${n} (${usd(inv.amount)} to ${supplierName(inv.payee)})`,

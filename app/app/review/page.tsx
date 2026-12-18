@@ -11,6 +11,8 @@ import { refreshEvidence, useEvidence } from "@/lib/useEvidence";
 import { explorer } from "@/lib/chain";
 import { sha256File } from "@/lib/memo";
 import type { Evidence } from "@/lib/evidence";
+import { useOrders, refreshOrders, type OrderView } from "@/lib/useOrders";
+import Link from "next/link";
 
 type Toast = { ok: boolean; text: string; sig?: string } | null;
 
@@ -22,6 +24,7 @@ export default function Review() {
   const [busy, setBusy] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
   const evidence = useEvidence();
+  const orders = useOrders();
 
   const pending = state?.invoices.filter((i) => i.status === "pending" && !i.withdrawn) ?? [];
   const done = state?.invoices.filter((i) => i.status !== "pending" || i.withdrawn) ?? [];
@@ -33,7 +36,7 @@ export default function Review() {
       const r = await fetch(url, { method: "POST", body: body instanceof FormData ? body : JSON.stringify(body) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Request failed");
-      await Promise.all([refreshChain(), refreshEvidence()]);
+      await Promise.all([refreshChain(), refreshEvidence(), refreshOrders()]);
       return j;
     } catch (e) {
       setToast({ ok: false, text: (e as Error).message });
@@ -70,11 +73,12 @@ export default function Review() {
           {!state && <div className="card pad note">Reading the chain…</div>}
           {pending.map((inv) => {
             const c = state!.campaigns.find((x) => x.id === inv.campaign)!;
-            return <InvoiceCard key={inv.pda} inv={inv} c={c} busy={busy} evidence={(evidence ?? []).filter((e) => e.invoice === inv.pda)} onPhoto={async (f) => {
+            return <InvoiceCard key={inv.pda} inv={inv} c={c} busy={busy} order={orders?.find((o) => o.invoice === inv.pda)} evidence={(evidence ?? []).filter((e) => e.invoice === inv.pda)} onPhoto={async (f) => {
               const fd = new FormData();
               fd.append("invoice", inv.pda);
               fd.append("file", f);
               fd.append("sha256", await sha256File(f));
+              fd.append("takenAt", String(f.lastModified));
               const j = await call("/api/evidence", fd, inv.pda + "photo");
               if (j) setToast({ ok: true, text: "Delivery photo fingerprinted and signed on Solana by the charity.", sig: j.evidence.anchorTx });
             }} onSign={async (signer, action) => {
@@ -138,8 +142,8 @@ function EvidenceList({ evidence, inv, busy, onPhoto }: { evidence: Evidence[]; 
   );
 }
 
-function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto }: {
-  inv: InvoiceView; c: CampaignView; busy: string | null;
+function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order }: {
+  inv: InvoiceView; c: CampaignView; busy: string | null; order?: OrderView;
   onSign: (signer: number, action: "approve" | "veto") => void;
   evidence: Evidence[]; onPhoto: (f: File) => void;
 }) {
@@ -156,6 +160,14 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto }: {
         </div>
         <StatusChip inv={inv} required={need} />
       </div>
+      {order ? (
+        <div className="note order-line">
+          🧾 Matched to purchase order <Link className="x mono" href={`/supplier/${order.id}`}>{order.id}</Link> ({order.line.qty} × {order.line.item} @ {usd(order.line.unitPrice, 2)}, placed {order.date})
+          {order.confirm ? " · supplier confirmed ✓" : " · supplier has not confirmed"}
+          {" · pays "}<b>{order.supplierName}</b> directly
+          {!evidence.some((e) => e.kind === "delivery" && !e.withdrawn) && <b style={{ color: "var(--warn)" }}> · add the delivery photo before approving</b>}
+        </div>
+      ) : <div className="note">No purchase order linked.</div>}
       <EvidenceList evidence={evidence} inv={inv} busy={busy} onPhoto={onPhoto} />
 
       <div className={`verdict ${cls}`}>
@@ -201,6 +213,8 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto }: {
 }
 
 function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: object) => void }) {
+  const orders = useOrders();
+  const [order, setOrder] = useState("");
   const [campaign, setCampaign] = useState(1);
   const [supplier, setSupplier] = useState(0);
   const [invoiceNo, setInvoiceNo] = useState("");
@@ -213,7 +227,7 @@ function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: 
   const [file, setFile] = useState<File | null>(null);
   const [sha, setSha] = useState("");
   async function submit() {
-    const fields = { campaign, qty, item, unit, supplier, invoiceNo, vkn, date, ettn };
+    const fields = { campaign, qty, item, unit, supplier, invoiceNo, vkn, date, ettn, order };
     if (!file) return onSubmit(fields);
     const fd = new FormData();
     Object.entries(fields).forEach(([k, v]) => fd.append(k, String(v)));
@@ -227,10 +241,22 @@ function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: 
       <div className="note">Acting as the campaign organiser. The AI Auditor reviews it the moment it lands on chain.</div>
       <label className="grid" style={{ gap: 6 }}>
         <span className="note">Campaign</span>
-        <select className="input" value={campaign} onChange={(e) => setCampaign(Number(e.target.value))}>
+        <select className="input" value={campaign} onChange={(e) => { setCampaign(Number(e.target.value)); setOrder(""); }}>
           {CAMPAIGNS.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
         </select>
       </label>
+      <label className="grid" style={{ gap: 6 }}><span className="note">Purchase order</span>
+        <select className="input" value={order} onChange={(e) => {
+          const o = orders?.find((x) => x.id === e.target.value);
+          setOrder(e.target.value);
+          if (o) { setSupplier(o.supplier); setVkn(o.vkn); setQty(o.line.qty); setItem(o.line.item); setUnit(o.line.unitPrice); }
+        }}>
+          <option value="">No order (the auditor flags it)</option>
+          {(orders ?? []).filter((o) => o.campaign === campaign && !o.invoice && o.status !== "cancelled").map((o) => (
+            <option key={o.id} value={o.id}>{o.id} · {o.line.qty} × {o.line.item} · {o.supplierName.split(" ")[0]}{o.confirm ? "" : " (unconfirmed)"}</option>
+          ))}
+        </select>
+        <Link className="note x" href="/orders">Place an order first →</Link></label>
       <div className="row">
         <label className="grid" style={{ gap: 6, flex: 1 }}><span className="note">Qty</span>
           <input className="input" type="number" value={qty} min={1} onChange={(e) => setQty(Number(e.target.value))} /></label>
@@ -238,7 +264,7 @@ function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: 
           <input className="input" type="number" value={unit} min={0.01} step={0.01} onChange={(e) => setUnit(Number(e.target.value))} /></label>
       </div>
       <label className="grid" style={{ gap: 6 }}><span className="note">Supplier (paid directly)</span>
-        <select className="input" value={supplier} onChange={(e) => { const i = Number(e.target.value); setSupplier(i); setVkn(SUPPLIERS[i].vkn); }}>
+        <select className="input" value={supplier} disabled={!!order} title={order ? "The supplier on the order is paid" : undefined} onChange={(e) => { const i = Number(e.target.value); setSupplier(i); setVkn(SUPPLIERS[i].vkn); }}>
           {SUPPLIERS.map((s, i) => <option key={s.key} value={i}>{s.name}</option>)}
         </select></label>
       <div className="row">

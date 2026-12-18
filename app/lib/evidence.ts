@@ -27,6 +27,8 @@ export type Evidence = {
   signerLabel?: string;
   /** ms */
   at: number;
+  /** Delivery photos: when the photo was taken, from the file's timestamp (ms; a hint, not proof). */
+  takenAt?: number;
   withdrawn?: { at: number; reason: string; tx: string };
 };
 
@@ -60,7 +62,7 @@ export async function recordInvoiceFile(input: { campaign: number; invoice: stri
 }
 
 /** A delivery photo: the charity's key signs a memo carrying the photo's hash. */
-export async function addDeliveryPhoto(input: { campaign: number; invoice: string; stage: "before" | "after"; name: string; mime: string; size: number; sha256: string }) {
+export async function addDeliveryPhoto(input: { campaign: number; invoice: string; stage: "before" | "after"; name: string; mime: string; size: number; sha256: string; takenAt?: number }) {
   const dup = await findByHash(input.sha256);
   if (dup) throw new Error("This exact photo is already on record. Take a new one.");
   const org = keys.org;

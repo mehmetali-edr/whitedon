@@ -1,7 +1,7 @@
 // Unit tests for the pure auditor rules. Run: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { crossChecks, REVIEW_LIMIT, type RuleInvoice } from "../lib/auditRules.ts";
+import { crossChecks, orderChecks, ORDER_HOLD_POINTS, REVIEW_LIMIT, type MatchOrder, type RuleInvoice } from "../lib/auditRules.ts";
 import { SUPPLIERS, validEttn, validVkn } from "../lib/suppliers.ts";
 
 const T = 1_800_000_000;
@@ -64,4 +64,45 @@ test("reused ETTN is caught, wrong tax number is caught, future date is caught",
   assert.ok(f.includes("ettn"));
   assert.ok(f.includes("vkn"));
   assert.ok(f.includes("date"));
+});
+
+// ---------------------------------------------------------------- purchase-order matching
+const po = (o: Partial<MatchOrder> = {}): MatchOrder => ({
+  id: "PO-AAAAA", campaign: 1, supplierKey: SUPPLIERS[0].key, vkn: SUPPLIERS[0].vkn,
+  line: { item: "Hygiene kit", qty: 60, unitPrice: 18 }, total: 1080, date: "2026-12-10", status: "confirmed", confirm: { by: "wallet" }, ...o,
+});
+const m = (o: Record<string, string> = {}) => ({ invoiceNo: "KSL-9", vkn: SUPPLIERS[0].vkn, date: "2026-12-12", order: "PO-AAAAA", ...o });
+const held = (f: { points: number }[]) => f.some((x) => x.points >= ORDER_HOLD_POINTS);
+
+test("an invoice that matches its confirmed order passes", () => {
+  const f = orderChecks(inv({ amount: 1080, description: "60 × Hygiene kit @ $18" }), m(), [po()]);
+  assert.deepEqual(f, []);
+});
+test("fewer units or a lower price than ordered is fine", () => {
+  assert.deepEqual(orderChecks(inv({ amount: 850, description: "50 × Hygiene kit @ $17" }), m(), [po()]), []);
+});
+test("an invoice dated before its order is held (old receipt)", () => {
+  const f = orderChecks(inv({ amount: 1080 }), m({ date: "2026-11-02" }), [po()]);
+  assert.ok(ids(f).includes("order-date"));
+  assert.ok(held(f));
+});
+test("more units, a higher price, another item or a higher total is held", () => {
+  assert.ok(ids(orderChecks(inv({ amount: 1260, description: "70 × Hygiene kit @ $18" }), m(), [po()])).includes("order-qty"));
+  const p = orderChecks(inv({ amount: 1320, description: "60 × Hygiene kit @ $22" }), m(), [po()]);
+  assert.ok(ids(p).includes("order-price") && ids(p).includes("order-total") && held(p));
+  assert.ok(ids(orderChecks(inv({ amount: 1080, description: "60 × Thermal blanket @ $18" }), m(), [po()])).includes("order-item"));
+});
+test("wrong supplier wallet, cancelled, reused or unknown order is held", () => {
+  assert.ok(held(orderChecks(inv({ amount: 1080, payee: SUPPLIERS[1].key }), m(), [po()])));
+  assert.ok(held(orderChecks(inv({ amount: 1080 }), m(), [po({ status: "cancelled" })])));
+  assert.ok(ids(orderChecks(inv({ amount: 1080 }), m(), [po({ invoice: "other-invoice" })])).includes("order-reused"));
+  assert.ok(held(orderChecks(inv({ amount: 1080 }), m({ order: "PO-ZZZZZ" }), [po()])));
+});
+test("no order is flagged, unconfirmed order is flagged, neither alone holds", () => {
+  const none = orderChecks(inv({}), m({ order: "" }), [po()]);
+  assert.deepEqual(ids(none), ["no-order"]);
+  assert.ok(!held(none));
+  const unc = orderChecks(inv({ amount: 1080 }), m(), [po({ confirm: undefined, status: "open" })]);
+  assert.deepEqual(ids(unc), ["order-unconfirmed"]);
+  assert.ok(!held(unc));
 });

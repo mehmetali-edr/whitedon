@@ -15,7 +15,8 @@ import { metaById } from "./catalog";
 import { geminiJson, hasGemini } from "./gemini";
 import { usd, type AuditNote, type CampaignView, type ChainState, type InvoiceView } from "./chain";
 import { keys, programAs, saveAuditNote, sendTx } from "./server";
-import { crossChecks } from "./auditRules";
+import { crossChecks, orderChecks, type MatchOrder } from "./auditRules";
+import { listOrders } from "./orders";
 import type { InvoiceMeta } from "./suppliers";
 import { listMetas, saveMeta } from "./invoiceMeta";
 import { aiFindings, readInvoice } from "./aiReader";
@@ -33,7 +34,7 @@ function priceFor(item: string) {
 }
 
 /** Deterministic checks. Cheap, explainable, always on. */
-export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, metas: Record<string, InvoiceMeta> = {}) {
+export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, metas: Record<string, InvoiceMeta> = {}, orders: MatchOrder[] = []) {
   const reasons: string[] = [];
   let score = 5;
   const line = parseLine(inv.description);
@@ -78,6 +79,8 @@ export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, 
 
   // Splitting, duplicate billing, reused invoice number / ETTN, tax number and date.
   const cross = crossChecks(inv, state.invoices, metas, inv.time + 60);
+  // Purchase-order matching (invoices entered through the form, which carry details).
+  if (metas[inv.pda]) cross.push(...orderChecks(inv, metas[inv.pda], orders));
   for (const f of cross) {
     score += f.points;
     reasons.push(f.reason);
@@ -92,7 +95,9 @@ export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, 
   }
 
   score = Math.max(0, Math.min(100, score));
-  return { score, hold: score >= HOLD_AT, reasons, line, ref };
+  // Hard findings (each enough for a hold on its own) are always shown, whoever writes the verdict.
+  const hard = cross.filter((f) => f.points >= 60).map((f) => f.reason);
+  return { score, hold: score >= HOLD_AT, reasons, line, ref, hard };
 }
 
 const Verdict = z.object({
@@ -139,7 +144,8 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { 
   const c = state.campaigns.find((x) => x.id === inv.campaign);
   if (!c) throw new Error("campaign not found");
   const metas = await listMetas().catch(() => ({}) as Awaited<ReturnType<typeof listMetas>>);
-  const rules = ruleAudit(inv, c, state, metas);
+  const orders = Object.values(await listOrders().catch(() => ({})));
+  const rules = ruleAudit(inv, c, state, metas, orders);
   // The AI reader reads the invoice file itself (Gemini, when a key is set), in parallel with the verdict.
   const recent = state.invoices.filter((o) => o.campaign === c.id && o.pda !== inv.pda).slice(0, 8).map((o) => `${o.description} = ${usd(o.amount)} (${o.status})`);
   const reading = doc
@@ -149,7 +155,9 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { 
     score: rules.score,
     hold: rules.hold,
     verdict: rules.hold
-      ? rules.ref && rules.line && rules.line.unit > rules.ref.max
+      ? rules.hard[0]
+        ? `${rules.hard[0]} Held until every signer approves.`
+        : rules.ref && rules.line && rules.line.unit > rules.ref.max
         ? `${rules.ref.name} is priced ${Math.round((rules.line.unit / rules.ref.max - 1) * 100)}% above market. Held until every signer approves.`
         : "This invoice needs a closer look. Held until every signer approves."
       : "Priced within the fair range. Normal signer threshold applies.",
@@ -164,7 +172,7 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { 
       if (v) {
         // The model may raise the score but never drops a hard rule hold.
         const hold = v.hold || rules.hold;
-        note = { score: Math.max(v.risk_score, hold ? HOLD_AT : 0), hold, verdict: v.verdict, reasons: v.reasons, mode: hasGemini() ? "gemini" : "claude", at: Date.now() };
+        note = { score: Math.max(v.risk_score, rules.score, hold ? HOLD_AT : 0), hold, verdict: v.verdict, reasons: [...rules.hard.filter((r) => !v.reasons.includes(r)), ...v.reasons], mode: hasGemini() ? "gemini" : "claude", at: Date.now() };
       }
     } catch (e) {
       console.warn("[auditor] Claude unavailable, using rules:", (e as Error).message);
