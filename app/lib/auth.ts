@@ -23,6 +23,7 @@ function key() {
   return secret;
 }
 const mac = (s: string) => createHmac("sha256", key()).update(s).digest("base64url");
+const hmacHex = (s: string) => createHmac("sha256", key()).update(s).digest("hex").slice(0, 16);
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 export function validAddress(a: unknown): a is string {
@@ -37,10 +38,13 @@ export function validAddress(a: unknown): a is string {
 export function challenge(address: string, origin: string) {
   const now = new Date();
   const exp = new Date(now.getTime() + NONCE_MINUTES * 60_000);
-  const r = randomBytes(9).toString("base64url");
-  const nonce = `${r}.${mac(`${r}|${address}|${exp.toISOString()}`).slice(0, 16)}`;
+  // Sign-In With Solana nonces must be alphanumeric (wallets such as Phantom refuse others):
+  // 16 random hex characters, then 16 of their MAC.
+  const r = randomBytes(8).toString("hex");
+  const nonce = r + hmacHex(`${r}|${address}|${exp.toISOString()}`);
   const u = new URL(origin);
-  return siwsMessage({ domain: u.host, address, uri: u.origin, nonce, issuedAt: now.toISOString(), expiresAt: exp.toISOString() });
+  const fields = { domain: u.host, address, uri: u.origin, nonce, issuedAt: now.toISOString(), expiresAt: exp.toISOString() };
+  return { message: siwsMessage(fields), fields };
 }
 
 const SPKI = Buffer.from("302a300506032b6570032100", "hex");
@@ -60,8 +64,10 @@ export function signIn(message: string, signature: string, origin: string) {
   const u = new URL(origin);
   if (f.domain !== u.host || f.uri !== u.origin) throw new Error("This sign-in message was made for another site.");
   if (Date.parse(f.expiresAt) < Date.now()) throw new Error("The sign-in message expired. Try again.");
-  const [r, m] = f.nonce.split(".");
-  if (!r || !m || !same(m, mac(`${r}|${f.address}|${f.expiresAt}`).slice(0, 16))) throw new Error("Unknown sign-in nonce.");
+  const r = f.nonce.slice(0, 16), m = f.nonce.slice(16);
+  // Wallets may re-format the expiry; compare the instant, then check the nonce MAC against our own ISO form.
+  const expIso = new Date(f.expiresAt).toISOString();
+  if (f.nonce.length !== 32 || !same(m, hmacHex(`${r}|${f.address}|${expIso}`))) throw new Error("Unknown sign-in nonce.");
   let sig: Uint8Array;
   try {
     // base58 (what our pages send); base64 is accepted as a fallback for other clients.

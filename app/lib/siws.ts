@@ -21,15 +21,19 @@ export function siwsMessage(f: SiwsFields) {
   ].join("\n");
 }
 
-/** Reads the fields back out of a signed message; null if it is not one of ours. */
+/**
+ * Reads the fields back out of a signed message; null if it is not one of ours. Wallets that build
+ * the message themselves (the wallet-standard signIn feature, e.g. Phantom) may order or add
+ * optional lines differently, so the fields are read by name; the statement must be ours.
+ */
 export function parseSiws(text: string): SiwsFields | null {
-  const lines = text.split("\n");
+  const lines = text.replace(/\r/g, "").split("\n");
   const head = lines[0]?.match(/^(.+) wants you to sign in with your Solana account:$/);
-  const field = (k: string) => lines.find((l) => l.startsWith(k + ": "))?.slice(k.length + 2) ?? "";
-  if (!head || lines[3] !== SIWS_STATEMENT) return null;
-  const f = { domain: head[1], address: lines[1] ?? "", uri: field("URI"), nonce: field("Nonce"), issuedAt: field("Issued At"), expiresAt: field("Expiration Time") };
+  const field = (k: string) => lines.find((l) => l.startsWith(k + ": "))?.slice(k.length + 2).trim() ?? "";
+  if (!head || !lines.includes(SIWS_STATEMENT)) return null;
+  const f = { domain: head[1], address: (lines[1] ?? "").trim(), uri: field("URI"), nonce: field("Nonce"), issuedAt: field("Issued At"), expiresAt: field("Expiration Time") };
   if (!f.address || !f.nonce || !f.expiresAt) return null;
-  return siwsMessage(f) === text ? f : null;
+  return f;
 }
 
 /** Roles the server found for a signed-in wallet. */

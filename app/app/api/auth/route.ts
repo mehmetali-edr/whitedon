@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     switch (b.action) {
       case "challenge":
         if (!validAddress(b.address)) throw new Error("Connect a Solana wallet first.");
-        return Response.json({ message: challenge(b.address, originOf(req)) });
+        return Response.json(challenge(b.address, originOf(req)));
       case "verify": {
         const s = signIn(String(b.message ?? ""), String(b.signature ?? ""), originOf(req));
         return Response.json({ address: s.address, roles: await rolesOf(s.address) }, { headers: { "set-cookie": s.cookie } });
