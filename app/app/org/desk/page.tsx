@@ -1,0 +1,88 @@
+"use client";
+// WhiteDon's verification desk: checks a charity's licence off line, then signs the approval.
+// On devnet the desk key is held by the server (like the signer keys), so anyone can try the role.
+import { useState } from "react";
+import Link from "next/link";
+import { explorer, short } from "@/lib/chain";
+import { DESK } from "@/lib/orgTypes";
+import { orgPost, useOrgs } from "@/lib/useOrgs";
+
+export default function Desk() {
+  const data = useOrgs();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const all = Object.values(data?.orgs ?? {});
+  const pending = all.filter((o) => o.status === "pending");
+  const verified = all.filter((o) => o.status === "verified");
+  const notApplied = (data?.known ?? []).filter((k) => !data?.orgs[k]);
+
+  async function approve(name: string) {
+    setBusy(name);
+    setErr(null);
+    try {
+      await orgPost({ action: "approve", name });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      <div className="section-title page-hero">
+        <div>
+          <span className="eyebrow">Trust · Verification desk</span>
+          <h1 style={{ fontSize: 30 }}>Verify charities</h1>
+          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
+            Only verified organizations can take donations. A charity signs its application in its own wallet; the desk checks the licence off line and signs the approval
+            (desk key <span className="mono">{short(DESK)}</span>). Both are memo transactions on Solana anyone can check. Licence numbers in this devnet demo are made up.
+          </p>
+        </div>
+        <Link className="btn white" href="/org">Charity panel</Link>
+      </div>
+
+      <div className="c-grid" style={{ marginTop: 0 }}>
+        <div className="grid" style={{ gap: 16 }}>
+          <div className="card pad grid" style={{ gap: 10 }}>
+            <h2 style={{ fontSize: 19 }}>Waiting for approval</h2>
+            {pending.length === 0 && <div className="note">No applications waiting. Apply from the <Link className="x" href="/org">charity panel</Link>.</div>}
+            {pending.map((o) => (
+              <div className="li" key={o.name}>
+                <div style={{ minWidth: 0 }}>
+                  <b>{o.name}</b>
+                  <div className="note">
+                    Licence {o.licenseNo} · {o.authority} · wallet <span className="mono">{short(o.wallet)}</span> ·{" "}
+                    <a className="x" href={explorer("tx", o.applyTx)} target="_blank" rel="noreferrer">signed application</a>
+                    {o.signedWith === "demo" ? " (demo key)" : " (own wallet)"}
+                  </div>
+                </div>
+                <button className="btn sm" disabled={!!busy} onClick={() => approve(o.name)}>{busy === o.name ? "Signing…" : "Sign approval"}</button>
+              </div>
+            ))}
+            {err && <div className="verdict hold">{err}</div>}
+          </div>
+
+          <div className="card pad grid" style={{ gap: 6 }}>
+            <h2 style={{ fontSize: 19 }}>Verified</h2>
+            {!verified.length && <div className="note">None yet.</div>}
+            {verified.map((o) => (
+              <div className="li" key={o.name}>
+                <div style={{ minWidth: 0 }}>
+                  <b>{o.name}</b>
+                  <div className="note">Licence {o.licenseNo} · {o.authority}</div>
+                </div>
+                {o.verifyTx && <a className="x note" href={explorer("tx", o.verifyTx)} target="_blank" rel="noreferrer">✓ approval</a>}
+              </div>
+            ))}
+          </div>
+        </div>
+        <aside className="card pad" style={{ alignSelf: "start" }}>
+          <h3 style={{ fontSize: 16, marginBottom: 6 }}>Not applied yet</h3>
+          {notApplied.length === 0 && <div className="note">Every organization has applied.</div>}
+          {notApplied.map((n) => <div className="li" key={n}><span>{n}</span><span className="note">donations closed</span></div>)}
+        </aside>
+      </div>
+    </>
+  );
+}

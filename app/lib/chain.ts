@@ -102,6 +102,8 @@ export type InvoiceView = {
   time: number;
   /** Off-chain Auditor explanation, if any. */
   note?: AuditNote;
+  /** The charity withdrew it before any signer acted (signed memo). */
+  withdrawn?: { at: number; reason: string; tx: string };
 };
 export type AuditNote = { score: number; hold: boolean; verdict: string; reasons: string[]; mode: "claude" | "gemini" | "rules"; at: number; tx?: string };
 export type BadgeView = { pda: string; owner: string; category: number; claimedAt: number };

@@ -23,7 +23,7 @@ export default function Signers() {
   const key = CHAIN.signers[who] ?? "";
 
   const invs = state?.invoices ?? [];
-  const queue = invs.filter((i) => i.status === "pending" && !i.approvals.includes(who));
+  const queue = invs.filter((i) => i.status === "pending" && !i.withdrawn && !i.approvals.includes(who));
   const history = invs.filter((i) => i.approvals.includes(who) || i.vetoedBy === key);
   const vetoes = invs.filter((i) => i.vetoedBy === key).length;
 

@@ -5,6 +5,7 @@ import { PublicKey, Transaction } from "@solana/web3.js";
 import { requiredApprovals } from "@/lib/chain";
 import { executeIxs, getState, keys, programAs, sendTx } from "@/lib/server";
 import { programError } from "@/lib/errors";
+import { listWithdrawn } from "@/lib/withdraw";
 
 export async function POST(req: Request) {
   const { invoice, signer, action } = (await req.json()) as { invoice: string; signer: number; action: "approve" | "veto" };
@@ -12,6 +13,7 @@ export async function POST(req: Request) {
   const inv = state.invoices.find((i) => i.pda === invoice);
   const c = inv && state.campaigns.find((x) => x.id === inv.campaign);
   if (!inv || !c) return Response.json({ error: "Invoice not found" }, { status: 404 });
+  if ((await listWithdrawn())[inv.pda]) return Response.json({ error: "The charity withdrew this invoice, so it can no longer be approved." }, { status: 400 });
   if (![0, 1, 2].includes(signer)) return Response.json({ error: "Unknown signer" }, { status: 400 });
 
   const kp = keys.signer(signer);

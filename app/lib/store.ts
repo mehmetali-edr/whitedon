@@ -43,11 +43,11 @@ function upstash(url: string, token: string): Store {
   return {
     kind: "upstash",
     async get<T>(key: string) {
-      const v = await call(["GET", "whitedon:" + key]);
+      const v = await call(["GET", "whitedon-sol:" + key]);
       return v == null ? null : (JSON.parse(v) as T);
     },
     async set<T>(key: string, value: T) {
-      await call(["SET", "whitedon:" + key, JSON.stringify(value)]);
+      await call(["SET", "whitedon-sol:" + key, JSON.stringify(value)]);
     },
   };
 }

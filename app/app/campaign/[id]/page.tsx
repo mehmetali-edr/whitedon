@@ -11,6 +11,7 @@ import { buildDonateTx, preflight } from "@/lib/donate";
 import { programError } from "@/lib/errors";
 import { AddrLink, Progress, StatusChip, TxLink, ago } from "@/components/Bits";
 import { useTokenBalance } from "@/components/WalletCard";
+import { OrgBadge, useVerified } from "@/components/OrgBadge";
 
 const PRESETS = [10, 25, 50, 100];
 
@@ -37,6 +38,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
           </div>
           <h1>{meta.title}</h1>
           <div style={{ color: "#ddd3ff" }}>Organised by {meta.org}</div>
+          <OrgBadge name={meta.org} light />
         </div>
       </section>
 
@@ -93,7 +95,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
         </div>
 
         <aside className="stack" style={{ position: "sticky", top: 90 }}>
-          <DonateBox campaignId={meta.id} title={meta.title} />
+          <DonateBox campaignId={meta.id} title={meta.title} org={meta.org} />
           <div className="card pad">
             <h3 style={{ fontSize: 16, marginBottom: 6 }}>Recent donors</h3>
             {donations.slice(0, 6).map((d) => (
@@ -110,7 +112,8 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
   );
 }
 
-function DonateBox({ campaignId, title }: { campaignId: number; title: string }) {
+function DonateBox({ campaignId, title, org }: { campaignId: number; title: string; org: string }) {
+  const verified = useVerified(org);
   const { connection } = useConnection();
   const { publicKey, sendTransaction } = useWallet();
   const { setVisible } = useWalletModal();
@@ -159,7 +162,8 @@ function DonateBox({ campaignId, title }: { campaignId: number; title: string })
         ))}
       </div>
       <input className="input" type="number" min={1} value={amount} onChange={(e) => setAmount(Math.max(1, Number(e.target.value)))} aria-label="Custom amount in dollars" />
-      <button className="btn" onClick={donate} disabled={busy || !!low}>
+      {verified === false && <div className="verdict hold">{org} is not verified yet, so this campaign takes no donations. <Link className="x" href="/org/desk">Verification desk →</Link></div>}
+      <button className="btn" onClick={donate} disabled={busy || !!low || verified === false}>
         {busy ? "Waiting for wallet…" : publicKey ? `Donate ${usd(amount)} with Phantom` : "Connect wallet to donate"}
       </button>
       {publicKey && (

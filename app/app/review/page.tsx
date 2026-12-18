@@ -22,8 +22,8 @@ export default function Review() {
   const [showDone, setShowDone] = useState(false);
   const evidence = useEvidence();
 
-  const pending = state?.invoices.filter((i) => i.status === "pending") ?? [];
-  const done = state?.invoices.filter((i) => i.status !== "pending") ?? [];
+  const pending = state?.invoices.filter((i) => i.status === "pending" && !i.withdrawn) ?? [];
+  const done = state?.invoices.filter((i) => i.status !== "pending" || i.withdrawn) ?? [];
 
   async function call(url: string, body: unknown, key: string) {
     setBusy(key);

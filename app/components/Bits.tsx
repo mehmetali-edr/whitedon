@@ -48,6 +48,7 @@ export function CampaignCard({ meta, c }: { meta: CampaignMeta; c?: CampaignView
 export function StatusChip({ inv, required }: { inv: InvoiceView; required?: number }) {
   if (inv.status === "paid") return <span className="chip ok">Paid</span>;
   if (inv.status === "vetoed") return <span className="chip bad">Vetoed</span>;
+  if (inv.withdrawn) return <span className="chip" title={inv.withdrawn.reason}>Withdrawn by the charity</span>;
   if (!inv.audited) return <span className="chip">Awaiting Auditor</span>;
   if (inv.aiHeld) return <span className="chip bad">Held by AI · {inv.approvals.length}/{required ?? "all"}</span>;
   return <span className="chip warn">Pending · {inv.approvals.length}/{required ?? "?"}</span>;

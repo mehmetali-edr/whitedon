@@ -3,11 +3,12 @@
 import "server-only";
 import { Keypair, Transaction } from "@solana/web3.js";
 import { MEMO_PROGRAM, memoIx } from "./memo";
-import { conn, sendTx } from "./server";
+import { conn, keys, sendTx } from "./server";
 
-/** Sends a memo transaction signed (and paid) by a demo key. Returns the signature. */
+/** Sends a memo transaction signed by a demo key. The org key pays the fee (role keys hold no SOL). */
 export async function anchorAs(kp: Keypair, text: string) {
-  return sendTx(new Transaction().add(memoIx(kp.publicKey, text)), [kp]);
+  const payer = keys.org;
+  return sendTx(new Transaction().add(memoIx(kp.publicKey, text)), payer.publicKey.equals(kp.publicKey) ? [kp] : [payer, kp]);
 }
 
 export type MemoRead = { memos: string[]; signers: string[]; at: number; ok: boolean };

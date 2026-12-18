@@ -1,15 +1,17 @@
 import { getState } from "@/lib/server";
 import { ruleAudit } from "@/lib/auditor";
+import { listWithdrawn } from "@/lib/withdraw";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const state = await getState();
+    const withdrawn = await listWithdrawn().catch(() => ({} as Awaited<ReturnType<typeof listWithdrawn>>));
     // Serverless instances do not share /tmp, so an Auditor note can be
     // missing here. The score and hold are on chain; rebuild the explanation
     // from the deterministic rules so the reasons are always shown.
-    const invoices = state.invoices.map((inv) => {
+    const invoices = state.invoices.map((i) => (withdrawn[i.pda] ? { ...i, withdrawn: withdrawn[i.pda] } : i)).map((inv) => {
       if (inv.note || !inv.audited) return inv;
       const c = state.campaigns.find((x) => x.id === inv.campaign);
       if (!c) return inv;
