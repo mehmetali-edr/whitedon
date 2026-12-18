@@ -234,3 +234,22 @@ a.wm-item { display: block; text-decoration: none; }
 .verdict.warn { background: color-mix(in srgb, #e0a326 14%, transparent); border-color: color-mix(in srgb, #e0a326 40%, transparent); }
 .quote-row { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr auto; gap: 6px; align-items: center; }
 @media (max-width: 760px) { .quote-row { grid-template-columns: 1fr 1fr; } }
+
+/* Sidebar: gold "Try it" button, few main entries, a folding group for charities and signers */
+.try-cta { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0 10px; padding: 11px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; color: var(--gold-ink, #3b210f); background: linear-gradient(135deg, var(--gold-2, #f7d6a2), var(--gold, #e8b26a)); box-shadow: 0 10px 24px rgba(232, 178, 106, 0.3); transition: transform .2s, box-shadow .2s; }
+.try-cta:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(232, 178, 106, 0.42); }
+.try-cta.on { outline: 2px solid rgba(255, 255, 255, 0.6); outline-offset: 2px; }
+.try-cta svg { width: 17px; height: 17px; }
+.nav-fold { display: flex; width: 100%; align-items: center; justify-content: space-between; margin-top: 14px; padding: 10px 14px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.05); color: #b7958a; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.nav-fold:hover { color: #fff; background: rgba(255, 255, 255, 0.09); }
+.nav-fold-caret { transition: transform .2s; }
+.nav-fold.open .nav-fold-caret { transform: rotate(180deg); }
+.nav-sub { display: grid; gap: 2px; margin-top: 4px; padding-left: 6px; border-left: 1px solid rgba(243, 201, 138, 0.18); }
+.nav-sub a { padding: 8px 12px; font-size: 13.5px; }
+/* Tab strip for pages that share one sidebar entry */
+.section-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 32px 8px; max-width: 1360px; }
+.section-tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--muted); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.section-tabs a:hover { color: var(--text); }
+.section-tabs a.on { color: var(--gold-ink, #3b210f); background: linear-gradient(135deg, var(--gold-2, #f7d6a2), var(--gold, #e8b26a)); }
+.section-tabs svg { width: 16px; height: 16px; }
+@media (max-width: 760px) { .section-tabs { padding: 10px 14px 0; overflow-x: auto; flex-wrap: nowrap; } .section-tabs a { white-space: nowrap; } }

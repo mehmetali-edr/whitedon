@@ -13,28 +13,35 @@ import {
 
 const HeaderWallet = dynamic(() => import("./HeaderWallet"), { ssr: false });
 
-// `tab` = short label for the mobile tab bar (5 slots).
-const NAV = [
-  { group: "Give", href: "/", label: "Home", icon: IconHome, tab: "Home" },
-  { group: "Give", href: "/#campaigns", label: "Campaigns", icon: IconHeart },
-  { group: "Give", href: "/try", label: "Try it in 60 seconds", icon: IconPlay },
-  { group: "Give", href: "/faith", label: "Faith-based giving", icon: IconMoonStar, tab: "Faith" },
-  { group: "Give", href: "/zakat/wallet", label: "Zakat wallet", icon: IconCalc },
-  { group: "Give", href: "/goods", label: "Give goods", icon: IconBox },
-  { group: "You", href: "/impact", label: "My donations", icon: IconWallet, tab: "Mine" },
-  { group: "You", href: "/track", label: "Track a donation", icon: IconRoute },
-  { group: "You", href: "/badges", label: "Badges", icon: IconMedal, tab: "Badges" },
-  { group: "Trust", href: "/ledger", label: "Open ledger", icon: IconLedger, tab: "Ledger" },
-  { group: "Trust", href: "/review", label: "Invoice review", icon: IconShield },
-  { group: "Trust", href: "/verify", label: "Verify a file", icon: IconFileCheck },
-  { group: "Trust", href: "/prices", label: "Price index", icon: IconCart },
-  { group: "Trust", href: "/signers", label: "Signer panel", icon: IconPen },
-  { group: "Organisers", href: "/org", label: "Charity panel", icon: IconBuilding },
-  { group: "Organisers", href: "/orders", label: "Purchase orders", icon: IconCart },
-  { group: "Organisers", href: "/depot", label: "Depot", icon: IconDepot },
-  { group: "Organisers", href: "/start", label: "Start a campaign", icon: IconSpark },
-  { group: "Organisers", href: "/demo", label: "Demo mode", icon: IconPlay },
+// The sidebar keeps a few main entries. Pages that belong together share one entry and get a
+// tab strip at the top (SECTIONS); everything for charities and signers sits in one group that
+// stays closed unless you are on one of its pages. Every old URL still works.
+type Item = { href: string; label: string; icon: (p: { size?: number }) => ReactNode; match?: string[]; tab?: string };
+const MAIN: Item[] = [
+  { href: "/", label: "Home", icon: IconHome, tab: "Home" },
+  { href: "/#campaigns", label: "Campaigns", icon: IconHeart, match: ["/campaign", "/give"] },
+  { href: "/faith", label: "Faith & zakat", icon: IconMoonStar, match: ["/faith", "/zakat"], tab: "Faith" },
+  { href: "/goods", label: "Give goods", icon: IconBox, match: ["/goods"] },
+  { href: "/impact", label: "My giving", icon: IconWallet, match: ["/impact", "/track", "/badges"], tab: "Mine" },
+  { href: "/ledger", label: "Transparency", icon: IconLedger, match: ["/ledger", "/verify", "/prices"], tab: "Ledger" },
 ];
+const PRO: Item[] = [
+  { href: "/org", label: "Charity panel", icon: IconBuilding, match: ["/org"] },
+  { href: "/orders", label: "Purchase orders", icon: IconCart, match: ["/orders", "/supplier"] },
+  { href: "/review", label: "Invoice review", icon: IconShield, match: ["/review"] },
+  { href: "/signers", label: "Signer panel", icon: IconPen, match: ["/signers"] },
+  { href: "/depot", label: "Depot", icon: IconDepot, match: ["/depot"] },
+  { href: "/start", label: "Start a campaign", icon: IconSpark, match: ["/start"] },
+  { href: "/demo", label: "Demo mode", icon: IconPlay, match: ["/demo"] },
+];
+/** Tab strips shown above pages that share a sidebar entry. */
+const SECTIONS: { tabs: { href: string; label: string; icon: Item["icon"] }[] }[] = [
+  { tabs: [{ href: "/faith", label: "Faith-based giving", icon: IconMoonStar }, { href: "/zakat/calculator", label: "Zakat calculator", icon: IconCalc }, { href: "/zakat/wallet", label: "Zakat wallet", icon: IconWallet }] },
+  { tabs: [{ href: "/impact", label: "My donations", icon: IconWallet }, { href: "/track", label: "Track a donation", icon: IconRoute }, { href: "/badges", label: "Badges", icon: IconMedal }] },
+  { tabs: [{ href: "/ledger", label: "Open ledger", icon: IconLedger }, { href: "/verify", label: "Verify a file", icon: IconFileCheck }, { href: "/prices", label: "Price index", icon: IconCart }] },
+];
+const under = (path: string, p: string) => path === p || path.startsWith(p + "/");
+const isOn = (path: string, it: Item) => (it.href === "/" ? path === "/" : (it.match ?? [it.href]).some((p) => under(path, p)));
 
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -52,7 +59,12 @@ export default function Shell({ children }: { children: ReactNode }) {
     localStorage.setItem("whitedon-theme", t);
     setTheme(t);
   };
-  const on = (href: string) => (href === "/" ? path === "/" : href === "/faith" ? path.startsWith("/faith") || (path.startsWith("/zakat") && !path.startsWith("/zakat/wallet")) : path.startsWith(href.replace("/#campaigns", "/campaign")));
+  const inPro = PRO.some((it) => isOn(path, it));
+  const [proOpen, setProOpen] = useState(inPro);
+  useEffect(() => {
+    if (inPro) setProOpen(true);
+  }, [inPro]);
+  const section = SECTIONS.find((s) => s.tabs.some((t) => under(path, t.href)) || (s.tabs[0].href === "/faith" && path === "/zakat"));
 
   return (
     <div className="shell">
@@ -61,15 +73,28 @@ export default function Shell({ children }: { children: ReactNode }) {
         <Link href="/" className="brand">
           <span className="brand-mark"><LogoMark /></span> WhiteDon
         </Link>
+        <Link href="/try" className={`try-cta ${path === "/try" ? "on" : ""}`}>
+          <IconPlay /> Try it in 60 seconds
+        </Link>
         <nav className="nav">
-          {NAV.map(({ group, href, label, icon: I }, i) => (
-            <div key={href}>
-              {group !== NAV[i - 1]?.group && <div className="nav-group">{group}</div>}
-              <Link href={href} className={on(href) ? "on" : ""}>
-                <I /> {label}
-              </Link>
-            </div>
+          {MAIN.map((it) => (
+            <Link key={it.href} href={it.href} className={isOn(path, it) ? "on" : ""}>
+              <it.icon /> {it.label}
+            </Link>
           ))}
+          <button type="button" className={`nav-fold ${proOpen ? "open" : ""}`} aria-expanded={proOpen} onClick={() => setProOpen(!proOpen)}>
+            <span>For charities &amp; signers</span>
+            <span className="nav-fold-caret" aria-hidden>▾</span>
+          </button>
+          {proOpen && (
+            <div className="nav-sub">
+              {PRO.map((it) => (
+                <Link key={it.href} href={it.href} className={isOn(path, it) ? "on" : ""}>
+                  <it.icon /> {it.label}
+                </Link>
+              ))}
+            </div>
+          )}
         </nav>
         <Manifesto />
       </aside>
@@ -92,14 +117,26 @@ export default function Shell({ children }: { children: ReactNode }) {
             <HeaderWallet />
           </div>
         </header>
+        {section && (
+          <nav className="section-tabs" aria-label="Section">
+            {section.tabs.map((t) => (
+              <Link key={t.href} href={t.href} className={under(path, t.href) || (t.href === "/faith" && path === "/zakat") ? "on" : ""}>
+                <t.icon size={16} /> {t.label}
+              </Link>
+            ))}
+          </nav>
+        )}
         <main className="page" key={path}>{children}</main>
       </div>
       <nav className="tabbar">
-        {NAV.filter((n) => n.tab).map(({ href, tab, icon: I }) => (
-          <Link key={href} href={href} className={on(href) ? "on" : ""}>
-            <I /> {tab}
+        {MAIN.filter((n) => n.tab).map((it) => (
+          <Link key={it.href} href={it.href} className={isOn(path, it) ? "on" : ""}>
+            <it.icon /> {it.tab}
           </Link>
         ))}
+        <Link href="/org" className={inPro ? "on" : ""}>
+          <IconBuilding /> Charities
+        </Link>
       </nav>
       <DonationAssistant />
     </div>
