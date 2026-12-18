@@ -8,6 +8,8 @@ import { SIGNER_ROLES, metaById } from "@/lib/catalog";
 import { short, usd, type ChainState } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
 import { AddrLink, ago } from "@/components/Bits";
+import ReceiptButton from "@/components/ReceiptButton";
+import PublicImpact from "@/components/PublicImpact";
 
 const readWallet = () => new URLSearchParams(window.location.search).get("wallet") ?? "";
 
@@ -89,7 +91,7 @@ export default function Impact() {
                   {meta && <img src={meta.photo} alt="" style={{ width: 52, height: 52, borderRadius: 14, objectFit: "cover" }} />}
                   <div>
                     <b>{usd(d.amount, 2)} to {meta?.title ?? c?.title}</b>
-                    <div className="note">{ago(d.time)} · receipt <AddrLink addr={d.pda}>{short(d.pda)}</AddrLink> · {(share * 100).toFixed(2)}% of the campaign · <Link className="x" href={"/track/" + d.pda}>Track →</Link></div>
+                    <div className="note">{ago(d.time)} · receipt <AddrLink addr={d.pda}>{short(d.pda)}</AddrLink> · {(share * 100).toFixed(2)}% of the campaign · <Link className="x" href={"/track/" + d.pda}>Track →</Link> · <ReceiptButton receipt={d.pda} /></div>
                   </div>
                 </div>
                 {d.kindId > 0 ? <span className="chip brand">{KIND_LABEL[d.kindId]?.en ?? "Faith gift"}</span> : <span className="chip">Gift</span>}
@@ -119,6 +121,7 @@ export default function Impact() {
           );
         })}
       </div>
+      <PublicImpact />
     </>
   );
 }

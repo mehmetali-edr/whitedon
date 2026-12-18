@@ -5,22 +5,26 @@
 import "server-only";
 import { z } from "zod";
 
-// Tried in order: free-tier models are often busy (503) or retired (404).
-const MODELS = [process.env.GEMINI_MODEL, "gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash-lite"].filter(Boolean) as string[];
+// Tried in order: free-tier models are often busy (503), slow or retired (404). The lite model
+// answers fastest on the free tier, so it goes first.
+const MODELS = [process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest"].filter(Boolean) as string[];
 
 export const hasGemini = () => !!process.env.GEMINI_API_KEY && !process.env.ANTHROPIC_API_KEY;
 
-export async function geminiJson<T extends z.ZodTypeAny>(system: string, prompt: string, schema: T): Promise<z.infer<T> | null> {
+export type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
+
+/** `prompt` may be text or parts (e.g. an attached PDF + text). `budgetMs` caps the whole call. */
+export async function geminiJson<T extends z.ZodTypeAny>(system: string, prompt: string | GeminiPart[], schema: T, budgetMs = 8_000): Promise<z.infer<T> | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
   const jsonSchema = JSON.stringify(z.toJSONSchema(schema));
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
-    contents: [{ role: "user", parts: [{ text: `${prompt}\n\nReply with JSON only, matching this JSON Schema:\n${jsonSchema}` }] }],
+    contents: [{ role: "user", parts: [...(typeof prompt === "string" ? [] : prompt.filter((p) => "inline_data" in p)), { text: `${typeof prompt === "string" ? prompt : prompt.filter((p): p is { text: string } => "text" in p).map((p) => p.text).join("\n")}\n\nReply with JSON only, matching this JSON Schema:\n${jsonSchema}` }] }],
     generationConfig: { responseMimeType: "application/json", temperature: 0.3 },
   });
   // One overall budget so a busy free tier never keeps the donor waiting.
-  const deadline = Date.now() + 8_000;
+  const deadline = Date.now() + budgetMs;
   for (const model of MODELS) {
     const left = deadline - Date.now();
     if (left < 1_500) break;

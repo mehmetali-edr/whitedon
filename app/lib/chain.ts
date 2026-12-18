@@ -105,7 +105,11 @@ export type InvoiceView = {
   /** The charity withdrew it before any signer acted (signed memo). */
   withdrawn?: { at: number; reason: string; tx: string };
 };
-export type AuditNote = { score: number; hold: boolean; verdict: string; reasons: string[]; mode: "claude" | "gemini" | "rules"; at: number; tx?: string };
+export type AuditNote = {
+  score: number; hold: boolean; verdict: string; reasons: string[]; mode: "claude" | "gemini" | "rules"; at: number; tx?: string;
+  /** Whether the AI reader read the invoice file itself: "ai" ran, "busy" tried and fell back, "off" no key. */
+  reader?: "ai" | "busy" | "off"; readerSummary?: string;
+};
 export type BadgeView = { pda: string; owner: string; category: number; claimedAt: number };
 export type ChainState = {
   campaigns: CampaignView[];

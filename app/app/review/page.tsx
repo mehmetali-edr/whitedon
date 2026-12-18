@@ -2,6 +2,7 @@
 import { useCallback, useState } from "react";
 import Stamp, { type StampData } from "@/components/Stamp";
 import { CAMPAIGNS, SIGNER_ROLES } from "@/lib/catalog";
+import { SUPPLIERS, validVkn } from "@/lib/suppliers";
 import { requiredApprovals, short, usd, type CampaignView, type InvoiceView } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { StatusChip, TxLink, ago, campaignName } from "@/components/Bits";
@@ -170,7 +171,8 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto }: {
             {n && n.reasons.length > 0 && <ul>{n.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>}
             <div className="note" style={{ marginTop: 6 }}>
               {inv.aiHeld ? `Needs all ${need} signers to approve.` : `Needs ${need} of ${c.signers.length} signers.`}
-              {n && <> · {n.mode === "claude" ? "Claude" : n.mode === "gemini" ? "Gemini" : "rule engine"} · {n.tx && <TxLink sig={n.tx} label="verdict tx" />}</>}
+              {n && <> · {n.reader === "ai" ? "AI read the file + rules" : n.mode === "claude" ? "Claude + rules" : n.mode === "gemini" ? "Gemini + rules" : "Rules"} · {n.tx && <TxLink sig={n.tx} label="verdict tx" />}</>}
+              {n?.readerSummary && <div style={{ marginTop: 4 }}><b>AI reading:</b> {n.readerSummary}</div>}
             </div>
           </>
         )}
@@ -200,15 +202,21 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto }: {
 
 function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: object) => void }) {
   const [campaign, setCampaign] = useState(1);
+  const [supplier, setSupplier] = useState(0);
+  const [invoiceNo, setInvoiceNo] = useState("");
+  const [vkn, setVkn] = useState(SUPPLIERS[0].vkn);
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [ettn, setEttn] = useState("");
   const [qty, setQty] = useState(60);
   const [item, setItem] = useState("Hygiene kit");
   const [unit, setUnit] = useState(38);
   const [file, setFile] = useState<File | null>(null);
   const [sha, setSha] = useState("");
   async function submit() {
-    if (!file) return onSubmit({ campaign, qty, item, unit });
+    const fields = { campaign, qty, item, unit, supplier, invoiceNo, vkn, date, ettn };
+    if (!file) return onSubmit(fields);
     const fd = new FormData();
-    Object.entries({ campaign, qty, item, unit }).forEach(([k, v]) => fd.append(k, String(v)));
+    Object.entries(fields).forEach(([k, v]) => fd.append(k, String(v)));
     fd.append("file", file);
     fd.append("sha256", sha);
     onSubmit(fd);
@@ -229,6 +237,20 @@ function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: 
         <label className="grid" style={{ gap: 6, flex: 1 }}><span className="note">Unit price ($)</span>
           <input className="input" type="number" value={unit} min={0.01} step={0.01} onChange={(e) => setUnit(Number(e.target.value))} /></label>
       </div>
+      <label className="grid" style={{ gap: 6 }}><span className="note">Supplier (paid directly)</span>
+        <select className="input" value={supplier} onChange={(e) => { const i = Number(e.target.value); setSupplier(i); setVkn(SUPPLIERS[i].vkn); }}>
+          {SUPPLIERS.map((s, i) => <option key={s.key} value={i}>{s.name}</option>)}
+        </select></label>
+      <div className="row">
+        <label className="grid" style={{ gap: 6, flex: 1 }}><span className="note">Invoice no.</span>
+          <input className="input" value={invoiceNo} placeholder="e.g. KSL2026000123" onChange={(e) => setInvoiceNo(e.target.value)} /></label>
+        <label className="grid" style={{ gap: 6, flex: 1 }}><span className="note">Date</span>
+          <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      </div>
+      <label className="grid" style={{ gap: 6 }}><span className="note">Supplier tax no. (VKN) {vkn && !validVkn(vkn) && <span style={{ color: "var(--bad)" }}>· check digit wrong</span>}</span>
+        <input className="input mono" value={vkn} onChange={(e) => setVkn(e.target.value.replace(/\D/g, "").slice(0, 11))} /></label>
+      <label className="grid" style={{ gap: 6 }}><span className="note">e-Fatura / e-Arşiv ETTN (optional)</span>
+        <input className="input mono" value={ettn} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" onChange={(e) => setEttn(e.target.value.trim())} /></label>
       <label className="grid" style={{ gap: 6 }}><span className="note">Item</span>
         <input className="input" value={item} onChange={(e) => setItem(e.target.value)} /></label>
       <div className="row between"><span className="note">Total</span><b>{usd(qty * unit, 2)}</b></div>

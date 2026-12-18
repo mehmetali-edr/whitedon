@@ -5,6 +5,7 @@ import Link from "next/link";
 import { explorer, short } from "@/lib/chain";
 import { ago } from "@/components/Bits";
 import type { Track } from "@/lib/track";
+import ReceiptButton from "@/components/ReceiptButton";
 
 const ICON: Record<string, string> = { donation: "💛", vault: "🔒", invoice: "🧾", held: "🛑", photo: "📷", approved: "✍️", released: "✅", vetoed: "⛔", waiting: "⏳" };
 
@@ -69,6 +70,7 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
           </ol>
           <div className="row between wrap note" style={{ fontSize: 12, gap: 8 }}>
             <span>Vault <a className="x mono" href={explorer("address", p.vault)} target="_blank" rel="noreferrer">{short(p.vault)}</a>. Money in a vault is pooled, so your share follows every invoice of the campaign.</span>
+            <ReceiptButton receipt={p.receipt} tx={isSig ? ref : p.steps[0]?.tx} />
           </div>
         </div>
       ))}

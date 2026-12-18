@@ -10,11 +10,12 @@ import { auditInvoice } from "@/lib/auditor";
 import { programError } from "@/lib/errors";
 import { findByHash, recordInvoiceFile } from "@/lib/evidence";
 import { limited } from "@/lib/ratelimit";
+import { saveMeta } from "@/lib/invoiceMeta";
 
 const MAX = 8 * 1024 * 1024;
 const OK_MIME = /^(application\/pdf|image\/(jpeg|png|webp|heic))$/;
 
-type Body = { campaign: number; qty: number; item: string; unit: number; supplier?: number };
+type Body = { campaign: number; qty: number; item: string; unit: number; supplier?: number; invoiceNo?: string; vkn?: string; date?: string; ettn?: string };
 
 export async function POST(req: Request) {
   const rl = limited(req, "invoice", 20, 60);
@@ -23,7 +24,8 @@ export async function POST(req: Request) {
   let file: File | null = null;
   if ((req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
     const fd = await req.formData();
-    b = { campaign: Number(fd.get("campaign")), qty: Number(fd.get("qty")), item: String(fd.get("item") ?? ""), unit: Number(fd.get("unit")), supplier: Number(fd.get("supplier") ?? 0) };
+    const s = (k: string) => String(fd.get(k) ?? "");
+    b = { campaign: Number(fd.get("campaign")), qty: Number(fd.get("qty")), item: s("item"), unit: Number(fd.get("unit")), supplier: Number(fd.get("supplier") ?? 0), invoiceNo: s("invoiceNo"), vkn: s("vkn"), date: s("date"), ettn: s("ettn") };
     const f = fd.get("file");
     if (f instanceof File && f.size > 0) file = f;
   } else b = (await req.json()) as Body;
@@ -36,10 +38,18 @@ export async function POST(req: Request) {
   const description = `${qty} × ${item} @ $${unit}`;
   const camp = campaignPda(Number(b.campaign));
   let hash: Buffer;
+  let bytes: Buffer | null = null;
+  const meta = {
+    invoiceNo: String(b.invoiceNo ?? "").trim().slice(0, 30),
+    vkn: String(b.vkn ?? "").replace(/\D/g, "").slice(0, 11),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(String(b.date ?? "")) ? String(b.date) : "",
+    ettn: String(b.ettn ?? "").trim().slice(0, 36) || undefined,
+  };
   if (file) {
     if (file.size > MAX) return Response.json({ error: "The file is larger than 8 MB" }, { status: 400 });
     if (!OK_MIME.test(file.type)) return Response.json({ error: "Invoice must be a PDF or a photo" }, { status: 400 });
-    hash = createHash("sha256").update(Buffer.from(await file.arrayBuffer())).digest();
+    bytes = Buffer.from(await file.arrayBuffer());
+    hash = createHash("sha256").update(bytes).digest();
     if (await findByHash(hash.toString("hex"))) return Response.json({ error: "This exact file was already submitted. An invoice can only be paid once." }, { status: 400 });
   } else {
     hash = createHash("sha256").update(`${camp.toBase58()}:${description}:${Date.now()}`).digest();
@@ -54,10 +64,11 @@ export async function POST(req: Request) {
       .accounts({ authority: org.publicKey, campaign: camp, invoice: pda })
       .instruction();
     const sig = await sendTx(new Transaction().add(ix), [org]);
+    if (meta.invoiceNo || meta.vkn || meta.date || meta.ettn) await saveMeta(pda.toBase58(), meta);
     if (file) await recordInvoiceFile({ campaign: Number(b.campaign), invoice: pda.toBase58(), name: file.name, mime: file.type, size: file.size, sha256: hash.toString("hex"), tx: sig });
     const state = await getState(0);
     const inv = state.invoices.find((i) => i.pda === pda.toBase58());
-    const note = inv ? await auditInvoice(inv, state) : null;
+    const note = inv ? await auditInvoice(inv, state, file && bytes ? { mime: file.type, bytes } : undefined) : null;
     return Response.json({ sig, invoice: pda.toBase58(), sha256: hash.toString("hex"), note });
   } catch (e) {
     return Response.json({ error: programError(e) }, { status: 400 });

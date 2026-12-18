@@ -1,12 +1,14 @@
 import { getState } from "@/lib/server";
 import { ruleAudit } from "@/lib/auditor";
 import { listWithdrawn } from "@/lib/withdraw";
+import { listMetas } from "@/lib/invoiceMeta";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const state = await getState();
+    const metas = await listMetas().catch(() => ({}));
     const withdrawn = await listWithdrawn().catch(() => ({} as Awaited<ReturnType<typeof listWithdrawn>>));
     // Serverless instances do not share /tmp, so an Auditor note can be
     // missing here. The score and hold are on chain; rebuild the explanation
@@ -15,7 +17,7 @@ export async function GET() {
       if (inv.note || !inv.audited) return inv;
       const c = state.campaigns.find((x) => x.id === inv.campaign);
       if (!c) return inv;
-      const r = ruleAudit(inv, c, state);
+      const r = ruleAudit(inv, c, state, metas);
       const over = r.ref && r.line && r.line.unit > r.ref.max ? Math.round((r.line.unit / r.ref.max - 1) * 100) : 0;
       return {
         ...inv,

@@ -15,6 +15,10 @@ import { metaById } from "./catalog";
 import { geminiJson, hasGemini } from "./gemini";
 import { usd, type AuditNote, type CampaignView, type ChainState, type InvoiceView } from "./chain";
 import { keys, programAs, saveAuditNote, sendTx } from "./server";
+import { crossChecks } from "./auditRules";
+import type { InvoiceMeta } from "./suppliers";
+import { listMetas, saveMeta } from "./invoiceMeta";
+import { aiFindings, readInvoice } from "./aiReader";
 
 export const HOLD_AT = 60;
 
@@ -29,7 +33,7 @@ function priceFor(item: string) {
 }
 
 /** Deterministic checks. Cheap, explainable, always on. */
-export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState) {
+export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, metas: Record<string, InvoiceMeta> = {}) {
   const reasons: string[] = [];
   let score = 5;
   const line = parseLine(inv.description);
@@ -72,8 +76,14 @@ export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState) 
     reasons.push(`Invoice would use ${Math.round((inv.amount / c.raised) * 100)}% of everything raised.`);
   }
 
-  const twin = state.invoices.find(
-    (o) => o.pda !== inv.pda && o.campaign === inv.campaign && o.status !== "vetoed" &&
+  // Splitting, duplicate billing, reused invoice number / ETTN, tax number and date.
+  const cross = crossChecks(inv, state.invoices, metas, inv.time + 60);
+  for (const f of cross) {
+    score += f.points;
+    reasons.push(f.reason);
+  }
+  const twin = !cross.some((f) => f.id === "duplicate") && state.invoices.find(
+    (o) => o.pda !== inv.pda && o.campaign === inv.campaign && o.status !== "vetoed" && !o.withdrawn &&
       o.description.toLowerCase() === inv.description.toLowerCase()
   );
   if (twin) {
@@ -125,10 +135,16 @@ ${history || "(none)"}`;
 }
 
 /** Runs the Auditor on one invoice and writes the verdict on chain. */
-export async function auditInvoice(inv: InvoiceView, state: ChainState): Promise<AuditNote> {
+export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { mime: string; bytes: Buffer }): Promise<AuditNote> {
   const c = state.campaigns.find((x) => x.id === inv.campaign);
   if (!c) throw new Error("campaign not found");
-  const rules = ruleAudit(inv, c, state);
+  const metas = await listMetas().catch(() => ({}) as Awaited<ReturnType<typeof listMetas>>);
+  const rules = ruleAudit(inv, c, state, metas);
+  // The AI reader reads the invoice file itself (Gemini, when a key is set), in parallel with the verdict.
+  const recent = state.invoices.filter((o) => o.campaign === c.id && o.pda !== inv.pda).slice(0, 8).map((o) => `${o.description} = ${usd(o.amount)} (${o.status})`);
+  const reading = doc
+    ? readInvoice({ ...doc, typed: { description: inv.description, amount: inv.amount, payee: inv.payee, ...metas[inv.pda] }, recent, ruleReasons: rules.reasons }).catch(() => ({ status: "busy" as const, review: undefined }))
+    : null;
   let note: AuditNote = {
     score: rules.score,
     hold: rules.hold,
@@ -153,6 +169,17 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState): Promise
     } catch (e) {
       console.warn("[auditor] Claude unavailable, using rules:", (e as Error).message);
     }
+  }
+
+  if (reading) {
+    const ai = await reading;
+    await saveMeta(inv.pda, { ...(metas[inv.pda] ?? { invoiceNo: "", vkn: "", date: "" }), ai: ai.review, aiStatus: ai.status }).catch(() => {});
+    if (ai.review) {
+      const extra = aiFindings(ai.review);
+      const score = Math.min(100, note.score + extra.reduce((s, f) => s + f.points, 0));
+      const hold = note.hold || score >= HOLD_AT;
+      note = { ...note, score, hold, reasons: [...note.reasons, ...extra.map((f) => f.reason)], reader: "ai", readerSummary: ai.review.summary };
+    } else note = { ...note, reader: ai.status === "off" ? "off" : "busy" };
   }
 
   const auditor = keys.auditor;
