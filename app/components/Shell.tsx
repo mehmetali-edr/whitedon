@@ -8,7 +8,7 @@ import { Aurora, Manifesto } from "./Motion";
 import { setLang, useLang } from "@/lib/lang";
 import {
   IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark,
-  IconWallet, IconMedal, IconPen, IconSpark, IconPlay, IconRoute, IconFileCheck, IconBuilding, IconCalc,
+  IconWallet, IconMedal, IconPen, IconSpark, IconPlay, IconRoute, IconFileCheck, IconBuilding, IconCalc, IconBox, IconDepot,
 } from "./Icons";
 
 const WalletMultiButton = dynamic(
@@ -22,6 +22,7 @@ const NAV = [
   { group: "Give", href: "/#campaigns", label: "Campaigns", icon: IconHeart },
   { group: "Give", href: "/faith", label: "Faith-based giving", icon: IconMoonStar, tab: "Faith" },
   { group: "Give", href: "/zakat/wallet", label: "Zakat wallet", icon: IconCalc },
+  { group: "Give", href: "/goods", label: "Give goods", icon: IconBox },
   { group: "You", href: "/impact", label: "My donations", icon: IconWallet, tab: "Mine" },
   { group: "You", href: "/track", label: "Track a donation", icon: IconRoute },
   { group: "You", href: "/badges", label: "Badges", icon: IconMedal, tab: "Badges" },
@@ -30,6 +31,7 @@ const NAV = [
   { group: "Trust", href: "/verify", label: "Verify a file", icon: IconFileCheck },
   { group: "Trust", href: "/signers", label: "Signer panel", icon: IconPen },
   { group: "Organisers", href: "/org", label: "Charity panel", icon: IconBuilding },
+  { group: "Organisers", href: "/depot", label: "Depot", icon: IconDepot },
   { group: "Organisers", href: "/start", label: "Start a campaign", icon: IconSpark },
   { group: "Organisers", href: "/demo", label: "Demo mode", icon: IconPlay },
 ];

@@ -12,6 +12,7 @@ import { programError } from "@/lib/errors";
 import { AddrLink, Progress, StatusChip, TxLink, ago } from "@/components/Bits";
 import { useTokenBalance } from "@/components/WalletCard";
 import { OrgBadge, useVerified } from "@/components/OrgBadge";
+import { InkindSection } from "@/components/Inkind";
 
 const PRESETS = [10, 25, 50, 100];
 
@@ -54,6 +55,8 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
               <div className="stat"><b>{donations.length}</b><span>donations</span></div>
             </div>
           </div>
+
+          <InkindSection campaign={meta.id} />
 
           <div className="card pad">
             <div className="row between" style={{ marginBottom: 6 }}>
