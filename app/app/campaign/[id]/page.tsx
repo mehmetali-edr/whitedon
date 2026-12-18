@@ -98,7 +98,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
         </div>
 
         <aside className="stack" style={{ position: "sticky", top: 90 }}>
-          <DonateBox campaignId={meta.id} title={meta.title} org={meta.org} />
+          <DonateBox campaignId={meta.id} title={meta.title} org={meta.org} slug={meta.slug} />
           <div className="card pad">
             <h3 style={{ fontSize: 16, marginBottom: 6 }}>Recent donors</h3>
             {donations.slice(0, 6).map((d) => (
@@ -115,7 +115,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
   );
 }
 
-function DonateBox({ campaignId, title, org }: { campaignId: number; title: string; org: string }) {
+function DonateBox({ campaignId, title, org, slug }: { campaignId: number; title: string; org: string; slug: string }) {
   const verified = useVerified(org);
   const { connection } = useConnection();
   const { publicKey, sendTransaction } = useWallet();
@@ -182,6 +182,7 @@ function DonateBox({ campaignId, title, org }: { campaignId: number; title: stri
           {result.ok && result.sig && result.text.startsWith("Thank") && <> · <Link className="x" href={"/track/" + result.sig}>Track this donation →</Link></>}
         </div>
       )}
+      <Link className="note x" href={`/give/${slug}`}>📱 Give from your phone: Solana Pay QR or Blink →</Link>
       <div className="note">Devnet only: tUSD is a test token with no real value. Your donation receipt is public on Solana.</div>
     </div>
   );
