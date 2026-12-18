@@ -1,0 +1,266 @@
+"use client";
+// Zakat wallet: nisab from a live gold/silver price, the hawl tracked with records the donor signs
+// in their own wallet, then one signature that pays zakat (kind 1, which the program only accepts
+// for eligible campaigns) across campaigns, plus optional sadaqah, with the yearly receipt memo in
+// the same transaction.
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { CAMPAIGNS, metaById } from "@/lib/catalog";
+import { confirmTx, explorer, usd } from "@/lib/chain";
+import { KIND, buildDonateTx, preflight } from "@/lib/donate";
+import { programError } from "@/lib/errors";
+import { memoIx } from "@/lib/memo";
+import { sendMemo } from "@/lib/walletMemo";
+import { useChain, refreshChain } from "@/lib/useChain";
+import { useOrgs } from "@/lib/useOrgs";
+import { useTokenBalance } from "@/components/WalletCard";
+import { GOLD_NISAB_G, SILVER_NISAB_G, priceSource, useMetals } from "@/components/ZakatCalculator";
+import type { Madhhab, Split, ZakatState } from "@/lib/hawl";
+
+/** Mirrors the program's rule: zakat only reaches these categories (disaster relief, scholarships). */
+const ELIGIBLE = [0, 5];
+const MADHHAB: { key: Madhhab; name: string; rule: string }[] = [
+  { key: "hanafi", name: "Hanafi", rule: "Only the start and the end of the year count. Dipping below nisab in between does not stop the hawl; losing everything does." },
+  { key: "shafii", name: "Shafi'i", rule: "Wealth must stay at or above nisab the whole year. A checkpoint below nisab stops the hawl." },
+  { key: "hanbali", name: "Hanbali", rule: "Like Shafi'i: falling below nisab during the year stops the hawl." },
+];
+type View = ZakatState & { hawlSecs: number; secondsLeft: number | null; complete: boolean };
+
+async function api<T>(body: object): Promise<T> {
+  const r = await fetch("/api/zakat", { method: "POST", body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error);
+  return j;
+}
+
+export default function ZakatWalletPage() {
+  return (
+    <Suspense fallback={<div className="card pad note">Loading…</div>}>
+      <ZakatWallet />
+    </Suspense>
+  );
+}
+
+function ZakatWallet() {
+  const q = useSearchParams();
+  const { connection } = useConnection();
+  const wallet = useWallet();
+  const { publicKey, sendTransaction } = wallet;
+  const { setVisible } = useWalletModal();
+  const { bal, refresh } = useTokenBalance();
+  const { state } = useChain();
+  const orgs = useOrgs();
+  const prices = useMetals();
+  const [outside, setOutside] = useState(Number(q.get("outside") ?? 0) || 0);
+  const [debts, setDebts] = useState(Number(q.get("debts") ?? 0) || 0);
+  const [basis, setBasis] = useState<"gold" | "silver">(q.get("basis") === "silver" ? "silver" : "gold");
+  const [madhhab, setMadhhab] = useState<Madhhab>("hanafi");
+  const [v, setV] = useState<View | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
+  const [niyyah, setNiyyah] = useState(false);
+  const [custom, setCustom] = useState<Record<number, number>>({});
+  const [sadaqah, setSadaqah] = useState<{ campaign: number; amount: number }>({ campaign: 0, amount: 0 });
+
+  const w = publicKey?.toBase58() ?? "";
+  const load = useCallback(async () => {
+    if (!w) return setV(null);
+    const r = await fetch("/api/zakat?wallet=" + w, { cache: "no-store" });
+    if (r.ok) setV(await r.json());
+  }, [w]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => { if (v?.hawl) setMadhhab(v.hawl.madhhab); }, [v?.hawl]);
+
+  const g = prices?.gold.usdPerGram ?? 0, s = prices?.silver.usdPerGram ?? 0;
+  const nisab = Math.round((basis === "gold" ? GOLD_NISAB_G * g : SILVER_NISAB_G * s) * 100) / 100;
+  const balance = Math.max(0, Math.round(((bal ?? 0) + outside - debts) * 100) / 100);
+  const due = balance >= nisab && nisab > 0 ? Math.floor(balance * 0.025 * 100) / 100 : 0;
+  const left = v?.hawl ? Math.max(0, v.hawl.startedAt + v.hawlSecs - Math.floor(now / 1000)) : null;
+  const complete = left === 0;
+
+  const verified = (org: string) => orgs?.orgs[org]?.status === "verified";
+  const eligible = CAMPAIGNS.filter((m) => ELIGIBLE.includes(m.category) && verified(m.org));
+  const others = CAMPAIGNS.filter((m) => !ELIGIBLE.includes(m.category) && verified(m.org));
+  // Rule-based suggestion (explained on screen, not AI): split by what each campaign still needs.
+  const plan = useMemo(() => {
+    const need = eligible.map((m) => {
+      const c = state?.campaigns.find((x) => x.id === m.id);
+      return Math.max(1, (c ? c.goal - c.raised : m.goalUsd));
+    });
+    const total = need.reduce((a, b) => a + b, 0);
+    let rest = due;
+    return eligible.map((m, i) => {
+      const auto = i === eligible.length - 1 ? Math.round(rest * 100) / 100 : Math.floor((due * need[i]) / total * 100) / 100;
+      rest -= auto;
+      return { campaign: m.id, amount: custom[m.id] ?? auto };
+    });
+  }, [eligible, state, due, custom]);
+  const zakatTotal = Math.round(plan.reduce((t, p) => t + p.amount, 0) * 100) / 100;
+
+  async function run(key: string, f: () => Promise<void>) {
+    setBusy(key);
+    setMsg(null);
+    try {
+      await f();
+    } catch (e) {
+      setMsg({ ok: false, text: programError(e) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const signRecord = (kind: "start" | "check") => run(kind, async () => {
+    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind, wallet: w, madhhab, balance, nisab });
+    const sig = await sendMemo(connection, wallet, memo);
+    const nv = await api<View>({ action: "commit", record, sig });
+    setV(nv);
+    setMsg({ ok: !nv.ended || kind === "start", text: kind === "start" ? "Hawl started. The record is signed in your wallet on Solana." : nv.ended ? nv.ended.reason : "Checkpoint signed. Your hawl continues.", sig });
+  });
+
+  const pay = () => run("pay", async () => {
+    if (!publicKey) return setVisible(true);
+    const splits: Split[] = [...plan.filter((p) => p.amount > 0).map((p) => ({ ...p, kind: "zakat" as const })), ...(sadaqah.amount > 0 && sadaqah.campaign ? [{ ...sadaqah, kind: "sadaqah" as const }] : [])];
+    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "pay", wallet: w, balance, nisab, splits, niyyah });
+    const tx = await buildDonateTx(connection, publicKey, plan.filter((p) => p.amount > 0).map((p) => ({ campaignId: p.campaign, amount: p.amount })), KIND.zakat);
+    if (sadaqah.amount > 0 && sadaqah.campaign) {
+      const t2 = await buildDonateTx(connection, publicKey, [{ campaignId: sadaqah.campaign, amount: sadaqah.amount }], KIND.gift);
+      tx.add(...t2.instructions.slice(1));
+    }
+    tx.add(memoIx(publicKey, memo));
+    const problem = await preflight(connection, tx, publicKey, zakatTotal + (sadaqah.amount || 0));
+    if (problem) throw new Error(problem.reason + (problem.faucet ? " Use “Get test dollars” on the home page first." : ""));
+    const sig = await sendTransaction(tx, connection);
+    await confirmTx(connection, sig);
+    const nv = await api<View>({ action: "commit", record, sig });
+    setV(nv);
+    setNiyyah(false);
+    refresh();
+    refreshChain();
+    setMsg({ ok: true, text: `Zakat of ${usd(zakatTotal, 2)} paid in one signature, with your year ${nv.receipts.at(-1)?.year} receipt on chain. Your next hawl starts now.`, sig });
+  });
+
+  const pct = v?.hawl && left !== null ? 100 - (left / v.hawlSecs) * 100 : 0;
+  const fmt = (sec: number) => (sec > 86400 ? `${Math.ceil(sec / 86400)} days` : sec > 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`);
+
+  return (
+    <>
+      <div className="section-title page-hero">
+        <div>
+          <span className="eyebrow">Zakat wallet</span>
+          <h1 style={{ fontSize: 30 }}>Nisab, hawl and a receipt on chain</h1>
+          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
+            Your hawl starts, continues and ends with records you sign in your own wallet. When the year is complete, one signature pays 2.5% across eligible campaigns as zakat, which the WhiteDon program keeps apart from ordinary gifts.
+          </p>
+        </div>
+        <Link className="btn white" href="/zakat/calculator">Calculator</Link>
+      </div>
+      {v && v.hawlSecs < 86400 && <div className="testnet-banner">⏩ Demo fast mode: a lunar year (hawl) lasts {v.hawlSecs} seconds here so you can try the whole cycle. In production it is 354 days.</div>}
+
+      {!publicKey ? (
+        <div className="card pad row between wrap"><span>Connect your wallet to start your hawl. The calculator works without one.</span><button className="btn" onClick={() => setVisible(true)}>Connect wallet</button></div>
+      ) : (
+        <div className="c-grid" style={{ marginTop: 0 }}>
+          <div className="grid" style={{ gap: 16 }}>
+            <section className="card pad grid" style={{ gap: 10 }}>
+              <h2 style={{ fontSize: 19 }}>1. Your wealth and nisab</h2>
+              <div className="row between"><span>Test dollars in this wallet</span><b>{usd(bal ?? 0, 2)}</b></div>
+              <label className="row between" style={{ gap: 16 }}><span>Assets outside this wallet ($)</span><input className="input" style={{ maxWidth: 150 }} type="number" min={0} value={outside} onChange={(e) => setOutside(Math.max(0, Number(e.target.value)))} /></label>
+              <label className="row between" style={{ gap: 16 }}><span>Debts due now ($)</span><input className="input" style={{ maxWidth: 150 }} type="number" min={0} value={debts} onChange={(e) => setDebts(Math.max(0, Number(e.target.value)))} /></label>
+              <div className="row wrap" style={{ gap: 8 }}>
+                <button className={"btn sm " + (basis === "gold" ? "" : "ghost")} onClick={() => setBasis("gold")}>Gold nisab ({GOLD_NISAB_G} g)</button>
+                <button className={"btn sm " + (basis === "silver" ? "" : "ghost")} onClick={() => setBasis("silver")}>Silver nisab ({SILVER_NISAB_G} g)</button>
+              </div>
+              <div className="kpis">
+                <div><span className="note">Net wealth</span><b>{usd(balance, 2)}</b></div>
+                <div><span className="note">Nisab ({basis})</span><b>{usd(nisab, 2)}</b></div>
+                <div><span className="note">2.5% due</span><b style={{ color: due ? "var(--brand)" : undefined }}>{usd(due, 2)}</b></div>
+              </div>
+              <div className="note">Prices from {priceSource(prices?.gold)}. Amounts are declared by you; this is an estimate, not a fatwa.</div>
+            </section>
+
+            <section className="card pad grid" style={{ gap: 10 }}>
+              <h2 style={{ fontSize: 19 }}>2. Madhhab and hawl</h2>
+              <div className="madhhab-rules">
+                {MADHHAB.map((m) => (
+                  <div key={m.key} className={madhhab === m.key ? "on" : ""} role="button" tabIndex={0} style={{ cursor: v?.hawl ? "default" : "pointer" }} onClick={() => !v?.hawl && setMadhhab(m.key)}>
+                    <b>{m.name}{madhhab === m.key ? " ✓" : ""}</b><span>{m.rule}</span>
+                  </div>
+                ))}
+                {v?.hawl && <div className="note">The madhhab is fixed for this hawl.</div>}
+              </div>
+              {v?.ended && <div className="verdict hold">{v.ended.reason}</div>}
+              {!v?.hawl ? (
+                <button className="btn" style={{ justifySelf: "start" }} disabled={busy !== null || balance < nisab || !nisab} onClick={() => signRecord("start")}>
+                  {busy === "start" ? "Waiting for your wallet…" : balance < nisab ? "Below nisab: no hawl to start" : "Start my hawl (sign)"}
+                </button>
+              ) : (
+                <div className="row wrap" style={{ gap: 16, alignItems: "center" }}>
+                  <div className="ar-gauge" style={{ ["--p" as string]: `${pct}%`, width: 86, height: 86 }}><b>{complete ? "✓" : `${Math.round(pct)}%`}</b><small>hawl</small></div>
+                  <div className="grid" style={{ gap: 4 }}>
+                    <b>{complete ? "Hawl complete: zakat is due" : `${fmt(left ?? 0)} left`}</b>
+                    <span className="note">Started {new Date(v.hawl.startedAt * 1000).toLocaleString()} · <a className="x" href={explorer("tx", v.hawl.startTx)} target="_blank" rel="noreferrer">signed ↗</a> · {v.hawl.checks.length} checkpoint{v.hawl.checks.length === 1 ? "" : "s"}</span>
+                    {!complete && <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={busy !== null} onClick={() => signRecord("check")}>{busy === "check" ? "Signing…" : "Record a checkpoint (sign)"}</button>}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <section className="card pad grid" style={{ gap: 10, opacity: complete ? 1 : 0.6 }}>
+              <h2 style={{ fontSize: 19 }}>3. Pay zakat</h2>
+              <div className="note">Suggested split (a rule, not AI): your {usd(due, 2)} is shared by what each eligible, verified campaign still needs. Change any amount.</div>
+              {plan.map((p) => (
+                <label key={p.campaign} className="row between" style={{ gap: 12 }}>
+                  <span>{metaById(p.campaign)?.title} <span className="chip ok">zakat-eligible</span></span>
+                  <input className="input" style={{ maxWidth: 130 }} type="number" min={0} step={0.01} value={p.amount} onChange={(e) => setCustom({ ...custom, [p.campaign]: Math.max(0, Number(e.target.value)) })} />
+                </label>
+              ))}
+              <div className="row between wrap" style={{ gap: 8 }}>
+                <span className="note">Optional sadaqah to</span>
+                <select className="input" style={{ maxWidth: 260 }} value={sadaqah.campaign} onChange={(e) => setSadaqah({ ...sadaqah, campaign: Number(e.target.value) })}>
+                  <option value={0}>none</option>
+                  {others.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+                </select>
+                <input className="input" style={{ maxWidth: 110 }} type="number" min={0} value={sadaqah.amount} onChange={(e) => setSadaqah({ ...sadaqah, amount: Math.max(0, Number(e.target.value)) })} />
+              </div>
+              <label className={"niyyah " + (niyyah ? "on" : "")}>
+                <span className="row" style={{ gap: 8 }}><input type="checkbox" checked={niyyah} onChange={(e) => setNiyyah(e.target.checked)} /> <b>Niyyah: I intend this payment as my zakat</b></span>
+                <span className="note">Zakat needs the intention. WhiteDon passes it to the campaigns as your agent (wakalah); the receipt records that you confirmed it.</span>
+              </label>
+              <button className="btn" disabled={!complete || !niyyah || busy !== null || zakatTotal <= 0} onClick={pay}>
+                {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(zakatTotal + (sadaqah.amount || 0), 2)} in one signature`}
+              </button>
+              {!complete && <div className="note">Available when your hawl is complete.</div>}
+            </section>
+            {msg && <div className={`verdict ${msg.ok ? "fair" : "hold"}`}>{msg.text} {msg.sig && <a className="x" href={explorer("tx", msg.sig)} target="_blank" rel="noreferrer">View tx ↗</a>}</div>}
+          </div>
+
+          <aside className="card pad grid" style={{ gap: 8, alignContent: "start" }}>
+            <h3 style={{ fontSize: 16 }}>Zakat receipts</h3>
+            {!v?.receipts.length && <div className="note">No zakat paid from this wallet yet.</div>}
+            {v?.receipts.slice().reverse().map((r) => (
+              <div key={r.tx} className="li">
+                <div>
+                  <b>Year {r.year}: {usd(r.zakat, 2)} zakat</b>{r.sadaqah ? ` + ${usd(r.sadaqah, 2)} sadaqah` : ""}
+                  <div className="note">{r.splits.length} campaigns · {MADHHAB.find((m) => m.key === r.madhhab)?.name} · <Link className="x" href={"/track/" + r.tx}>track</Link> · <a className="x" href={explorer("tx", r.tx)} target="_blank" rel="noreferrer">tx ↗</a></div>
+                </div>
+                <button className="linkish x note" onClick={async () => {
+                  const { downloadReceipt } = await import("@/lib/receiptPdf");
+                  await downloadReceipt({ kind: "zakat", amount: r.zakat + r.sadaqah, donor: w, tx: r.tx, madhhab: MADHHAB.find((m) => m.key === r.madhhab)?.name, year: { label: `Zakat year ${r.year}`, zakat: r.zakat, sadaqah: r.sadaqah, splits: r.splits.length }, at: r.at });
+                }}>⬇ PDF</button>
+              </div>
+            ))}
+            <div className="note">Zakat goes only to disaster relief and scholarships; the program rejects zakat for other campaigns.</div>
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}

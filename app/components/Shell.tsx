@@ -8,7 +8,7 @@ import { Aurora, Manifesto } from "./Motion";
 import { setLang, useLang } from "@/lib/lang";
 import {
   IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark,
-  IconWallet, IconMedal, IconPen, IconSpark, IconPlay, IconRoute, IconFileCheck, IconBuilding,
+  IconWallet, IconMedal, IconPen, IconSpark, IconPlay, IconRoute, IconFileCheck, IconBuilding, IconCalc,
 } from "./Icons";
 
 const WalletMultiButton = dynamic(
@@ -21,6 +21,7 @@ const NAV = [
   { group: "Give", href: "/", label: "Home", icon: IconHome, tab: "Home" },
   { group: "Give", href: "/#campaigns", label: "Campaigns", icon: IconHeart },
   { group: "Give", href: "/faith", label: "Faith-based giving", icon: IconMoonStar, tab: "Faith" },
+  { group: "Give", href: "/zakat/wallet", label: "Zakat wallet", icon: IconCalc },
   { group: "You", href: "/impact", label: "My donations", icon: IconWallet, tab: "Mine" },
   { group: "You", href: "/track", label: "Track a donation", icon: IconRoute },
   { group: "You", href: "/badges", label: "Badges", icon: IconMedal, tab: "Badges" },
@@ -49,7 +50,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     localStorage.setItem("whitedon-theme", t);
     setTheme(t);
   };
-  const on = (href: string) => (href === "/" ? path === "/" : href === "/faith" ? path.startsWith("/faith") || path.startsWith("/zakat") : path.startsWith(href.replace("/#campaigns", "/campaign")));
+  const on = (href: string) => (href === "/" ? path === "/" : href === "/faith" ? path.startsWith("/faith") || (path.startsWith("/zakat") && !path.startsWith("/zakat/wallet")) : path.startsWith(href.replace("/#campaigns", "/campaign")));
 
   return (
     <div className="shell">

@@ -1,0 +1,25 @@
+// Zakat wallet API: GET the hawl and receipts for a wallet; POST prepare (record + memo to sign)
+// or commit (the donor's wallet signed it; checked on Solana). See lib/hawl.ts.
+import { commit, hawlView, prepare, zakatState } from "@/lib/hawl";
+import { limited } from "@/lib/ratelimit";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  const wallet = new URL(req.url).searchParams.get("wallet") ?? "";
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) return Response.json({ error: "Invalid wallet" }, { status: 400 });
+  return Response.json(hawlView(await zakatState(wallet)));
+}
+
+export async function POST(req: Request) {
+  const rl = limited(req, "zakat", 20, 60);
+  if (rl) return rl;
+  const b = await req.json().catch(() => ({}));
+  try {
+    if (b.action === "prepare") return Response.json(await prepare(b));
+    if (b.action === "commit") return Response.json(await commit(b));
+    return Response.json({ error: "Unknown action" }, { status: 400 });
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 400 });
+  }
+}
