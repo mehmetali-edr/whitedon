@@ -11,10 +11,7 @@ import {
   IconWallet, IconMedal, IconPen, IconSpark, IconPlay, IconRoute, IconFileCheck, IconBuilding, IconCalc, IconBox, IconDepot,
 } from "./Icons";
 
-const WalletMultiButton = dynamic(
-  async () => (await import("@solana/wallet-adapter-react-ui")).WalletMultiButton,
-  { ssr: false }
-);
+const HeaderWallet = dynamic(() => import("./HeaderWallet"), { ssr: false });
 
 // `tab` = short label for the mobile tab bar (5 slots).
 const NAV = [
@@ -90,7 +87,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <button className="icon-btn" onClick={toggle} aria-label="Toggle theme">
               {theme === "light" ? <IconMoon /> : <IconSun />}
             </button>
-            <WalletMultiButton />
+            <HeaderWallet />
           </div>
         </header>
         <main className="page" key={path}>{children}</main>

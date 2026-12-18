@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useWallet } from "@solana/wallet-adapter-react";
 import Stamp, { type StampData } from "@/components/Stamp";
 import { SIGNER_ROLES } from "@/lib/catalog";
 import { CHAIN, requiredApprovals, short, usd } from "@/lib/chain";
@@ -21,6 +22,11 @@ export default function Signers() {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
   const key = CHAIN.signers[who] ?? "";
+  const { publicKey } = useWallet();
+  const mineIdx = publicKey ? CHAIN.signers.indexOf(publicKey.toBase58()) : -1;
+  useEffect(() => {
+    if (mineIdx >= 0) setWho(mineIdx);
+  }, [mineIdx]);
 
   const invs = state?.invoices ?? [];
   const queue = invs.filter((i) => i.status === "pending" && !i.withdrawn && !i.approvals.includes(who));
@@ -53,21 +59,22 @@ export default function Signers() {
           <span className="eyebrow">Signer panel</span>
           <h1 style={{ fontSize: 30 }}>Sign as one of the vault keyholders</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
-            Every campaign vault has three independent signers. On devnet their keys are held by the server so you can try each role.
+            Every campaign vault has three independent signers. Pick a role card to act as that signer. On devnet their keys are held by the server so you can try each role; if your connected wallet is one of the signer keys, its card is picked for you.
           </p>
         </div>
       </div>
 
       <section className="badge-stage signer-stage">
         <MultisigFlow />
-        <div className="signer-grid">
+        <div className="signer-grid" role="group" aria-label="Choose the signer role to act as">
           {SIGNER_ROLES.map((r, i) => (
-            <button key={r} className={`bcard signer-card ${who === i ? "on" : ""}`} style={{ ["--tint" as string]: SIGNER_THEME[i].tint }} onClick={() => setWho(i)}>
+            <button key={r} type="button" aria-pressed={who === i} className={`bcard signer-card ${who === i ? "on" : ""}`} style={{ ["--tint" as string]: SIGNER_THEME[i].tint }} onClick={() => setWho(i)}>
               <div className="borb small"><SignerIcon i={i} /></div>
               <h3>{r}</h3>
               <span className="btag">{SIGNER_THEME[i].tag}</span>
               <span className="bnote">{ROLE_NOTES[i]}</span>
               <span className="bnote mono">{short(CHAIN.signers[i] ?? "")}</span>
+              {mineIdx === i && <span className="chip ok mine">Your wallet</span>}
               {who === i && <span className="blevel">Signing as</span>}
             </button>
           ))}

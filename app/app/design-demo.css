@@ -223,3 +223,6 @@ details.audit-more[open] summary { margin-bottom: 8px; }
 .wm-net { font-size: 13px; padding: 4px 10px; display: flex; align-items: center; gap: 6px; }
 .wm-warn { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #fdecea; color: #8a1f17; }
 @media (max-width: 760px) { .wallet-menu { position: fixed; right: 12px; top: 64px; } }
+a.wm-item { display: block; text-decoration: none; }
+.signer-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+.signer-card .chip.mine { position: absolute; top: 10px; right: 10px; font-size: 11px; }
