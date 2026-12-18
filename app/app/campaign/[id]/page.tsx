@@ -172,6 +172,7 @@ function DonateBox({ campaignId, title }: { campaignId: number; title: string })
       {result && (
         <div className={`verdict ${result.ok ? "fair" : "hold"}`}>
           {result.text} {result.sig && <TxLink sig={result.sig} />}
+          {result.ok && result.sig && result.text.startsWith("Thank") && <> · <Link className="x" href={"/track/" + result.sig}>Track this donation →</Link></>}
         </div>
       )}
       <div className="note">Devnet only: tUSD is a test token with no real value. Your donation receipt is public on Solana.</div>

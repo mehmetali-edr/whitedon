@@ -89,7 +89,7 @@ export default function Impact() {
                   {meta && <img src={meta.photo} alt="" style={{ width: 52, height: 52, borderRadius: 14, objectFit: "cover" }} />}
                   <div>
                     <b>{usd(d.amount, 2)} to {meta?.title ?? c?.title}</b>
-                    <div className="note">{ago(d.time)} · receipt <AddrLink addr={d.pda}>{short(d.pda)}</AddrLink> · {(share * 100).toFixed(2)}% of the campaign</div>
+                    <div className="note">{ago(d.time)} · receipt <AddrLink addr={d.pda}>{short(d.pda)}</AddrLink> · {(share * 100).toFixed(2)}% of the campaign · <Link className="x" href={"/track/" + d.pda}>Track →</Link></div>
                   </div>
                 </div>
                 {d.kindId > 0 ? <span className="chip brand">{KIND_LABEL[d.kindId]?.en ?? "Faith gift"}</span> : <span className="chip">Gift</span>}

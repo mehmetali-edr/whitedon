@@ -47,3 +47,27 @@ export const IconSpark = () => (
 export const IconPlay = () => (
   <svg viewBox="0 0 24 24" {...Q}><circle cx="12" cy="12" r="9" /><path d="m10 8.5 5.5 3.5-5.5 3.5Z" /></svg>
 );
+export const IconBox = () => (
+  <svg viewBox="0 0 24 24" {...P}><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5Z" /><path d="M3 7.5 12 12l9-4.5M12 12v9" /></svg>
+);
+export const IconDepot = () => (
+  <svg viewBox="0 0 24 24" {...P}><path d="M3 21V9l9-5 9 5v12" /><path d="M7 21v-8h10v8M7 17h10" /></svg>
+);
+export const IconRoute = () => (
+  <svg viewBox="0 0 24 24" {...P}><circle cx="6" cy="19" r="2.2" /><circle cx="18" cy="5" r="2.2" /><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8" /></svg>
+);
+export const IconFileCheck = () => (
+  <svg viewBox="0 0 24 24" {...P}><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8Z" /><path d="M14 3v5h5M9 14.5l2 2 4-4" /></svg>
+);
+export const IconBuilding = () => (
+  <svg viewBox="0 0 24 24" {...P}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3" /></svg>
+);
+export const IconPhone = () => (
+  <svg viewBox="0 0 24 24" {...P}><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></svg>
+);
+export const IconCalc = () => (
+  <svg viewBox="0 0 24 24" {...P}><rect x="5" y="3" width="14" height="18" rx="2.5" /><path d="M8 7h8M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01" /></svg>
+);
+export const IconCart = () => (
+  <svg viewBox="0 0 24 24" {...P}><path d="M3 4h2l2.4 11h10.2L20 8H6.2" /><circle cx="9" cy="19.5" r="1.4" /><circle cx="17" cy="19.5" r="1.4" /></svg>
+);

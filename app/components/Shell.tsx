@@ -8,7 +8,7 @@ import { Aurora, Manifesto } from "./Motion";
 import { setLang, useLang } from "@/lib/lang";
 import {
   IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark,
-  IconWallet, IconMedal, IconPen, IconSpark, IconPlay,
+  IconWallet, IconMedal, IconPen, IconSpark, IconPlay, IconRoute,
 } from "./Icons";
 
 const WalletMultiButton = dynamic(
@@ -22,6 +22,7 @@ const NAV = [
   { group: "Give", href: "/#campaigns", label: "Campaigns", icon: IconHeart },
   { group: "Give", href: "/faith", label: "Faith-based giving", icon: IconMoonStar, tab: "Faith" },
   { group: "You", href: "/impact", label: "My donations", icon: IconWallet, tab: "Mine" },
+  { group: "You", href: "/track", label: "Track a donation", icon: IconRoute },
   { group: "You", href: "/badges", label: "Badges", icon: IconMedal, tab: "Badges" },
   { group: "Trust", href: "/ledger", label: "Open ledger", icon: IconLedger, tab: "Ledger" },
   { group: "Trust", href: "/review", label: "Invoice review", icon: IconShield },

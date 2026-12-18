@@ -258,3 +258,7 @@ a.x { color: var(--brand); font-weight: 600; }
 .step.done .step-num { background: var(--ok-bg); color: var(--ok); }
 .step.next .step-num, .step.running .step-num { background: var(--brand); color: #fff; }
 .badge > * { position: relative; z-index: 1; }
+
+/* Devnet notice: shown on money screens */
+.testnet-banner { margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.5;
+  background: color-mix(in srgb, #f5b301 16%, var(--surface)); border: 1px solid color-mix(in srgb, #f5b301 45%, transparent); }
