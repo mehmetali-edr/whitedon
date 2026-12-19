@@ -18,12 +18,13 @@ export const MADHHABS: Madhhab[] = ["hanafi", "shafii", "hanbali"];
 export const HAWL_SECS = Number(process.env.HAWL_SECONDS) || 120;
 
 export type Check = { at: number; balance: number; nisab: number; tx: string; broke?: boolean };
-export type Hawl = { madhhab: Madhhab; startedAt: number; startTx: string; balance: number; nisab: number; checks: Check[] };
+/** demo: started with "demo wealth" (labelled test numbers); only such a hawl may be fast-forwarded. */
+export type Hawl = { madhhab: Madhhab; startedAt: number; startTx: string; balance: number; nisab: number; checks: Check[]; demo?: true };
 export type Split = { campaign: number; amount: number; kind: "zakat" | "sadaqah" };
 export type ZakatReceipt = { year: number; zakat: number; sadaqah: number; splits: Split[]; madhhab: Madhhab; tx: string; at: number; niyyah: true };
 export type ZakatState = { hawl: Hawl | null; receipts: ZakatReceipt[]; ended?: { at: number; reason: string } };
 
-type Rec = { kind: "start" | "check" | "pay"; wallet: string; at: number; madhhab: Madhhab; balance: number; nisab: number; splits?: Split[]; year?: number; niyyah?: true };
+type Rec = { kind: "start" | "check" | "pay"; wallet: string; at: number; madhhab: Madhhab; balance: number; nisab: number; splits?: Split[]; year?: number; niyyah?: true; demo?: true };
 
 const key = (w: string) => "zakat:" + w;
 const sha = (r: Rec) => createHash("sha256").update(canonical(r)).digest("hex");
@@ -41,13 +42,14 @@ export function hawlView(s: ZakatState, now = Math.floor(Date.now() / 1000)) {
 const num = (x: unknown) => Math.max(0, Math.round(Number(x) * 100) / 100 || 0);
 
 /** Step 1: the record to sign (the browser puts `memo` in a transaction from the donor's wallet). */
-export async function prepare(b: { kind?: string; wallet?: string; madhhab?: string; balance?: unknown; nisab?: unknown; splits?: Split[]; niyyah?: boolean }) {
+export async function prepare(b: { kind?: string; wallet?: string; madhhab?: string; balance?: unknown; nisab?: unknown; splits?: Split[]; niyyah?: boolean; demo?: boolean }) {
   const wallet = String(b.wallet ?? "");
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) throw new Error("Connect your wallet.");
   const kind = b.kind === "check" ? "check" : b.kind === "pay" ? "pay" : "start";
   const s = await zakatState(wallet);
   const madhhab = (kind === "start" ? MADHHABS.find((m) => m === b.madhhab) : s.hawl?.madhhab) ?? "hanafi";
   const rec: Rec = { kind, wallet, at: Math.floor(Date.now() / 1000), madhhab, balance: num(b.balance), nisab: num(b.nisab) };
+  if (kind === "start" && b.demo === true) rec.demo = true;
   if (kind !== "start" && !s.hawl) throw new Error("Start your hawl first.");
   if (kind === "start" && rec.balance < rec.nisab) throw new Error("Your wealth is below nisab, so no hawl starts. Sadaqah is always welcome.");
   if (kind === "pay") {
@@ -69,7 +71,7 @@ export async function commit(b: { record?: Rec; sig?: unknown }) {
   const sig = String(b.sig);
   const s = await zakatState(r.wallet);
   if (r.kind === "start") {
-    s.hawl = { madhhab: r.madhhab, startedAt: m.at, startTx: sig, balance: r.balance, nisab: r.nisab, checks: [] };
+    s.hawl = { madhhab: r.madhhab, startedAt: m.at, startTx: sig, balance: r.balance, nisab: r.nisab, checks: [], ...(r.demo ? { demo: true as const } : {}) };
     delete s.ended;
   } else if (r.kind === "check") {
     if (!s.hawl) throw new Error("No hawl running.");
@@ -97,3 +99,13 @@ export async function commit(b: { record?: Rec; sig?: unknown }) {
   return hawlView(s);
 }
 
+
+/** Demo only: move a demo hawl (started with labelled demo wealth) to the end of its year. Real hawls keep real time. */
+export async function fastForward(wallet: string) {
+  const s = await zakatState(wallet);
+  if (!s.hawl) throw new Error("Start your hawl first.");
+  if (!s.hawl.demo) throw new Error("Only a demo hawl can be fast-forwarded. A real hawl runs its full lunar year.");
+  s.hawl.startedAt = Math.min(s.hawl.startedAt, Math.floor(Date.now() / 1000) - HAWL_SECS);
+  await store.set(key(wallet), s);
+  return hawlView(s);
+}

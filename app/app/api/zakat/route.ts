@@ -1,6 +1,6 @@
 // Zakat wallet API: GET the hawl and receipts for a wallet; POST prepare (record + memo to sign)
 // or commit (the donor's wallet signed it; checked on Solana). See lib/hawl.ts.
-import { commit, hawlView, prepare, zakatState } from "@/lib/hawl";
+import { commit, fastForward, hawlView, prepare, zakatState } from "@/lib/hawl";
 import { limited } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +18,7 @@ export async function POST(req: Request) {
   try {
     if (b.action === "prepare") return Response.json(await prepare(b));
     if (b.action === "commit") return Response.json(await commit(b));
+    if (b.action === "demo-forward") return Response.json(await fastForward(String(b.wallet ?? "")));
     return Response.json({ error: "Unknown action" }, { status: 400 });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 400 });

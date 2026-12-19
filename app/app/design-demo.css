@@ -168,8 +168,13 @@ details.audit-more[open] summary { margin-bottom: 8px; }
 
 /* zakat: madhhab rules and the niyyah step */
 .madhhab-rules { display: grid; gap: 6px; }
-.madhhab-rules > div:not(.note) { display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); font-size: 13px; opacity: 0.7; }
-.madhhab-rules > div.on { opacity: 1; box-shadow: inset 3px 0 0 var(--brand); }
+.madhhab-rules > div:not(.note) { display: grid; gap: 2px; padding: 10px 12px 10px 38px; border-radius: 12px; background: var(--surface-2); font-size: 13px; border: 1.5px solid transparent; position: relative; transition: border-color .15s, background .15s; }
+.madhhab-rules > div:not(.note)::before { content: ""; position: absolute; left: 13px; top: 12px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text) 35%, transparent); }
+.madhhab-rules > div[role=radio]:hover { border-color: color-mix(in srgb, var(--brand) 40%, transparent); }
+.madhhab-rules > div.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 9%, var(--surface)); }
+.madhhab-rules > div.on::before { border-color: var(--brand); background: radial-gradient(circle, var(--brand) 45%, transparent 50%); }
+.madhhab-rules > div.locked { opacity: .55; }
+.madhhab-rules > div.locked.on { opacity: 1; }
 .niyyah { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--brand) 55%, transparent); }
 .niyyah.on { border-style: solid; background: color-mix(in srgb, var(--brand) 7%, transparent); }
 
