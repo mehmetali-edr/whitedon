@@ -10,6 +10,7 @@ import { memoText } from "./memo";
 import { anchorAs, checkWalletMemo } from "./memoServer";
 import { getState, keys, loadKey } from "./server";
 import { buildPoints, checkPrice } from "./priceIndex";
+import { disasterFeed } from "./disasters";
 import { quoteChecks } from "./priceRules";
 import { store, update } from "./store";
 import { SUPPLIERS } from "./suppliers";
@@ -58,6 +59,7 @@ export async function createOrder(b: NewOrder) {
   const qc = quoteChecks(total, Number(b.supplier), quotes, b.quoteReason ?? "");
   if (!qc.ok) throw new Error(qc.errors.join(" "));
   // Price comparison with the platform's index (or the pre-disaster baseline).
+  await disasterFeed().catch(() => null); // live disasters start a pre-disaster price baseline for their region
   const points = buildPoints(await getState().catch(() => null), Object.values(all));
   const price = checkPrice(points, item, unit, unitPrice, meta.id);
   const date = new Date().toISOString().slice(0, 10);

@@ -18,6 +18,7 @@ import { keys, programAs, saveAuditNote, sendTx } from "./server";
 import { crossChecks, orderChecks, type MatchOrder } from "./auditRules";
 import { listOrders } from "./orders";
 import { buildPoints, checkPrice } from "./priceIndex";
+import { disasterFeed } from "./disasters";
 import { normItem, pricePoints, type PriceCheck } from "./priceRules";
 import { unitOf, type Order } from "./orderTypes";
 import type { InvoiceMeta } from "./suppliers";
@@ -159,6 +160,7 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { 
   const c = state.campaigns.find((x) => x.id === inv.campaign);
   if (!c) throw new Error("campaign not found");
   const metas = await listMetas().catch(() => ({}) as Awaited<ReturnType<typeof listMetas>>);
+  await disasterFeed().catch(() => null); // registers pre-disaster baselines for regions a live disaster reaches
   const orders = Object.values(await listOrders().catch(() => ({})));
   const rules = ruleAudit(inv, c, state, metas, orders, invoicePrice(inv, state, orders));
   // The AI reader reads the invoice file itself (Gemini, when a key is set), in parallel with the verdict.

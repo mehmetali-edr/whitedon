@@ -258,3 +258,11 @@ a.wm-item { display: block; text-decoration: none; }
 .section-tabs a.on { color: var(--gold-ink, #3b210f); background: linear-gradient(135deg, var(--gold-2, #f7d6a2), var(--gold, #e8b26a)); }
 .section-tabs svg { width: 16px; height: 16px; }
 @media (max-width: 760px) { .section-tabs { padding: 10px 14px 0; overflow-x: auto; flex-wrap: nowrap; } .section-tabs a { white-space: nowrap; } }
+
+/* live disaster feed */
+.disaster-feed { margin: 18px 0; }
+.disaster-card { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--text) 12%, transparent); background: var(--surface); }
+.disaster-card.orange { border-color: color-mix(in srgb, #e8912d 60%, transparent); background: color-mix(in srgb, #e8912d 8%, var(--surface)); }
+.disaster-card.red { border-color: color-mix(in srgb, var(--bad) 60%, transparent); background: color-mix(in srgb, var(--bad) 8%, var(--surface)); }
+.disaster-ico { font-size: 18px; }
+.bell { font-size: 18px; }

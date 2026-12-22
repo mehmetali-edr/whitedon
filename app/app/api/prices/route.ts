@@ -3,13 +3,15 @@
 import { buildPoints, checkPrice, indexTable, marketEstimate } from "@/lib/priceIndex";
 import { listOrders } from "@/lib/orders";
 import { getState } from "@/lib/server";
+import { disasterFeed } from "@/lib/disasters";
 import { DISASTERS, FLAG_OVER, HOLD_OVER, QUOTE_THRESHOLD, MIN_QUOTES } from "@/lib/priceRules";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
-  const [state, orders] = await Promise.all([getState().catch(() => null), listOrders().catch(() => ({}))]);
+  // The live feed registers a pre-disaster baseline for every region a current disaster reaches.
+  const [state, orders] = await Promise.all([getState().catch(() => null), listOrders().catch(() => ({})), disasterFeed().catch(() => null)]);
   const points = buildPoints(state, Object.values(orders));
   const item = q.get("item");
   if (!item) {

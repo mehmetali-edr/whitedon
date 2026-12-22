@@ -6,6 +6,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CATEGORIES, SIGNER_ROLES, metaBySlug } from "@/lib/catalog";
 import { USDC_FAUCET, ended, isUsdc, requiredApprovals, short, tokenName, usd } from "@/lib/chain";
 import { confirmTx } from "@/lib/chain";
+import { EventCard, useDisasters } from "@/components/DisasterAlerts";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { buildDonateTx, preflight } from "@/lib/donate";
 import { programError } from "@/lib/errors";
@@ -22,6 +23,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
   const { state } = useChain();
   if (!meta) return <div className="card pad">Campaign not found. <Link className="x" href="/">Back home</Link></div>;
   const c = state?.campaigns.find((x) => x.id === meta.id);
+  const live = useDisasters()?.matches.find((m) => m.campaign === meta.id);
   const invoices = state?.invoices.filter((i) => i.campaign === meta.id) ?? [];
   const donations = state?.donations.filter((d) => d.campaign === meta.id) ?? [];
   const view = c ?? { raised: 0, goal: meta.goalUsd, spent: 0 };
@@ -45,6 +47,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
 
       <div className="c-grid">
         <div className="grid">
+          {live && <EventCard m={live} compact />}
           <div className="card pad grid" style={{ gap: 16 }}>
             <p style={{ margin: 0, fontSize: 16 }}>{meta.blurb}</p>
             <Progress c={view} />

@@ -7,6 +7,7 @@ import { useChain } from "@/lib/useChain";
 import { CampaignCard, Progress, ago, campaignName } from "@/components/Bits";
 import WalletCard from "@/components/WalletCard";
 import { ActivityFeed, CountUp, LiveTicker, money } from "@/components/Motion";
+import DisasterAlerts, { useDisasters } from "@/components/DisasterAlerts";
 
 export default function Home() {
   const { state, error } = useChain();
@@ -23,10 +24,14 @@ export default function Home() {
     };
   }, [state]);
 
-  const urgent = [...CAMPAIGNS].reverse().find((m) => m.urgent)!;
+  const feed = useDisasters();
+  // A live disaster near a campaign pins that campaign first.
+  const hit = feed?.matches[0] ? CAMPAIGNS.find((m) => m.id === feed.matches[0].campaign) : undefined;
+  const urgent = hit ?? [...CAMPAIGNS].reverse().find((m) => m.urgent)!;
   const urgentView = byId.get(urgent.id);
-  const list = CAMPAIGNS.filter((m) => cat === null || m.category === cat).sort((a, b) => Number(b.urgent) - Number(a.urgent));
-  const lead = CAMPAIGNS.find((m) => m.id === 1) ?? urgent;
+  const pinned = new Set(feed?.matches.map((x) => x.campaign) ?? []);
+  const list = CAMPAIGNS.filter((m) => cat === null || m.category === cat).sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)) || Number(b.urgent) - Number(a.urgent));
+  const lead = hit ?? CAMPAIGNS.find((m) => m.id === 1) ?? urgent;
   const featured = [lead, ...CAMPAIGNS.filter((m) => m.id !== lead.id).sort((a, b) => Number(b.urgent) - Number(a.urgent) || b.id - a.id).slice(0, 2)];
   const lastAudit = state?.invoices.filter((i) => i.note).sort((a, b) => (b.note!.at - a.note!.at))[0];
 
@@ -96,6 +101,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+      <DisasterAlerts />
 
       <div className="home-pair">
         <WalletCard />
