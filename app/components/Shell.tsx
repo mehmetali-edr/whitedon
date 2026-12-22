@@ -27,6 +27,7 @@ const MAIN: Item[] = [
   { href: "/ledger", label: "Transparency", icon: IconLedger, match: ["/ledger", "/verify", "/prices"], tab: "Ledger" },
 ];
 const PRO: Item[] = [
+  { href: "/for-charities", label: "For charities", icon: IconHeart, match: ["/for-charities"] },
   { href: "/org", label: "Charity panel", icon: IconBuilding, match: ["/org"] },
   { href: "/orders", label: "Purchase orders", icon: IconCart, match: ["/orders", "/supplier"] },
   { href: "/review", label: "Invoice review", icon: IconShield, match: ["/review"] },
