@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CATEGORIES, SIGNER_ROLES, metaBySlug } from "@/lib/catalog";
-import { USDC_FAUCET, isUsdc, requiredApprovals, short, tokenName, usd } from "@/lib/chain";
+import { USDC_FAUCET, ended, isUsdc, requiredApprovals, short, tokenName, usd } from "@/lib/chain";
 import { confirmTx } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { buildDonateTx, preflight } from "@/lib/donate";
@@ -54,6 +54,19 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
               <div className="stat"><b>{usd(view.raised - view.spent)}</b><span>in the vault</span></div>
               <div className="stat"><b>{donations.length}</b><span>donations</span></div>
             </div>
+            {c?.ext && (
+              <div className="row wrap" style={{ gap: 8 }}>
+                {ended(c) ? (
+                  <span className="chip bad">{c.ext.closed ? "Closed" : "Deadline passed"}: donors take back what is left ({usd(c.ext.refunded, 2)} returned)</span>
+                ) : (
+                  <>
+                    {c.ext.deadline > 0 && <span className="chip" title="After the deadline nothing more is paid out and donors can take back what is left">Deadline {new Date(c.ext.deadline * 1000).toLocaleDateString()}</span>}
+                    {c.ext.fastCap > 0 && <span className="chip warn" title="One signer may pay a small invoice at once; the AI Auditor reviews it afterwards">⚡ Disaster fast path: up to {usd(c.ext.fastCap)} an invoice, {usd(c.ext.fastDailyCap)} a day</span>}
+                    {c.ext.auditTimeout < 48 * 3600 && <span className="chip" title="If the AI Auditor does not answer in time, the invoice needs every signer">Auditor timeout {Math.round(c.ext.auditTimeout / 60)} min</span>}
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
           <InkindSection campaign={meta.id} />
@@ -98,7 +111,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
         </div>
 
         <aside className="stack" style={{ position: "sticky", top: 90 }}>
-          <DonateBox campaignId={meta.id} title={meta.title} org={meta.org} slug={meta.slug} mint={c?.mint} />
+          <DonateBox campaignId={meta.id} title={meta.title} org={meta.org} slug={meta.slug} mint={c?.mint} over={!!c && ended(c)} />
           <div className="card pad">
             <h3 style={{ fontSize: 16, marginBottom: 6 }}>Recent donors</h3>
             {donations.slice(0, 6).map((d) => (
@@ -115,7 +128,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
   );
 }
 
-function DonateBox({ campaignId, title, org, slug, mint }: { campaignId: number; title: string; org: string; slug: string; mint?: string }) {
+function DonateBox({ campaignId, title, org, slug, mint, over }: { campaignId: number; title: string; org: string; slug: string; mint?: string; over?: boolean }) {
   const usdc = isUsdc(mint);
   const verified = useVerified(org);
   const { connection } = useConnection();
@@ -167,7 +180,8 @@ function DonateBox({ campaignId, title, org, slug, mint }: { campaignId: number;
       </div>
       <input className="input" type="number" min={1} value={amount} onChange={(e) => setAmount(Math.max(1, Number(e.target.value)))} aria-label="Custom amount in dollars" />
       {verified === false && <div className="verdict hold">{org} is not verified yet, so this campaign takes no donations. <Link className="x" href="/org/desk">Verification desk →</Link></div>}
-      <button className="btn" onClick={donate} disabled={busy || !!low || verified === false}>
+      {over && <div className="verdict hold">This campaign has ended, so it takes no more gifts. Donors can take back their share on <Link className="x" href="/impact">My giving</Link>.</div>}
+      <button className="btn" onClick={donate} disabled={busy || !!low || verified === false || over}>
         {busy ? "Waiting for wallet…" : publicKey ? `Donate ${usd(amount)} with Phantom` : "Connect wallet to donate"}
       </button>
       {publicKey && (

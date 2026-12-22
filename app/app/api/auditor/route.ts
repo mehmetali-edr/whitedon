@@ -7,7 +7,8 @@ export async function POST(req: Request) {
   const rl = limited(req, "auditor", 6, 60);
   if (rl) return rl;
   const state = await getState(0);
-  const todo = state.invoices.filter((i) => i.status === "pending" && !i.audited);
+  // Pending invoices, and ones paid on the disaster fast path (audited afterwards).
+  const todo = state.invoices.filter((i) => (i.status === "pending" || (i.status === "paid" && i.fast)) && !i.audited);
   const results = [];
   for (const inv of todo) {
     try {

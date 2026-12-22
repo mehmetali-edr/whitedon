@@ -4,7 +4,7 @@
 // set, the payout (execute) rides in the same transaction, paid for by the signer.
 // The program itself checks that the wallet is one of the campaign's signers.
 import { PublicKey, Transaction } from "@solana/web3.js";
-import { requiredApprovals } from "@/lib/chain";
+import { ended, requiredApprovals, timedOut } from "@/lib/chain";
 import { conn, executeIxs, getState, keys, programAs } from "@/lib/server";
 import { listWithdrawn } from "@/lib/withdraw";
 import { listMetas } from "@/lib/invoiceMeta";
@@ -38,7 +38,8 @@ export async function POST(req: Request) {
   const accounts = { signer: who, campaign: new PublicKey(c.pda), invoice: new PublicKey(inv.pda) };
   const p = programAs(keys.org); // only used to encode instructions; nothing is signed here
   const tx = new Transaction().add(action === "veto" ? await p.methods.veto().accounts(accounts).instruction() : await p.methods.approve().accounts(accounts).instruction());
-  const paid = action === "approve" && inv.audited && inv.approvals.length + 1 >= requiredApprovals(c, inv);
+  // Audited, or past the auditor timeout (then every signer is needed); never once the campaign ended.
+  const paid = action === "approve" && !ended(c) && (inv.audited || timedOut(c, inv)) && inv.approvals.length + 1 >= requiredApprovals(c, inv);
   if (paid) tx.add(...(await executeIxs(c, inv, who)));
   tx.feePayer = who;
   tx.recentBlockhash = (await conn.getLatestBlockhash("confirmed")).blockhash;

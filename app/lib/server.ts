@@ -13,7 +13,10 @@ import {
   getProgram,
   fromUnits,
   vaultPda,
+  extPda,
   type AuditNote,
+  type CampaignExtView,
+  type ProposalView,
   type BadgeView,
   type CampaignView,
   type ChainState,
@@ -136,7 +139,19 @@ async function allDonations(p: any) {
 
 async function fetchState(): Promise<ChainState> {
   const p = reader();
-  const [cs, ds, is, bs] = await Promise.all([p.account.campaign.all(), allDonations(p), p.account.invoice.all(), p.account.badge.all()]);
+  const [cs, ds, is, bs, es, fs, rs, ps] = await Promise.all([
+    p.account.campaign.all(), allDonations(p), p.account.invoice.all(), p.account.badge.all(),
+    p.account.campaignExt.all(), p.account.fastPayment.all(), p.account.refund.all(), p.account.proposal.all(),
+  ]);
+  const n = (x: { toNumber(): number }) => x.toNumber();
+  const extBy = new Map<string, CampaignExtView>(es.map(({ publicKey, account: e }: any) => [e.campaign.toBase58(), {
+    pda: publicKey.toBase58(), closed: e.closed, closedAt: n(e.closedAt), deadline: n(e.deadline), auditTimeout: n(e.auditTimeout),
+    fastCap: fromUnits(e.fastCap), fastDailyCap: fromUnits(e.fastDailyCap), fastSpentToday: fromUnits(e.fastSpentToday), fastDay: n(e.fastDay),
+    snapshot: e.snapshot, refundPool: fromUnits(e.refundPool), refundBase: fromUnits(e.refundBase), refundCutoff: n(e.refundCutoff),
+    refunded: fromUnits(e.refunded), proposalCount: n(e.proposalCount),
+  }]));
+  const fastBy = new Map<string, { signer: string; at: number }>(fs.map(({ account: f }: any) => [f.invoice.toBase58(), { signer: f.signer.toBase58(), at: n(f.at) }]));
+  const refundBy = new Map<string, { amount: number; at: number }>(rs.map(({ account: r }: any) => [r.donation.toBase58(), { amount: fromUnits(r.amount), at: n(r.at) }]));
   const badges: BadgeView[] = bs.map(({ publicKey, account: a }: any) => ({
     pda: publicKey.toBase58(),
     owner: a.owner.toBase58(),
@@ -164,6 +179,7 @@ async function fetchState(): Promise<ChainState> {
       threshold: a.threshold,
       auditor: a.auditor.toBase58(),
       zakatRaised: a.zakatRaised ? fromUnits(a.zakatRaised) : 0,
+      ...(extBy.has(publicKey.toBase58()) ? { ext: extBy.get(publicKey.toBase58()) } : {}),
     };
   });
   const donations: DonationView[] = ds
@@ -176,6 +192,7 @@ async function fetchState(): Promise<ChainState> {
       time: a.createdAt.toNumber(),
       kind: a.kind === 1 ? ("zakat" as const) : a.kind > 1 ? ("faith" as const) : ("gift" as const),
       kindId: a.kind ?? 0,
+      ...(refundBy.has(publicKey.toBase58()) ? { refund: refundBy.get(publicKey.toBase58()) } : {}),
     }))
     .sort((x: DonationView, y: DonationView) => y.time - x.time);
   const invoices: InvoiceView[] = is
@@ -198,10 +215,16 @@ async function fetchState(): Promise<ChainState> {
         aiHeld: a.aiHeld,
         vetoedBy: a.vetoedBy ? a.vetoedBy.toBase58() : null,
         time: a.createdAt.toNumber(),
+        ...(fastBy.has(publicKey.toBase58()) ? { fast: fastBy.get(publicKey.toBase58()) } : {}),
       };
     })
     .sort((x: InvoiceView, y: InvoiceView) => y.time - x.time);
-  return { campaigns: campaigns.sort((a, b) => a.id - b.id), donations, invoices, badges, extra: [], fetchedAt: Date.now() };
+  const proposals: ProposalView[] = ps.map(({ publicKey, account: a }: any) => {
+    const bits: number[] = [];
+    for (let i = 0; i < 8; i++) if (a.approvals & (1 << i)) bits.push(i);
+    return { pda: publicKey.toBase58(), campaign: idByPda.get(a.campaign.toBase58()) ?? 0, nonce: n(a.nonce), kind: a.kind === 1 ? "close" : "rotate", old: a.old.toBase58(), new: a.new.toBase58(), approvals: bits, done: a.done, time: n(a.createdAt) };
+  });
+  return { campaigns: campaigns.sort((a, b) => a.id - b.id), donations, invoices, badges, proposals, extra: [], fetchedAt: Date.now() };
 }
 
 // ---------------------------------------------------------------- writes
@@ -237,6 +260,8 @@ export async function executeIxs(campaign: CampaignView, inv: InvoiceView, payer
         payeeToken: payeeAta,
         tokenProgram: TOKEN_PROGRAM_ID,
       })
+      // v5: the campaign settings ride along (closure, deadline and auditor timeout are enforced on chain)
+      .remainingAccounts([{ pubkey: extPda(camp), isSigner: false, isWritable: false }])
       .instruction(),
   ];
 }

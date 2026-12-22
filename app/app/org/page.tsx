@@ -4,6 +4,7 @@
 // authority key is held by the server, so anyone can play the charity; a real charity applies
 // for verification with its own wallet.
 import RoleGate from "@/components/RoleGate";
+import CampaignRules from "@/components/CampaignRules";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -150,6 +151,8 @@ function OrgPanel() {
               </table>
             </div>
           </div>
+
+          <CampaignRules campaigns={state?.campaigns ?? []} />
 
           <div className="card pad grid" style={{ gap: 8 }}>
             <div className="row between wrap"><h2 style={{ fontSize: 19 }}>Invoices</h2><Link className="x note" href="/review">Submit an invoice →</Link></div>

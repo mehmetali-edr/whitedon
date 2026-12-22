@@ -46,7 +46,10 @@ export function CampaignCard({ meta, c }: { meta: CampaignMeta; c?: CampaignView
 }
 
 export function StatusChip({ inv, required }: { inv: InvoiceView; required?: number }) {
+  if (inv.status === "paid" && inv.fast)
+    return <span className="chip ok" title="Paid by one signer on the disaster fast path, then reviewed by the AI Auditor">{inv.audited ? `Paid fast · audited later, risk ${inv.aiScore}` : "Paid fast · audit pending"}</span>;
   if (inv.status === "paid") return <span className="chip ok">Paid</span>;
+  if (inv.status === "voided") return <span className="chip" title="The campaign ended before this invoice was paid">Void: campaign ended</span>;
   if (inv.status === "vetoed") return <span className="chip bad">Vetoed</span>;
   if (inv.withdrawn) return <span className="chip" title={inv.withdrawn.reason}>Withdrawn by the charity</span>;
   if (!inv.audited) return <span className="chip">Awaiting Auditor</span>;

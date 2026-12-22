@@ -1,12 +1,15 @@
 "use client";
 import { KIND_LABEL } from "@/lib/faith";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useWallet } from "@solana/wallet-adapter-react";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { SIGNER_ROLES, metaById } from "@/lib/catalog";
-import { short, usd, type ChainState } from "@/lib/chain";
-import { useChain } from "@/lib/useChain";
+import { ended, refundShare, short, usd, type ChainState } from "@/lib/chain";
+import { useChain, refreshChain } from "@/lib/useChain";
+import { claimRefund } from "@/lib/v5";
+import SpentBell from "@/components/SpentBell";
+import { TxLink } from "@/components/Bits";
 import { AddrLink, ago } from "@/components/Bits";
 import ReceiptButton from "@/components/ReceiptButton";
 import PublicImpact from "@/components/PublicImpact";
@@ -39,7 +42,11 @@ function impactFor(state: ChainState, wallet: string) {
 
 export default function Impact() {
   const { state } = useChain();
-  const { publicKey } = useWallet();
+  const wallet0 = useWallet();
+  const { publicKey } = wallet0;
+  const { connection } = useConnection();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
   const { setVisible } = useWalletModal();
   const param = useSyncExternalStore(() => () => {}, readWallet, () => "");
   const wallet = param || publicKey?.toBase58() || "";
@@ -70,6 +77,9 @@ export default function Impact() {
       {wallet && state && rows.length === 0 && (
         <div className="card pad">No donations from this wallet yet. <Link className="x" href="/#campaigns">Pick a campaign</Link></div>
       )}
+
+      {state && wallet && <SpentBell state={state} wallet={wallet} />}
+      {msg && <div className={`verdict ${msg.ok ? "fair" : "hold"}`} style={{ marginTop: 12 }}>{msg.text} {msg.sig && <TxLink sig={msg.sig} />}</div>}
 
       {rows.length > 0 && (
         <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
@@ -116,7 +126,26 @@ export default function Impact() {
                   <span className="chip bad">Stopped</span>
                 </div>
               ))}
-              <div className="note">{usd(waiting, 2)} of this gift is still in the vault, waiting for the next audited invoice.</div>
+              {c && ended(c) ? (() => {
+                const vaultNow = Math.max(0, c.raised - c.spent - (c.ext?.refunded ?? 0));
+                const back = refundShare(c, d, vaultNow);
+                const own = publicKey?.toBase58() === d.donor;
+                return (
+                  <div className="verdict fair row between wrap" style={{ gap: 8 }}>
+                    <span>
+                      {c.ext?.closed ? "This campaign was closed" : "This campaign passed its deadline"}: what is left in the vault goes back to donors, in proportion to what each gave.
+                      {d.refund ? <> You took back <b>{usd(d.refund.amount, 2)}</b> {ago(d.refund.at)}.</> : <> Your share: <b>{usd(back, 2)}</b>.</>}
+                    </span>
+                    {!d.refund && back > 0 && (own
+                      ? <button className="btn sm" disabled={busy !== null} onClick={async () => {
+                          setBusy(d.pda); setMsg(null);
+                          try { const sig = await claimRefund(connection, wallet0, c, d); setMsg({ ok: true, text: `Refund of about ${usd(back, 2)} sent back to your wallet by the program.`, sig }); await refreshChain(); }
+                          catch (e) { setMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(null); }
+                        }}>{busy === d.pda ? "Waiting for your wallet…" : `Take back ${usd(back, 2)}`}</button>
+                      : <span className="note">Connect the wallet that gave this to claim it.</span>)}
+                  </div>
+                );
+              })() : <div className="note">{usd(waiting, 2)} of this gift is still in the vault, waiting for the next audited invoice.</div>}
             </div>
           );
         })}

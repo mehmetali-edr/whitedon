@@ -93,8 +93,55 @@ export type CampaignView = {
   threshold: number;
   auditor: string;
   zakatRaised: number;
+  /** v5 settings (close, deadline, auditor timeout, fast path); absent for campaigns without them. */
+  ext?: CampaignExtView;
 };
-export type DonationView = { pda: string; campaign: number; donor: string; amount: number; index: number; time: number; kind: "gift" | "zakat" | "faith"; kindId: number };
+export type CampaignExtView = {
+  pda: string;
+  closed: boolean;
+  closedAt: number;
+  /** unix seconds, 0 = none */
+  deadline: number;
+  auditTimeout: number;
+  fastCap: number;
+  fastDailyCap: number;
+  fastSpentToday: number;
+  fastDay: number;
+  snapshot: boolean;
+  refundPool: number;
+  refundBase: number;
+  refundCutoff: number;
+  refunded: number;
+  proposalCount: number;
+};
+export type ProposalView = { pda: string; campaign: number; nonce: number; kind: "rotate" | "close"; old: string; new: string; approvals: number[]; done: boolean; time: number };
+/** 48 hours: the program's default and maximum auditor timeout. */
+export const DEFAULT_AUDIT_TIMEOUT = 48 * 3600;
+export const ended = (c: CampaignView, now = Date.now() / 1000) => !!c.ext && (c.ext.closed || (c.ext.deadline > 0 && now >= c.ext.deadline));
+export const auditTimeout = (c: CampaignView) => c.ext?.auditTimeout ?? DEFAULT_AUDIT_TIMEOUT;
+/** Pending, unaudited, and past the campaign's auditor timeout: payable with every signer. */
+export const timedOut = (c: CampaignView, inv: InvoiceView, now = Date.now() / 1000) =>
+  inv.status === "pending" && !inv.audited && now >= inv.time + auditTimeout(c);
+/** What a donor's receipt gets back once the campaign ended (mirrors claim_refund). */
+export function refundShare(c: CampaignView, d: DonationView, vaultNow: number) {
+  const e = c.ext;
+  if (!e) return 0;
+  const share = !e.snapshot ? (c.raised ? (d.amount * vaultNow) / c.raised : d.amount) : d.index >= e.refundCutoff || !e.refundBase ? d.amount : (d.amount * e.refundPool) / e.refundBase;
+  return Math.floor(Math.min(share, vaultNow) * 1e6) / 1e6;
+}
+export function extPda(campaign: PublicKey) {
+  return PublicKey.findProgramAddressSync([Buffer.from("ext"), campaign.toBuffer()], PROGRAM_ID)[0];
+}
+export function proposalPda(campaign: PublicKey, nonce: number) {
+  return PublicKey.findProgramAddressSync([Buffer.from("proposal"), campaign.toBuffer(), new BN(nonce).toArrayLike(Buffer, "le", 8)], PROGRAM_ID)[0];
+}
+export function refundPda(donation: PublicKey) {
+  return PublicKey.findProgramAddressSync([Buffer.from("refund"), donation.toBuffer()], PROGRAM_ID)[0];
+}
+export function fastPda(invoice: PublicKey) {
+  return PublicKey.findProgramAddressSync([Buffer.from("fast"), invoice.toBuffer()], PROGRAM_ID)[0];
+}
+export type DonationView = { pda: string; campaign: number; donor: string; amount: number; index: number; time: number; kind: "gift" | "zakat" | "faith"; kindId: number; refund?: { amount: number; at: number } };
 export type InvoiceView = {
   pda: string;
   campaign: number;
@@ -104,13 +151,15 @@ export type InvoiceView = {
   amount: number;
   description: string;
   uri: string;
-  status: "pending" | "paid" | "vetoed";
+  status: "pending" | "paid" | "vetoed" | "voided";
   approvals: number[];
   audited: boolean;
   aiScore: number;
   aiHeld: boolean;
   vetoedBy: string | null;
   time: number;
+  /** Paid on the disaster fast path by one signer before the audit (v5). */
+  fast?: { signer: string; at: number };
   /** Off-chain Auditor explanation, if any. */
   note?: AuditNote;
   /** The charity withdrew it before any signer acted (signed memo). */
@@ -127,6 +176,7 @@ export type ChainState = {
   donations: DonationView[];
   invoices: InvoiceView[];
   badges: BadgeView[];
+  proposals?: ProposalView[];
   /** Campaigns opened by the campaign agent (presentation data, off chain). */
   extra: import("./catalog").CampaignMeta[];
   fetchedAt: number;
@@ -137,5 +187,5 @@ export function badgePda(owner: PublicKey, category: number) {
 }
 
 export function requiredApprovals(c: CampaignView, inv: InvoiceView) {
-  return inv.aiHeld ? c.signers.length : c.threshold;
+  return inv.aiHeld || timedOut(c, inv) ? c.signers.length : c.threshold;
 }

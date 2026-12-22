@@ -38,6 +38,68 @@
       "args": []
     },
     {
+      "name": "approve_proposal",
+      "discriminator": [
+        136,
+        108,
+        102,
+        85,
+        98,
+        114,
+        7,
+        147
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "campaign",
+          "writable": true,
+          "relations": [
+            "proposal"
+          ]
+        },
+        {
+          "name": "vault",
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "ext",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              }
+            ]
+          }
+        },
+        {
+          "name": "proposal",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "audit",
       "docs": [
         "AI Auditor verdict. `score` is a 0-100 risk score; `hold` means",
@@ -132,6 +194,251 @@
         {
           "name": "category",
           "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "claim_refund",
+      "docs": [
+        "After close (or the deadline), a donor takes back their share of what is left in the vault:",
+        "amount x vault-at-close / raised-at-close. Gifts made after the close come back in full.",
+        "One claim per Donation receipt (the Refund PDA can only be created once)."
+      ],
+      "discriminator": [
+        15,
+        16,
+        30,
+        161,
+        255,
+        228,
+        97,
+        60
+      ],
+      "accounts": [
+        {
+          "name": "donor",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "donation"
+          ]
+        },
+        {
+          "name": "campaign",
+          "relations": [
+            "donation"
+          ]
+        },
+        {
+          "name": "ext",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              }
+            ]
+          }
+        },
+        {
+          "name": "donation"
+        },
+        {
+          "name": "refund",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  102,
+                  117,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "donation"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "donor_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_campaign",
+      "docs": [
+        "The campaign authority may close its own campaign at any time: the money can then only go back to donors."
+      ],
+      "discriminator": [
+        65,
+        49,
+        110,
+        7,
+        63,
+        238,
+        206,
+        77
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "campaign",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "ext",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "configure",
+      "docs": [
+        "Campaign authority sets the deadline, the auditor timeout and the disaster fast path caps.",
+        "Not after the campaign ended, and the caps can never exceed the program's hard limits."
+      ],
+      "discriminator": [
+        245,
+        7,
+        108,
+        117,
+        95,
+        196,
+        54,
+        217
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "campaign",
+          "writable": true
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "ext",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "deadline",
+          "type": "i64"
+        },
+        {
+          "name": "audit_timeout",
+          "type": "i64"
+        },
+        {
+          "name": "fast_cap",
+          "type": "u64"
+        },
+        {
+          "name": "fast_daily_cap",
+          "type": "u64"
         }
       ]
     },
@@ -397,6 +704,261 @@
       "args": []
     },
     {
+      "name": "fast_pay",
+      "docs": [
+        "Disaster fast path: ONE signer pays a small invoice before the audit, within the campaign's",
+        "per-invoice and per-day caps. The Auditor still reviews it afterwards (\"paid fast, audited later\")."
+      ],
+      "discriminator": [
+        209,
+        50,
+        93,
+        100,
+        142,
+        4,
+        69,
+        211
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "campaign",
+          "writable": true,
+          "relations": [
+            "invoice"
+          ]
+        },
+        {
+          "name": "ext",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              }
+            ]
+          }
+        },
+        {
+          "name": "invoice",
+          "writable": true
+        },
+        {
+          "name": "fast",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  97,
+                  115,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "invoice"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "payee_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "init_ext",
+      "docs": [
+        "Creates the campaign's settings account (defaults: no deadline, 48 h auditor timeout, no fast path).",
+        "Anyone may pay for it; its contents only change through the rules below."
+      ],
+      "discriminator": [
+        64,
+        67,
+        67,
+        113,
+        219,
+        202,
+        61,
+        176
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "campaign"
+        },
+        {
+          "name": "ext",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "propose",
+      "docs": [
+        "A signer proposes a change: kind 0 = replace signer `old` with `new`, kind 1 = close the campaign.",
+        "The proposer's approval counts; it applies when `threshold` signers agree."
+      ],
+      "discriminator": [
+        93,
+        253,
+        82,
+        168,
+        118,
+        33,
+        102,
+        90
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "campaign",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "ext",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              }
+            ]
+          }
+        },
+        {
+          "name": "proposal",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  112,
+                  111,
+                  115,
+                  97,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              },
+              {
+                "kind": "account",
+                "path": "ext.proposal_count",
+                "account": "CampaignExt"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "kind",
+          "type": "u8"
+        },
+        {
+          "name": "old",
+          "type": "pubkey"
+        },
+        {
+          "name": "new",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "submit_invoice",
       "docs": [
         "Campaign authority posts a supplier invoice. The PDA is keyed by the",
@@ -518,6 +1080,54 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "void_invoice",
+      "docs": [
+        "After the campaign ended, anyone may mark a still-pending invoice as void (it can never be paid)."
+      ],
+      "discriminator": [
+        236,
+        19,
+        220,
+        122,
+        23,
+        80,
+        239,
+        137
+      ],
+      "accounts": [
+        {
+          "name": "campaign",
+          "relations": [
+            "invoice"
+          ]
+        },
+        {
+          "name": "ext",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              }
+            ]
+          }
+        },
+        {
+          "name": "invoice",
+          "writable": true
+        }
+      ],
+      "args": []
     }
   ],
   "accounts": [
@@ -548,6 +1158,19 @@
       ]
     },
     {
+      "name": "CampaignExt",
+      "discriminator": [
+        131,
+        106,
+        70,
+        215,
+        90,
+        223,
+        141,
+        129
+      ]
+    },
+    {
       "name": "Donation",
       "discriminator": [
         189,
@@ -561,6 +1184,19 @@
       ]
     },
     {
+      "name": "FastPayment",
+      "discriminator": [
+        147,
+        221,
+        23,
+        189,
+        3,
+        155,
+        167,
+        161
+      ]
+    },
+    {
       "name": "Invoice",
       "discriminator": [
         51,
@@ -571,6 +1207,32 @@
         104,
         18,
         164
+      ]
+    },
+    {
+      "name": "Proposal",
+      "discriminator": [
+        26,
+        94,
+        189,
+        187,
+        116,
+        136,
+        53,
+        33
+      ]
+    },
+    {
+      "name": "Refund",
+      "discriminator": [
+        15,
+        242,
+        240,
+        148,
+        154,
+        52,
+        94,
+        101
       ]
     }
   ],
@@ -654,6 +1316,26 @@
       "code": 6015,
       "name": "NotYourDonation",
       "msg": "That donation receipt belongs to another wallet"
+    },
+    {
+      "code": 6016,
+      "name": "CampaignClosed",
+      "msg": "The campaign is closed or past its deadline"
+    },
+    {
+      "code": 6017,
+      "name": "NotClosed",
+      "msg": "The campaign has not ended yet"
+    },
+    {
+      "code": 6018,
+      "name": "BadConfig",
+      "msg": "Invalid campaign settings"
+    },
+    {
+      "code": 6019,
+      "name": "OverFastCap",
+      "msg": "Over the disaster fast path cap"
     }
   ],
   "types": [
@@ -774,6 +1456,81 @@
       }
     },
     {
+      "name": "CampaignExt",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "campaign",
+            "type": "pubkey"
+          },
+          {
+            "name": "closed",
+            "type": "bool"
+          },
+          {
+            "name": "closed_at",
+            "type": "i64"
+          },
+          {
+            "name": "deadline",
+            "docs": [
+              "0 = no deadline. After it, refunds open and nothing more is paid out."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "audit_timeout",
+            "type": "i64"
+          },
+          {
+            "name": "fast_cap",
+            "type": "u64"
+          },
+          {
+            "name": "fast_daily_cap",
+            "type": "u64"
+          },
+          {
+            "name": "fast_day",
+            "type": "i64"
+          },
+          {
+            "name": "fast_spent_today",
+            "type": "u64"
+          },
+          {
+            "name": "snapshot",
+            "type": "bool"
+          },
+          {
+            "name": "refund_pool",
+            "type": "u64"
+          },
+          {
+            "name": "refund_base",
+            "type": "u64"
+          },
+          {
+            "name": "refund_cutoff",
+            "type": "u64"
+          },
+          {
+            "name": "refunded",
+            "type": "u64"
+          },
+          {
+            "name": "proposal_count",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "Donation",
       "type": {
         "kind": "struct",
@@ -807,6 +1564,34 @@
             "docs": [
               "Appended in v2: 0 general, 1 zakat, 2-5 other faith-based gifts."
             ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FastPayment",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "signer",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
             "type": "u8"
           }
         ]
@@ -907,6 +1692,84 @@
           },
           {
             "name": "Vetoed"
+          },
+          {
+            "name": "Voided"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Proposal",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "campaign",
+            "type": "pubkey"
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          },
+          {
+            "name": "kind",
+            "docs": [
+              "0 rotate signer, 1 close campaign"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "old",
+            "type": "pubkey"
+          },
+          {
+            "name": "new",
+            "type": "pubkey"
+          },
+          {
+            "name": "approvals",
+            "type": "u8"
+          },
+          {
+            "name": "done",
+            "type": "bool"
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Refund",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "donation",
+            "type": "pubkey"
+          },
+          {
+            "name": "donor",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }

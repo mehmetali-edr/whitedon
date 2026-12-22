@@ -3,9 +3,10 @@ import RoleGate from "@/components/RoleGate";
 import { useCallback, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { signReview } from "@/lib/signReview";
+import { approveProposal, fastPay, propose } from "@/lib/v5";
 import Stamp, { type StampData } from "@/components/Stamp";
 import { SIGNER_ROLES } from "@/lib/catalog";
-import { requiredApprovals, short, usd } from "@/lib/chain";
+import { ended, requiredApprovals, short, timedOut, usd } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { AddrLink, StatusChip, TxLink, ago, campaignName } from "@/components/Bits";
 import { MultisigFlow, SIGNER_THEME, SignerIcon } from "@/components/SignerIcons";
@@ -43,6 +44,24 @@ function Signers() {
   const queue = invs.filter((i) => i.status === "pending" && !i.withdrawn && !i.approvals.includes(seats.get(i.campaign)!));
   const history = invs.filter((i) => i.approvals.includes(seats.get(i.campaign)!) || i.vetoedBy === key);
   const vetoes = invs.filter((i) => i.vetoedBy === key).length;
+
+  async function run(key: string, f: () => Promise<string>, ok: string) {
+    setBusy(key);
+    setMsg(null);
+    try {
+      const sig = await f();
+      setMsg({ ok: true, text: ok, sig });
+      await refreshChain();
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  }
+  const myCampaigns = (state?.campaigns ?? []).filter((c) => seats.has(c.id) && !ended(c));
+  const openProposals = (state?.proposals ?? []).filter((p) => !p.done && seats.has(p.campaign));
+  const [gov, setGov] = useState<{ campaign: number; old: string; next: string }>({ campaign: 0, old: "", next: "" });
+  const govC = myCampaigns.find((c) => c.id === gov.campaign) ?? myCampaigns[0];
 
   async function act(invoice: string, action: "approve" | "veto") {
     setBusy(invoice + action);
@@ -107,14 +126,62 @@ function Signers() {
                       {campaignName(inv.campaign)} · {inv.audited ? `AI risk ${inv.aiScore}/100${inv.aiHeld ? " · HELD, needs all signers" : ""}` : "not audited yet"} · {inv.approvals.length}/{need} approvals · {ago(inv.time)}
                     </div>
                     {inv.note && <div className="note" style={{ color: inv.aiHeld ? "var(--bad)" : "var(--ok)" }}>{inv.note.verdict}</div>}
+                    {timedOut(c, inv) && <div className="note" style={{ color: "var(--bad)" }}>The AI Auditor did not answer in time: this invoice can now be paid, but only with every signer.</div>}
+                    {ended(c) && <div className="note" style={{ color: "var(--bad)" }}>This campaign has ended: the invoice can no longer be paid.</div>}
                   </div>
                   <div className="row">
+                    {!ended(c) && !!c.ext?.fastCap && inv.amount <= c.ext.fastCap && (
+                      <button className="btn sm" title={`Disaster fast path: one signer pays up to ${usd(c.ext.fastCap)} before the audit; the Auditor reviews it afterwards`} disabled={busy !== null}
+                        onClick={() => run(inv.pda + "fast", () => fastPay(connection, wallet, c, inv), "Paid on the fast path. The AI Auditor reviews it now and the result is shown on the invoice.")}>
+                        ⚡ Pay now
+                      </button>
+                    )}
                     <button className="btn ok sm" disabled={busy !== null} onClick={() => act(inv.pda, "approve")}>Approve</button>
                     <button className="btn danger sm" disabled={busy !== null} onClick={() => act(inv.pda, "veto")}>Veto</button>
                   </div>
                 </div>
               );
             })}
+          </div>
+          <div className="card pad grid" style={{ gap: 10 }}>
+            <div className="row between">
+              <h2 style={{ fontSize: 19 }}>Signer changes and closing</h2>
+              <span className="chip">{openProposals.length} open</span>
+            </div>
+            <div className="note">Replace a signer who left (or add a multisig such as a Squads vault in their place), or close a campaign so donors can take back what is left. Each change needs {govC ? govC.threshold : 2} signers, on chain.</div>
+            {openProposals.map((p) => {
+              const c = state!.campaigns.find((x) => x.id === p.campaign)!;
+              const mine = p.approvals.includes(seats.get(p.campaign)!);
+              return (
+                <div className="li" key={p.pda}>
+                  <div>
+                    <b>{p.kind === "close" ? "Close the campaign" : `Replace signer ${short(p.old)} with ${short(p.new)}`}</b>
+                    <div className="note">{campaignName(p.campaign)} · {p.approvals.length}/{c.threshold} signers · {ago(p.time)}</div>
+                  </div>
+                  {mine ? <span className="chip ok">You agreed</span> : (
+                    <button className="btn sm" disabled={busy !== null} onClick={() => run(p.pda, () => approveProposal(connection, wallet, c, p.pda), p.kind === "close" ? "Agreed. If that was the last signature, the campaign is closed and refunds are open." : "Agreed. If that was the last signature, the signer was replaced.")}>Agree (sign)</button>
+                  )}
+                </div>
+              );
+            })}
+            {govC && (
+              <div className="grid" style={{ gap: 8 }}>
+                <div className="row wrap" style={{ gap: 8 }}>
+                  <select className="input" style={{ maxWidth: 260 }} value={govC.id} onChange={(e) => setGov({ ...gov, campaign: Number(e.target.value) })}>
+                    {myCampaigns.map((c) => <option key={c.id} value={c.id}>{campaignName(c.id)}</option>)}
+                  </select>
+                  <select className="input" style={{ maxWidth: 200 }} value={gov.old} onChange={(e) => setGov({ ...gov, old: e.target.value })}>
+                    <option value="">Signer to replace…</option>
+                    {govC.signers.map((s) => <option key={s} value={s}>{short(s)}{s === me ? " (you)" : ""}</option>)}
+                  </select>
+                  <input className="input" style={{ maxWidth: 260 }} placeholder="New signer address (wallet or multisig vault)" value={gov.next} onChange={(e) => setGov({ ...gov, next: e.target.value.trim() })} />
+                </div>
+                <div className="row wrap" style={{ gap: 8 }}>
+                  <button className="btn sm" disabled={busy !== null || !gov.old || !gov.next} onClick={() => run("rot", () => propose(connection, wallet, govC, "rotate", gov.old, gov.next), "Proposal signed. It applies once enough signers agree.")}>Propose the replacement</button>
+                  <button className="btn danger sm" disabled={busy !== null} onClick={() => run("close", () => propose(connection, wallet, govC, "close"), "Proposal to close signed. Once enough signers agree, pending invoices die and donors can claim refunds.")}>Propose closing this campaign</button>
+                </div>
+              </div>
+            )}
           </div>
           <div className="card pad">
             <h2 style={{ fontSize: 19, marginBottom: 6 }}>Your decisions</h2>
@@ -135,7 +202,7 @@ function Signers() {
           <div className="row between"><span className="note">Key</span>{key && <AddrLink addr={key}>{short(key)}</AddrLink>}</div>
           <div className="row between"><span className="note">Approvals given</span><b>{history.length - vetoes}</b></div>
           <div className="row between"><span className="note">Vetoes</span><b>{vetoes}</b></div>
-          <div className="note">Rules enforced by the program: 2 of 3 signatures to pay, all 3 when the AI Auditor holds an invoice, and one veto ends it.</div>
+          <div className="note">Rules enforced by the program: 2 of 3 signatures to pay, all 3 when the AI Auditor holds an invoice or does not answer in time, and one veto ends it. On a campaign with a disaster fast path, one signer may pay a small invoice at once; the Auditor reviews it afterwards.</div>
           {msg && <div className={`verdict ${msg.ok ? "fair" : "hold"}`}>{msg.text} {msg.sig && <TxLink sig={msg.sig} />}</div>}
         </aside>
       </div>
