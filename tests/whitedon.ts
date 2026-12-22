@@ -82,7 +82,8 @@ describe("whitedon", () => {
       .rpc();
     const c: any = await program.account.campaign.fetch(campaign);
     expect(c.raised.toNumber()).to.eq(1000e6);
-    const ds: any[] = await program.account.donation.all();
+    // other test files share the validator: only this campaign's receipts
+    const ds: any[] = (await program.account.donation.all()).filter((d: any) => d.account.campaign.equals(campaign));
     expect(ds.length).to.eq(1);
     expect(ds[0].account.donor.toBase58()).to.eq(donor.publicKey.toBase58());
   });
