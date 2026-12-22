@@ -22,10 +22,19 @@ export const IconMoon = () => (
 export const IconSun = () => (
   <svg viewBox="0 0 24 24" width="19" height="19" {...P}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
 );
+/** The WhiteDon mark: two people whose bodies form a heart (same as public/logo-light.svg and logo-dark.svg).
+ *  Colours follow the theme through CSS variables (--logo-l, --logo-r, --logo-hl, --logo-hr). */
+const LOGO_D = "M51 43 C44 34 36 30 26 30 C12 30 1 41 1 56 C1 75 26 88 51 99 C76 88 101 75 101 56 C101 41 90 30 76 30 C66 30 58 34 51 43 Z M51 57 C48 52 44 50 39 50 C33 50 29 55 29 61 C29 71 40 78 51 85 C62 78 73 71 73 61 C73 55 69 50 63 50 C58 50 54 52 51 57 Z";
 export const LogoMark = ({ size = 20 }: { size?: number }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="#b4592a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 13c3-1 5-4 6-8 1 3 3 5 6 5-1 5-5 9-10 9" />
-    <path d="M14 10c2 0 4 1 6 3-3 0-5 1-6 4" />
+  <svg viewBox="-2 -2 106 104" width={size} height={size} aria-hidden className="logo-mark">
+    <defs>
+      <clipPath id="wd-logo-l"><rect x="-2" y="-2" width="53" height="104" /></clipPath>
+      <clipPath id="wd-logo-r"><rect x="51" y="-2" width="55" height="104" /></clipPath>
+    </defs>
+    <path d={LOGO_D} fillRule="evenodd" fill="var(--logo-l)" clipPath="url(#wd-logo-l)" />
+    <path d={LOGO_D} fillRule="evenodd" fill="var(--logo-r)" clipPath="url(#wd-logo-r)" />
+    <circle cx="22" cy="12" r="11" fill="var(--logo-hl)" />
+    <circle cx="80" cy="12" r="11" fill="var(--logo-hr)" />
   </svg>
 );
 export const IconMoonStar = () => (

@@ -266,3 +266,9 @@ a.wm-item { display: block; text-decoration: none; }
 .disaster-card.red { border-color: color-mix(in srgb, var(--bad) 60%, transparent); background: color-mix(in srgb, var(--bad) 8%, var(--surface)); }
 .disaster-ico { font-size: 18px; }
 .bell { font-size: 18px; }
+
+/* WhiteDon mark (two people forming a heart): deep warm colours on light surfaces, light warm colours on dark ones */
+:root { --logo-l: #A9512C; --logo-r: #CC7B3F; --logo-hl: #AE5430; --logo-hr: #CF8040; }
+[data-theme="dark"], .side { --logo-l: #E09A55; --logo-r: #F1CB8A; --logo-hl: #E3A05A; --logo-hr: #EDC07A; }
+.brand-mark { background: none !important; box-shadow: none !important; width: auto !important; height: auto !important; border-radius: 0 !important; }
+.brand-mark svg { stroke: none; display: block; }

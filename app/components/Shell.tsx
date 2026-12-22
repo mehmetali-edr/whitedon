@@ -75,7 +75,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <Aurora />
       <aside className="side">
         <Link href="/" className="brand">
-          <span className="brand-mark"><LogoMark /></span> WhiteDon
+          <span className="brand-mark"><LogoMark size={34} /></span> WhiteDon
         </Link>
         <Link href="/try" className={`try-cta ${path === "/try" ? "on" : ""}`}>
           <IconPlay /> Try it in 60 seconds
@@ -105,7 +105,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <div className="main">
         <header className="top">
           <Link href="/" className="brand-mobile">
-            <span className="brand-mark" style={{ width: 30, height: 30 }}><LogoMark size={17} /></span> WhiteDon
+            <span className="brand-mark" style={{ width: 30, height: 30 }}><LogoMark size={30} /></span> WhiteDon
           </Link>
           <label className="search">
             <IconSearch />
