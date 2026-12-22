@@ -41,7 +41,7 @@ export function EventCard({ m, compact }: { m: DisasterMatch; compact?: boolean 
       </div>
       {!compact && meta && (
         <div className="row between wrap" style={{ gap: 8 }}>
-          <span>Nearest campaign: <b>{meta.title}</b></span>
+          <span>Raising in this area: <b>{meta.title}</b></span>
           <Link className="btn sm" href={`/campaign/${meta.slug}`}>Give to this campaign →</Link>
         </div>
       )}
@@ -60,7 +60,7 @@ export default function DisasterAlerts() {
         <span className="note">USGS earthquakes (M5+) and GDACS alerts · updated {when(f.fetchedAt)}</span>
       </div>
       {f.matches.length === 0 && <div className="note">No current disaster reaches a campaign region. Recent events worldwide are listed below.</div>}
-      {f.matches.slice(0, 3).map((m) => <EventCard key={m.event.id + m.campaign} m={m} />)}
+      {f.matches.filter((m, i, a) => a.findIndex((x) => x.event.id === m.event.id) === i).slice(0, 3).map((m) => <EventCard key={m.event.id + m.campaign} m={m} />)}
       <button className="linkish note" style={{ justifySelf: "start" }} onClick={() => setAll(!all)}>{all ? "Hide" : "Show"} the latest {Math.min(8, f.events.length)} events worldwide</button>
       {all && f.events.slice(0, 8).map((e) => (
         <div className="li" key={e.id}>

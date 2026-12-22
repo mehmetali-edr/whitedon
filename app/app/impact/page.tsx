@@ -53,6 +53,7 @@ export default function Impact() {
   const rows = useMemo(() => (state && wallet ? impactFor(state, wallet) : []), [state, wallet]);
   const total = rows.reduce((s, r) => s + r.d.amount, 0);
   const used = rows.reduce((s, r) => s + r.used, 0);
+  const refunded = rows.reduce((s, r) => s + (r.d.refund?.amount ?? 0), 0);
   const blocked = rows.reduce((s, r) => s + r.blocked.reduce((a, b) => a + b.part, 0), 0);
 
   return (
@@ -85,7 +86,7 @@ export default function Impact() {
         <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
           <div className="card pad stat"><b>{usd(total, 2)}</b><span>given in {rows.length} donation{rows.length > 1 ? "s" : ""}</span></div>
           <div className="card pad stat"><b style={{ color: "var(--ok)" }}>{usd(used, 2)}</b><span>already spent on verified invoices</span></div>
-          <div className="card pad stat"><b>{usd(total - used, 2)}</b><span>waiting safely in vaults</span></div>
+          <div className="card pad stat"><b>{usd(Math.max(0, total - used - refunded), 2)}</b><span>{refunded > 0 ? `waiting safely in vaults · ${usd(refunded, 2)} returned to you` : "waiting safely in vaults"}</span></div>
           <div className="card pad stat"><b style={{ color: "var(--bad)" }}>{usd(blocked, 2)}</b><span>your share of invoices stopped by veto</span></div>
         </div>
       )}

@@ -22,9 +22,10 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
   const { id } = use(params);
   const meta = metaBySlug(id);
   const { state } = useChain();
+  const feed = useDisasters();
   if (!meta) return <div className="card pad">Campaign not found. <Link className="x" href="/">Back home</Link></div>;
   const c = state?.campaigns.find((x) => x.id === meta.id);
-  const live = useDisasters()?.matches.find((m) => m.campaign === meta.id);
+  const live = feed?.matches.find((m) => m.campaign === meta.id);
   const invoices = state?.invoices.filter((i) => i.campaign === meta.id) ?? [];
   const donations = state?.donations.filter((d) => d.campaign === meta.id) ?? [];
   const view = c ?? { raised: 0, goal: meta.goalUsd, spent: 0 };

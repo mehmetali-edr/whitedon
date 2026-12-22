@@ -104,8 +104,9 @@ export function matchEvents(events: DisasterEvent[], metas: CampaignMeta[]): Dis
       if (d <= reachKm(e)) out.push({ event: e, campaign: m.id, city, km: d });
     }
   }
-  // Nearest, most severe first; one card per campaign.
-  const rank = (x: DisasterMatch) => (x.event.level === "red" ? 0 : x.event.level === "orange" ? 1 : 2) * 1000 + x.km;
+  // Most severe first, then urgent campaigns (the ones raising for this kind of need), then nearest; one card per campaign.
+  const urgent = new Set(metas.filter((m) => m.urgent).map((m) => m.id));
+  const rank = (x: DisasterMatch) => (x.event.level === "red" ? 0 : x.event.level === "orange" ? 1 : 2) * 10000 + (urgent.has(x.campaign) ? 0 : 5000) + x.km;
   const seen = new Set<number>();
   return out.sort((a, b) => rank(a) - rank(b)).filter((x) => !seen.has(x.campaign) && seen.add(x.campaign));
 }
@@ -137,10 +138,10 @@ export async function disasterFeed(force = false): Promise<DisasterFeed> {
       gdacs().catch((e) => (errors.push("GDACS: " + (e as Error).message), [] as DisasterEvent[])),
     ]);
     const events = [...b, ...a].sort((x, y) => y.at - x.at);
-    let metas: CampaignMeta[] = CAMPAIGNS;
     try {
-      metas = [...CAMPAIGNS, ...loadRegistry().filter((r) => !CAMPAIGNS.some((c) => c.id === r.id))];
+      loadRegistry(); // adds campaigns started on the platform to CAMPAIGNS
     } catch {}
+    const metas: CampaignMeta[] = [...CAMPAIGNS];
     mem = { events, matches: matchEvents(events, metas), fetchedAt: Date.now(), errors };
     if (events.length || !cached) await store.set("disaster-feed", mem).catch(() => {});
     else if (cached) mem = cached; // keep the last good feed if both sources failed
