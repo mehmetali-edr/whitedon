@@ -7,6 +7,7 @@ import { CATEGORIES, SIGNER_ROLES, metaBySlug } from "@/lib/catalog";
 import { USDC_FAUCET, ended, isUsdc, requiredApprovals, short, tokenName, usd } from "@/lib/chain";
 import { confirmTx } from "@/lib/chain";
 import { EventCard, useDisasters } from "@/components/DisasterAlerts";
+import { LastMileSection } from "@/components/LastMile";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { buildDonateTx, preflight } from "@/lib/donate";
 import { programError } from "@/lib/errors";
@@ -111,6 +112,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
               <div className="row between"><span>Vault</span><AddrLink addr={c.vault}>{short(c.vault)}</AddrLink></div>
             </div>
           )}
+          <LastMileSection campaign={meta.id} />
         </div>
 
         <aside className="stack" style={{ position: "sticky", top: 90 }}>

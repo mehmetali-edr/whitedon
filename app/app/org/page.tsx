@@ -5,6 +5,7 @@
 // for verification with its own wallet.
 import RoleGate from "@/components/RoleGate";
 import CampaignRules from "@/components/CampaignRules";
+import { LastMileCreate } from "@/components/LastMile";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -153,6 +154,8 @@ function OrgPanel() {
           </div>
 
           <CampaignRules campaigns={state?.campaigns ?? []} />
+
+          <LastMileCreate />
 
           <div className="card pad grid" style={{ gap: 8 }}>
             <div className="row between wrap"><h2 style={{ fontSize: 19 }}>Invoices</h2><Link className="x note" href="/review">Submit an invoice →</Link></div>

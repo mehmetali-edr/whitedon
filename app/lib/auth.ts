@@ -48,7 +48,7 @@ export function challenge(address: string, origin: string) {
 }
 
 const SPKI = Buffer.from("302a300506032b6570032100", "hex");
-function ed25519Ok(address: string, message: string, signature: Uint8Array) {
+export function ed25519Ok(address: string, message: string, signature: Uint8Array) {
   try {
     const pub = createPublicKey({ key: Buffer.concat([SPKI, Buffer.from(new PublicKey(address).toBytes())]), format: "der", type: "spki" });
     return verify(null, Buffer.from(message, "utf8"), pub, Buffer.from(signature));

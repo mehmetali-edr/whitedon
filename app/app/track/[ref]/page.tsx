@@ -7,7 +7,7 @@ import { ago } from "@/components/Bits";
 import type { Track } from "@/lib/track";
 import ReceiptButton from "@/components/ReceiptButton";
 
-const ICON: Record<string, string> = { donation: "💛", vault: "🔒", invoice: "🧾", held: "🛑", photo: "📷", approved: "✍️", released: "✅", vetoed: "⛔", waiting: "⏳" };
+const ICON: Record<string, string> = { donation: "💛", vault: "🔒", invoice: "🧾", held: "🛑", photo: "📷", approved: "✍️", released: "✅", vetoed: "⛔", waiting: "⏳", lastmile: "🤝" };
 
 export default function TrackPage({ params }: { params: Promise<{ ref: string }> }) {
   const { ref } = use(params);

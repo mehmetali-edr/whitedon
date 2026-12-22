@@ -10,9 +10,10 @@ import { KIND_LABEL } from "./faith";
 import { conn, getState } from "./server";
 import { listEvidence } from "./evidence";
 import { listOrders } from "./orders";
+import { listHandoffs } from "./lastmile";
 
 export type Step = {
-  kind: "donation" | "vault" | "invoice" | "photo" | "approved" | "released" | "vetoed" | "held" | "waiting";
+  kind: "donation" | "vault" | "invoice" | "photo" | "approved" | "released" | "vetoed" | "held" | "waiting" | "lastmile";
   title: string;
   detail?: string;
   who?: string;
@@ -77,6 +78,7 @@ export async function track(ref: string): Promise<Track | null> {
   if (!found.length) return null;
   const evidence = await listEvidence().catch(() => []);
   const orders = Object.values(await listOrders().catch(() => ({})));
+  const handoffs = await listHandoffs().catch(() => []);
 
   const parts: Track["parts"] = [];
   for (const d of found) {
@@ -138,6 +140,12 @@ export async function track(ref: string): Promise<Track | null> {
         steps.push({ kind: "vetoed", title: "Vetoed: the money stays in the vault", who: inv.vetoedBy ? signerName(inv.vetoedBy) : undefined, addr: inv.pda, tone: "bad" });
       for (const p of ev.filter((e) => e.kind === "delivery" && e.stage === "after"))
         steps.push({ kind: "photo", title: "Photo of the goods delivered, after payment", detail: `sha256 ${p.sha256.slice(0, 16)}… · signed by ${p.signerLabel ?? "the charity"}`, tx: p.anchorTx ?? undefined, at: p.at / 1000, tone: "ok" });
+      for (const h of handoffs.filter((x) => x.ref === inv.pda)) {
+        const got = h.confirmations.reduce((a, x) => a + x.count, 0);
+        const bad = h.confirmations.filter((x) => x.condition !== "ok").length;
+        const last = h.confirmations[h.confirmations.length - 1];
+        steps.push({ kind: "lastmile", title: got >= h.expected ? `Received at the distribution point: ${got} of ${h.expected} confirmed` : `At the distribution point: ${got} of ${h.expected} confirmed so far`, detail: `Confirmed by recipients or volunteers with a one-time code or their wallet (${h.id}). No personal data is kept.${bad ? ` ${bad} reported damage or missing items.` : ""}`, tx: last?.tx ?? h.tx ?? undefined, at: (last?.at ?? h.createdAt) / 1000, tone: bad ? "warn" : got >= h.expected ? "ok" : undefined });
+      }
     }
     if (!invs.some((i) => i.status === "pending"))
       steps.push({ kind: "waiting", title: "Waiting for the next invoice", detail: "What is left in the vault waits for the next audited invoice and the signers' approval." });
