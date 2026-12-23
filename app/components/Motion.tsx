@@ -141,12 +141,13 @@ export function CountUp({ value, format = (n: number) => n.toLocaleString("en-US
 export const money = (n: number) => usd(Math.round(n));
 
 /** Endless strip of the latest on-chain events. */
-export function LiveTicker() {
+export function LiveTicker({ hideSandbox = false }: { hideSandbox?: boolean } = {}) {
   const { state } = useChain();
   if (!state) return <div className="ticker skeleton" />;
+  const shown = (id: number) => !hideSandbox || id < 1_000_000_000;
   const items = [
-    ...state.donations.slice(0, 8).map((d) => ({ t: d.time, k: "in", text: `${usd(d.amount)} ${d.kindId > 0 ? (KIND_LABEL[d.kindId]?.en ?? "").toLowerCase() + " " : ""}to ${campaignName(d.campaign)}`, who: short(d.donor) })),
-    ...state.invoices.filter((i) => i.status !== "pending").slice(0, 6).map((i) => ({
+    ...state.donations.filter((d) => shown(d.campaign)).slice(0, 8).map((d) => ({ t: d.time, k: "in", text: `${usd(d.amount)} ${d.kindId > 0 ? (KIND_LABEL[d.kindId]?.en ?? "").toLowerCase() + " " : ""}to ${campaignName(d.campaign)}`, who: short(d.donor) })),
+    ...state.invoices.filter((i) => i.status !== "pending" && shown(i.campaign)).slice(0, 6).map((i) => ({
       t: i.time,
       k: i.status === "paid" ? "paid" : "veto",
       text: i.status === "paid" ? `Paid ${usd(i.amount)} · ${i.description}` : `Vetoed ${usd(i.amount)} · ${i.description}`,

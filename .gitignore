@@ -14,3 +14,7 @@ app/.data/
 .keys/
 *keypair*.json
 id.json
+
+# Impeccable design skill (installed locally, not tracked)
+.claude/skills/impeccable/
+.impeccable/
