@@ -55,7 +55,6 @@ export default function Badges() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Badges</span>
           <h1 style={{ fontSize: 30 }}>Living badges, earned on chain</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
             Give to a cause and claim its badge with your own donation receipt as proof. Badges are program accounts bound to your wallet:

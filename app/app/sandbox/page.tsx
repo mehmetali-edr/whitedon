@@ -222,7 +222,6 @@ export default function Sandbox() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Role sandbox · devnet</span>
           <h1 style={{ fontSize: 30 }}>Play every role with your own keys</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
             Your browser makes a test key for the charity, three signers (one an independent accountant), a supplier, a delivery witness and a donor. The keys never

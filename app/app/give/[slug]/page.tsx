@@ -62,7 +62,6 @@ export default function Give({ params }: { params: Promise<{ slug: string }> }) 
   return (
     <div className="grid" style={{ gap: 14, maxWidth: 620, margin: "0 auto" }}>
       <div className="card pad grid" style={{ gap: 6 }}>
-        <span className="eyebrow">Give from your phone</span>
         <h1 style={{ fontSize: 24 }}>{meta.title}</h1>
         <div className="note">Run by {meta.org} · {meta.location} · devnet, no real money</div>
       </div>

@@ -5,6 +5,7 @@ import { metaById } from "@/lib/catalog";
 import { KIND_LABEL } from "@/lib/faith";
 import { useChain } from "@/lib/useChain";
 import type { ReceiptInput } from "@/lib/receiptPdf";
+import { Glyph } from "./Glyph";
 
 export default function ReceiptButton({ receipt, tx, extra }: { receipt: string; tx?: string; extra?: Partial<ReceiptInput> }) {
   const { state } = useChain();
@@ -30,6 +31,6 @@ export default function ReceiptButton({ receipt, tx, extra }: { receipt: string;
       } finally {
         setBusy(false);
       }
-    }}>{busy ? "Making PDF…" : "⬇ Receipt (PDF)"}</button>
+    }}>{busy ? "Making PDF…" : <><Glyph name="download" size={13} /> Receipt (PDF)</>}</button>
   );
 }

@@ -7,6 +7,7 @@ import { usd } from "@/lib/chain";
 import type { PriceCheck } from "@/lib/priceRules";
 import type { Quote } from "@/lib/orderTypes";
 import { TxLink } from "./Bits";
+import { Glyph } from "./Glyph";
 
 type Estimate = { status: "ok"; low: number; high: number; typical: number; note: string } | { status: "off" | "failed"; note: string } | null;
 
@@ -40,7 +41,7 @@ export default function PriceCompare({ item, unit, unitPrice, campaign, quotes, 
   return (
     <div className={`price-compare verdict ${c ? levelClass(c.level) : "wait"}`}>
       <div className="row between wrap" style={{ gap: 8 }}>
-        <b>💹 {c ? LEVEL_TEXT[c.level] : "Comparing with the price index…"}</b>
+        <b><Glyph name="chart" size={14} /> {c ? LEVEL_TEXT[c.level] : "Comparing with the price index…"}</b>
         {c && c.level !== "unknown" && <span className="chip">{c.overPct > 0 ? "+" : ""}{Math.round(c.overPct)}% vs {c.basis === "index" ? "median" : "baseline"}</span>}
       </div>
       {c && <div style={{ marginTop: 4 }}>{c.reason}</div>}

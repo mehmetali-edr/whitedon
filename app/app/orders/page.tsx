@@ -16,6 +16,7 @@ import { TxLink, ago, campaignName } from "@/components/Bits";
 import PriceCompare from "@/components/PriceCompare";
 import { QUOTE_THRESHOLD, MIN_QUOTES, quoteChecks } from "@/lib/priceRules";
 import { sha256File } from "@/lib/memo";
+import { Glyph } from "@/components/Glyph";
 
 export default function OrdersPage() {
   return (
@@ -35,7 +36,6 @@ function Orders() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Charities · Purchase orders</span>
           <h1 style={{ fontSize: 30 }}>Order first, then buy</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
             An old receipt can&apos;t pass here. The order is put on Solana (its hash, with the date) before anything is bought. The supplier confirms it with its own wallet or a
@@ -126,7 +126,7 @@ function OrderCard({ o }: { o: OrderView }) {
       </div>
       {o.price && o.price.level !== "unknown" && (
         <div className={`note`} style={{ color: o.price.level === "hold" ? "var(--bad)" : o.price.level === "flag" ? "var(--warn)" : undefined }}>
-          💹 At order time: {o.price.reason}
+          <Glyph name="chart" size={13} /> At order time: {o.price.reason}
         </div>
       )}
       {o.quotes?.length ? (
@@ -139,7 +139,7 @@ function OrderCard({ o }: { o: OrderView }) {
       {o.invoiceView && (
         <div className="note">
           Invoice {usd(o.invoiceView.amount, 2)} · AI risk {o.invoiceView.aiScore}/100{o.invoiceView.aiHeld ? " · HELD" : ""} · {o.invoiceView.approvals} approval(s)
-          {o.delivery?.length ? <> · 📷 delivery photo {o.delivery[0].tx && <a className="x" href={explorer("tx", o.delivery[0].tx)} target="_blank" rel="noreferrer">on Solana ↗</a>}</> : " · no delivery photo yet"}
+          {o.delivery?.length ? <> · <Glyph name="camera" size={13} /> delivery photo {o.delivery[0].tx && <a className="x" href={explorer("tx", o.delivery[0].tx)} target="_blank" rel="noreferrer">on Solana ↗</a>}</> : " · no delivery photo yet"}
         </div>
       )}
       {o.cancel && <div className="note">Cancelled: {o.cancel.reason} · <TxLink sig={o.cancel.tx} label="cancel memo" /></div>}

@@ -51,7 +51,6 @@ function Desk() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Trust · Verification desk</span>
           <h1 style={{ fontSize: 30 }}>Verify charities</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
             Only verified organizations can take donations. A charity signs its application in its own wallet; the desk checks the licence off line and signs the approval

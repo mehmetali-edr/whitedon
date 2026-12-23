@@ -32,7 +32,6 @@ export default function ForCharities() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">For charities</span>
           <h1 style={{ fontSize: 30 }}>Show donors where every dollar went, without extra paperwork</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 760 }}>
             WhiteDon is for licensed NGOs, foundations, mosque and community associations, and companies running CSR programmes. Donations wait in a vault that only the program can open; suppliers are paid after an AI check and your own signers. Donors pay no fee.

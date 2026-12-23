@@ -9,6 +9,7 @@ import WalletCard from "@/components/WalletCard";
 import { ActivityFeed, CountUp, LiveTicker, money } from "@/components/Motion";
 import DisasterAlerts, { useDisasters } from "@/components/DisasterAlerts";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { CatGlyph } from "@/components/Glyph";
 
 /** Role-sandbox campaigns (ids from 1e9) are test runs: they stay off the public home page. */
 const isPublic = (id: number) => id < 1_000_000_000;
@@ -125,7 +126,7 @@ export default function Home() {
           <button className={cat === null ? "on" : ""} onClick={() => setCat(null)}>All</button>
           {CATEGORIES.map((c, i) => (
             <button key={c.key} className={cat === i ? "on" : ""} onClick={() => setCat(i)}>
-              {c.icon} {c.label}
+              <CatGlyph k={c.key} /> {c.label}
             </button>
           ))}
         </div>

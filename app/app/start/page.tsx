@@ -7,6 +7,7 @@ import { usd } from "@/lib/chain";
 import { refreshChain } from "@/lib/useChain";
 import { TxLink } from "@/components/Bits";
 import { useLang } from "@/lib/lang";
+import { CatGlyph } from "@/components/Glyph";
 
 type Draft = {
   title: string; category: number; urgent: boolean; goalUsd: number; location: string; org: string; blurb: string;
@@ -86,7 +87,6 @@ function Start() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Campaign agent</span>
           <h1 style={{ fontSize: 30 }}>Start a campaign from one sentence</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
             Describe the need. The agent drafts the title, cause, goal and a priced budget. You review every field, then it opens on Solana with three signers and the AI Auditor already attached.
@@ -116,7 +116,7 @@ function Start() {
             <div className="row wrap">
               <label className="grid" style={{ gap: 6, flex: 1 }}><span className="note">Cause</span>
                 <select className="input" value={draft.category} onChange={(e) => set({ category: Number(e.target.value) })}>
-                  {CATEGORIES.map((c, i) => <option key={c.key} value={i}>{c.icon} {c.label}</option>)}
+                  {CATEGORIES.map((c, i) => <option key={c.key} value={i}>{c.label}</option>)}
                 </select>
               </label>
               <label className="grid" style={{ gap: 6, flex: 1 }}><span className="note">Location</span><input className="input" value={draft.location} onChange={(e) => set({ location: e.target.value })} /></label>
@@ -141,7 +141,7 @@ function Start() {
               <img src={CATEGORY_PHOTO[draft.category]} alt="" />
               <div className="chips">
                 {draft.urgent && <span className="chip urgent">Urgent</span>}
-                <span className="chip">{CATEGORIES[draft.category].icon} {CATEGORIES[draft.category].label}</span>
+                <span className="chip"><CatGlyph k={CATEGORIES[draft.category].key} /> {CATEGORIES[draft.category].label}</span>
               </div>
             </div>
             <div className="body">

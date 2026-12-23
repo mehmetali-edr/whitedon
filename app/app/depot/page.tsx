@@ -6,6 +6,7 @@ import { metaById } from "@/lib/catalog";
 import { depotAction, useInkind, type PublicShipment } from "@/lib/useInkind";
 
 import { ShipmentCard } from "@/components/Inkind";
+import { Glyph } from "@/components/Glyph";
 
 type Alt = { campaign: number; title: string; city: string; left: number };
 
@@ -72,7 +73,6 @@ function Depot() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Charities · Depot</span>
           <h1 style={{ fontSize: 30 }}>Sign for an incoming parcel</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
             Enter the shipping code on the parcel and confirm the count and condition. The charity signs the receipt with its key: a Solana
@@ -120,7 +120,7 @@ function Depot() {
               {(last.surplus ?? 0) > 0 && !last.redirect && (
                 <div className="card pad grid" style={{ gap: 10 }}>
                   <div className="verdict hold" style={{ fontSize: 13.5 }}>
-                    <b>🛡 Auditor:</b> {last.surplus} × {last.item.toLowerCase()} are over this campaign's need. Don't let them sit in the depot; send them where they are needed.
+                    <b><Glyph name="shieldCheck" size={14} /> Auditor:</b> {last.surplus} × {last.item.toLowerCase()} are over this campaign's need. Don't let them sit in the depot; send them where they are needed.
                   </div>
                   {alts.length === 0 && <div className="note">No other campaign needs this item right now; the surplus stays in the depot.</div>}
                   {alts.slice(0, 3).map((a) => (

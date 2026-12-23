@@ -15,7 +15,6 @@ export default function AuditLogPage() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Transparency · Server audit log</span>
           <h1 style={{ fontSize: 30 }}>What WhiteDon&apos;s server signed</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 760 }}>
             The server holds a few devnet keys: the demo charity, the AI Auditor, demo signers and suppliers for the guided demo, and the sandbox test registrar.

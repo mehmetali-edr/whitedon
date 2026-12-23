@@ -4,6 +4,7 @@ import VerifyFile from "@/components/VerifyFile";
 import { useEvidence } from "@/lib/useEvidence";
 import { explorer } from "@/lib/chain";
 import { campaignName } from "@/components/Bits";
+import { Glyph } from "@/components/Glyph";
 
 export default function VerifyPage() {
   const ev = useEvidence();
@@ -12,7 +13,6 @@ export default function VerifyPage() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Verify a file</span>
           <h1 style={{ fontSize: 30 }}>Is this the invoice that was paid?</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
             Every invoice file and delivery photo is fingerprinted (SHA-256) and the fingerprint is put on Solana: in the invoice account itself, or in a memo the charity signs. Check any copy you are given against it. Nothing is uploaded.
@@ -33,7 +33,7 @@ export default function VerifyPage() {
           {recent.map((e) => (
             <div key={e.id} className="li">
               <div>
-                <b>{e.kind === "invoice" ? "🧾 Invoice" : "📷 Delivery photo"}</b>{e.withdrawn ? " · withdrawn" : ""}
+                <b><Glyph name={e.kind === "invoice" ? "receipt" : "camera"} size={14} /> {e.kind === "invoice" ? "Invoice" : "Delivery photo"}</b>{e.withdrawn ? " · withdrawn" : ""}
                 <div className="note mono">{e.sha256.slice(0, 18)}… · {campaignName(e.campaign)}</div>
               </div>
               {e.anchorTx && <a className="x note" href={explorer("tx", e.anchorTx)} target="_blank" rel="noreferrer">tx ↗</a>}

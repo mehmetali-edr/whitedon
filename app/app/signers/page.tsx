@@ -12,6 +12,7 @@ import { ended, requiredApprovals, short, timedOut, usd } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { AddrLink, StatusChip, TxLink, ago, campaignName } from "@/components/Bits";
 import { MultisigFlow, SIGNER_THEME, SignerIcon } from "@/components/SignerIcons";
+import { Glyph } from "@/components/Glyph";
 
 const ROLE_NOTES = [
   "Works on the ground with the organiser. Confirms goods were delivered.",
@@ -88,7 +89,6 @@ function Signers() {
       <Stamp data={stamp} onDone={clearStamp} />
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Signer panel</span>
           <h1 style={{ fontSize: 30 }}>Sign as one of the vault keyholders</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
             Every campaign vault has three independent signers. You sign in your own wallet: the server only prepares the transaction, and the program checks on chain that your key is one of the campaign&apos;s signers. You are a signer on {seats.size} campaign{seats.size === 1 ? "" : "s"}.
@@ -151,7 +151,7 @@ function Signers() {
                     {!ended(c) && !!c.ext?.fastCap && inv.amount <= c.ext.fastCap && (
                       <button className="btn sm" title={`Disaster fast path: one signer pays up to ${usd(c.ext.fastCap)} before the audit; the Auditor reviews it afterwards`} disabled={busy !== null}
                         onClick={() => run(inv.pda + "fast", () => fastPay(connection, wallet, c, inv), "Paid on the fast path. The AI Auditor reviews it now and the result is shown on the invoice.")}>
-                        ⚡ Pay now
+                        <Glyph name="bolt" size={13} /> Pay now
                       </button>
                     )}
                     <button className="btn ok sm" disabled={busy !== null} onClick={() => act(inv.pda, "approve")}>Approve</button>

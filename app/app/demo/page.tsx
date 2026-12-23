@@ -6,6 +6,7 @@ import { TxLink } from "@/components/Bits";
 import { BadgeIcon } from "@/components/BadgeIcons";
 import { SignerIcon } from "@/components/SignerIcons";
 import Stamp, { type StampData } from "@/components/Stamp";
+import { Glyph } from "@/components/Glyph";
 
 const STEPS = [
   { key: "campaign", title: "A disaster hits", who: "Campaign agent", body: "An organiser types one sentence. The agent drafts the campaign and opens it on Solana with three signers and the AI Auditor." },
@@ -65,7 +66,7 @@ function StepVisual({ k, r }: { k: string; r: Exclude<Result, { error: string }>
     return (
       <div className="dv dv-campaign">
         <span className="cine-badge urgent">● Urgent</span>
-        <b>📍 {title}</b>
+        <b><Glyph name="pin" size={14} /> {title}</b>
         <span>Goal $20,000 · 3 signers · AI Auditor attached</span>
         <div className="cine-bar"><i style={{ width: "4%" }} /></div>
       </div>
@@ -75,10 +76,10 @@ function StepVisual({ k, r }: { k: string; r: Exclude<Result, { error: string }>
     return (
       <div className="dv dv-flow">
         {["$5,000", "$2,500", "$1,500"].map((a, i) => (
-          <span key={a} className="dv-receipt" style={{ animationDelay: `${i * 0.25}s` }}>🧾 {a}<small>receipt #{i + 1}</small></span>
+          <span key={a} className="dv-receipt" style={{ animationDelay: `${i * 0.25}s` }}><Glyph name="receipt" size={14} /> {a}<small>receipt #{i + 1}</small></span>
         ))}
         <span className="dv-arrow" />
-        <span className="dv-vault">🔒<b>$9,000</b><small>in the vault</small></span>
+        <span className="dv-vault"><Glyph name="lock" size={18} /><b>$9,000</b><small>in the vault</small></span>
       </div>
     );
   }
@@ -190,7 +191,6 @@ export default function Demo() {
       <section className="badge-stage demo-stage">
         <div className="demo-head">
           <div>
-            <span className="eyebrow" style={{ color: "#f3c98a" }}>Demo mode · live on Solana devnet</span>
             <h1>The whole story in <em>six</em> real transactions</h1>
             <div style={{ color: "#f3e3cc", fontSize: 13, marginTop: 6 }}>
               Demo mode plays every role with WhiteDon&apos;s own devnet keys, so it runs on the <b>legacy rules</b>. To see the new rules (independent signer, verified
@@ -199,7 +199,7 @@ export default function Demo() {
           </div>
           <div className="demo-controls">
             <button className="btn gold" onClick={playAll} disabled={running !== null || auto || doneCount === STEPS.length}>
-              {auto ? "Playing…" : doneCount ? "▶ Continue" : "▶ Play all"}
+              {auto ? "Playing…" : <><Glyph name="play" size={13} /> {doneCount ? "Continue" : "Play all"}</>}
             </button>
             <button className="btn outline" onClick={reset} disabled={running !== null}>Reset</button>
           </div>

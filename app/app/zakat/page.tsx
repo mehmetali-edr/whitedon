@@ -9,7 +9,6 @@ export default function Zakat() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Zakat</span>
           <h1 style={{ fontSize: 30 }}>Calculate and pay zakat, tracked on chain</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
             Zakat is recorded with its own label, and the WhiteDon program only lets it reach campaigns that serve eligible recipients: people in need after disasters, and students in need. Other campaigns reject it on chain.

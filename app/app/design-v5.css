@@ -114,3 +114,8 @@ h1 em, h2 em { font-style: italic; color: var(--brand); }
   /* the same three campaigns open the full list just below */
   .cine-featured { display: none; }
 }
+
+/* stroke icons replacing emoji */
+.glyph { display: inline-block; vertical-align: -0.17em; flex: none; }
+.chip .glyph, .btn .glyph { vertical-align: -0.2em; }
+.track-dot .glyph, .disaster-ico .glyph, .bell .glyph { vertical-align: middle; }

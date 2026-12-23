@@ -7,6 +7,7 @@ import DonationAssistant from "./DonationAssistant";
 import { Aurora, Manifesto } from "./Motion";
 import { setLang, useLang } from "@/lib/lang";
 import { useSession } from "@/lib/useSession";
+import { Glyph } from "./Glyph";
 import {
   IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark,
   IconWallet, IconMedal, IconPen, IconSpark, IconPlay, IconRoute, IconFileCheck, IconBuilding, IconCalc, IconBox, IconDepot, IconCart,
@@ -88,7 +89,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             </Link>
           ))}
           <button type="button" className={`nav-fold ${proOpen ? "open" : ""}`} aria-expanded={proOpen} onClick={() => setProOpen(!proOpen)}>
-            <span>{anyRole ? "" : "🔒 "}For charities &amp; signers</span>
+            <span className="row" style={{ gap: 6, display: "inline-flex" }}>{!anyRole && <Glyph name="lock" size={12} />}For charities &amp; signers</span>
             <span className="nav-fold-caret" aria-hidden>▾</span>
           </button>
           {proOpen && (

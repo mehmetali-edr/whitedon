@@ -19,6 +19,7 @@ import { useOrgs } from "@/lib/useOrgs";
 import { useTokenBalance } from "@/components/WalletCard";
 import { GOLD_NISAB_G, SILVER_NISAB_G, priceSource, useMetals } from "@/components/ZakatCalculator";
 import type { Madhhab, Split, ZakatState } from "@/lib/hawl";
+import { Glyph } from "@/components/Glyph";
 
 /** Mirrors the program's rule: zakat only reaches these categories (disaster relief, scholarships). */
 const ELIGIBLE = [0, 5];
@@ -201,7 +202,6 @@ function ZakatWallet() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Zakat wallet</span>
           <h1 style={{ fontSize: 30 }}>Nisab, hawl and a receipt on chain</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
             Your hawl starts, continues and ends with records you sign in your own wallet. When the year is complete, one signature pays 2.5% across eligible campaigns as zakat, which the WhiteDon program keeps apart from ordinary gifts.
@@ -209,7 +209,7 @@ function ZakatWallet() {
         </div>
         <Link className="btn white" href="/zakat/calculator">Calculator</Link>
       </div>
-      {v && v.hawlSecs < 86400 && <div className="testnet-banner">⏩ Demo fast mode: a lunar year (hawl) lasts {v.hawlSecs} seconds here so you can try the whole cycle. In production it is 354 days.</div>}
+      {v && v.hawlSecs < 86400 && <div className="testnet-banner"><Glyph name="forward" size={13} /> Demo fast mode: a lunar year (hawl) lasts {v.hawlSecs} seconds here so you can try the whole cycle. In production it is 354 days.</div>}
 
       {!publicKey ? (
         <div className="card pad row between wrap"><span>Connect your wallet to start your hawl. The calculator works without one.</span><button className="btn" onClick={() => setVisible(true)}>Connect wallet</button></div>
@@ -277,7 +277,7 @@ function ZakatWallet() {
                     {!complete && (
                       <div className="row wrap" style={{ gap: 8 }}>
                         <button className="btn ghost sm" disabled={busy !== null} onClick={() => signRecord("check")}>{busy === "check" ? "Signing…" : "Record a checkpoint (sign)"}</button>
-                        {v.hawl.demo && <button className="btn sm" disabled={busy !== null} onClick={fastForward}>{busy === "ff" ? "…" : "⏩ Fast-forward a year (demo)"}</button>}
+                        {v.hawl.demo && <button className="btn sm" disabled={busy !== null} onClick={fastForward}>{busy === "ff" ? "…" : <><Glyph name="forward" size={13} /> Fast-forward a year (demo)</>}</button>}
                       </div>
                     )}
                     {v.hawl.demo && <span className="chip" style={{ justifySelf: "start" }}>demo hawl</span>}
@@ -333,7 +333,7 @@ function ZakatWallet() {
                 <button className="linkish x note" onClick={async () => {
                   const { downloadReceipt } = await import("@/lib/receiptPdf");
                   await downloadReceipt({ kind: "zakat", amount: r.zakat + r.sadaqah, donor: w, tx: r.tx, madhhab: MADHHAB.find((m) => m.key === r.madhhab)?.name, year: { label: `Zakat year ${r.year}`, zakat: r.zakat, sadaqah: r.sadaqah, splits: r.splits.length }, at: r.at });
-                }}>⬇ PDF</button>
+                }}><Glyph name="download" size={13} /> PDF</button>
               </div>
             ))}
             <div className="note">Zakat goes only to disaster relief and scholarships; the program rejects zakat for other campaigns.</div>

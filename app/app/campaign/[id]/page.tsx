@@ -16,6 +16,7 @@ import { useTokenBalance } from "@/components/WalletCard";
 import { OrgBadge, useVerified } from "@/components/OrgBadge";
 import { InkindSection } from "@/components/Inkind";
 import { Deliveries, IndependentPanel, PayeeLabel, RulesBadge } from "@/components/Rules";
+import { CatGlyph, Glyph } from "@/components/Glyph";
 
 const PRESETS = [10, 25, 50, 100];
 
@@ -39,7 +40,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
         <div className="grid" style={{ gap: 12 }}>
           <div className="row wrap">
             {meta.urgent && <span className="chip urgent">Urgent</span>}
-            <span className="chip">{CATEGORIES[meta.category].icon} {CATEGORIES[meta.category].label}</span>
+            <span className="chip"><CatGlyph k={CATEGORIES[meta.category].key} /> {CATEGORIES[meta.category].label}</span>
             <span className="chip">{meta.location}</span>
             {c && <RulesBadge c={c} />}
           </div>
@@ -68,7 +69,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
                 ) : (
                   <>
                     {c.ext.deadline > 0 && <span className="chip" title="After the deadline nothing more is paid out and donors can take back what is left">Deadline {new Date(c.ext.deadline * 1000).toLocaleDateString()}</span>}
-                    {c.ext.fastCap > 0 && <span className="chip warn" title="One signer may pay a small invoice at once; the AI Auditor reviews it afterwards">⚡ Disaster fast path: up to {usd(c.ext.fastCap)} an invoice, {usd(c.ext.fastDailyCap)} a day</span>}
+                    {c.ext.fastCap > 0 && <span className="chip warn" title="One signer may pay a small invoice at once; the AI Auditor reviews it afterwards"><Glyph name="bolt" size={13} /> Disaster fast path: up to {usd(c.ext.fastCap)} an invoice, {usd(c.ext.fastDailyCap)} a day</span>}
                     {c.ext.auditTimeout < 48 * 3600 && <span className="chip" title="If the AI Auditor does not answer in time, the invoice needs every signer">Auditor timeout {Math.round(c.ext.auditTimeout / 60)} min</span>}
                   </>
                 )}
@@ -216,7 +217,7 @@ function DonateBox({ campaignId, title, org, slug, mint, over }: { campaignId: n
           {result.ok && result.sig && result.text.startsWith("Thank") && <> · <Link className="x" href={"/track/" + result.sig}>Track this donation →</Link></>}
         </div>
       )}
-      <Link className="note x" href={`/give/${slug}`}>📱 Give from your phone: Solana Pay QR or Blink →</Link>
+      <Link className="note x" href={`/give/${slug}`}><Glyph name="phone" size={14} /> Give from your phone: Solana Pay QR or Blink →</Link>
       <div className="note">
         {usdc
           ? "This campaign takes Circle's USDC on Solana devnet (test USDC, no real value). Your donation receipt is public on Solana."

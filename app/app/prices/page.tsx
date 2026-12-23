@@ -18,7 +18,6 @@ export default function Prices() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Price index</span>
           <h1 style={{ fontSize: 30 }}>What a blanket really costs</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
             Every invoice the signers approved becomes a price point, shared by all charities on the platform. A new order or invoice is compared with the median for the same

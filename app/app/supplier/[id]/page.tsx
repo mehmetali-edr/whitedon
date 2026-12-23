@@ -13,6 +13,7 @@ import { orderPost, refreshOrders, useOrders } from "@/lib/useOrders";
 import { TxLink, campaignName } from "@/components/Bits";
 import { OrderSteps } from "@/components/OrderSteps";
 import { useChain } from "@/lib/useChain";
+import { Glyph } from "@/components/Glyph";
 
 export default function SupplierOrder({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -59,7 +60,6 @@ export default function SupplierOrder({ params }: { params: Promise<{ id: string
   return (
     <div className="grid" style={{ gap: 14, maxWidth: 680, margin: "0 auto" }}>
       <div className="card pad grid" style={{ gap: 6 }}>
-        <span className="eyebrow">Purchase order · for the supplier</span>
         <h1 style={{ fontSize: 24 }}>{o.id}: {o.line.qty} × {o.line.item}</h1>
         <div className="note">{campaignName(o.campaign)} · to <b>{o.supplierName}</b> (VKN {o.vkn}) · wallet <span className="mono">{short(o.supplierKey)}</span></div>
         <div className="row wrap" style={{ gap: 14, marginTop: 6 }}>
@@ -75,7 +75,7 @@ export default function SupplierOrder({ params }: { params: Promise<{ id: string
         <div className="note">
           The charity signed this order on Solana before buying: <TxLink sig={o.anchorTx} label="order memo" />.
           {hashOk === true && " The record below hashes to the same fingerprint ✓"}
-          {hashOk === false && " ⚠ The record does not match its fingerprint."}
+          {hashOk === false && <> <Glyph name="alert" size={13} /> The record does not match its fingerprint.</>}
         </div>
         <details className="audit-more">
           <summary>Exact record and SHA-256</summary>

@@ -1,3 +1,4 @@
+import { Glyph } from "./Glyph";
 // Role icons for the three vault signers and a small 2-of-3 flow diagram.
 export const SIGNER_THEME = [
   { tint: "#c97a3a", tag: "Confirms delivery on site" },
@@ -69,10 +70,10 @@ export function MultisigFlow() {
         <small>all 3 if AI holds</small>
       </span>
       <span className="msig-arrow" aria-hidden />
-      <span className="msig-node">🔒 Vault</span>
+      <span className="msig-node"><Glyph name="lock" size={14} /> Vault</span>
       <span className="msig-arrow" aria-hidden />
-      <span className="msig-node">📦 Supplier</span>
-      <span className="msig-veto">✋ Any one signer can veto</span>
+      <span className="msig-node"><Glyph name="box" size={14} /> Supplier</span>
+      <span className="msig-veto"><Glyph name="hand" size={14} /> Any one signer can veto</span>
     </div>
   );
 }

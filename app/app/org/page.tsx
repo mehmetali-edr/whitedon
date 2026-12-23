@@ -19,6 +19,7 @@ import { sendMemo } from "@/lib/walletMemo";
 import { OrgBadge } from "@/components/OrgBadge";
 import type { OrgRecord } from "@/lib/orgTypes";
 import { StatusChip, ago } from "@/components/Bits";
+import { Glyph } from "@/components/Glyph";
 
 function csv(rows: (string | number)[][]) {
   return rows.map((r) => r.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))).join(",")).join("\n");
@@ -99,7 +100,6 @@ function OrgPanel() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">For charities</span>
           <h1 style={{ fontSize: 30 }}>Charity panel</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
             Your campaigns, vaults, invoices and what the AI Auditor flagged, in one place, with a CSV export for your accountant. On devnet the campaign authority key is held by the server so you can play the charity.
@@ -172,7 +172,7 @@ function OrgPanel() {
                         <td>{i.description}<div className="note">{metaById(i.campaign)?.title} · {ago(i.time)}</div>{i.withdrawn && <div className="note">Withdrawn: “{i.withdrawn.reason}” · <a className="x" href={explorer("tx", i.withdrawn.tx)} target="_blank" rel="noreferrer">signed ↗</a></div>}</td>
                         <td>{usd(i.amount, 2)}</td>
                         <td>{i.audited ? <span style={{ color: i.aiHeld ? "var(--bad)" : "var(--ok)" }}>{i.aiScore}/100{i.aiHeld ? " held" : ""}</span> : "–"}</td>
-                        <td>{ev.length ? ev.map((e) => (e.kind === "invoice" ? "🧾" : "📷")).join(" ") : "–"}</td>
+                        <td>{ev.length ? <span className="row" style={{ gap: 4 }}>{ev.map((e, i) => <Glyph key={i} name={e.kind === "invoice" ? "receipt" : "camera"} size={15} label={e.kind === "invoice" ? "invoice file" : "delivery photo"} />)}</span> : "–"}</td>
                         <td><StatusChip inv={i} /></td>
                         <td>{canWithdraw && <button className="btn ghost sm" disabled={busy !== null} onClick={() => withdraw(i)}>{busy === i.pda ? "Signing…" : "Withdraw"}</button>}</td>
                       </tr>
@@ -234,7 +234,7 @@ function Verification({ org, rec, busy, run }: {
       <h3 style={{ fontSize: 16 }}>Verification</h3>
       {rec?.status === "pending" ? (
         <>
-          <span className="chip warn" style={{ justifySelf: "start" }}>⏳ Waiting for the desk</span>
+          <span className="chip warn" style={{ justifySelf: "start" }}><Glyph name="hourglass" size={13} /> Waiting for the desk</span>
           <div className="note">Licence {rec.licenseNo} · <a className="x" href={explorer("tx", rec.applyTx)} target="_blank" rel="noreferrer">signed application</a>. <Link className="x" href="/org/desk">Open the verification desk →</Link></div>
         </>
       ) : (

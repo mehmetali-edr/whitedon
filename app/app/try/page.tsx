@@ -80,7 +80,6 @@ export default function Try() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Try it</span>
           <h1 style={{ fontSize: 30 }}>The whole story in about 60 seconds</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
             Gift or zakat → campaign vault → an audited invoice → paid to the supplier, with proof on Solana. Each step ticks itself when it happens on chain. Devnet: no real money.

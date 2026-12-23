@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { explorer } from "@/lib/chain";
 import { useOrgs } from "@/lib/useOrgs";
+import { Glyph } from "./Glyph";
 
 export function OrgBadge({ name, light = false }: { name: string; light?: boolean }) {
   const data = useOrgs();
@@ -18,7 +19,7 @@ export function OrgBadge({ name, light = false }: { name: string; light?: boolea
     );
   return (
     <span className="org-badge warn" style={{ color }}>
-      {o?.status === "pending" ? "⏳ Verification pending" : "⚠ Not verified yet"} · donations open after approval · <Link className="x" href="/org" style={{ color }}>for charities</Link>
+      <Glyph name={o?.status === "pending" ? "hourglass" : "alert"} size={13} /> {o?.status === "pending" ? "Verification pending" : "Not verified yet"} · donations open after approval · <Link className="x" href="/org" style={{ color }}>for charities</Link>
     </span>
   );
 }

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { explorer, usd, type ChainState } from "@/lib/chain";
 import { useEvidence } from "@/lib/useEvidence";
 import { ago, campaignName } from "./Bits";
+import { Glyph } from "./Glyph";
 
 const SEEN = (w: string) => "whitedon-seen-" + w;
 
@@ -59,7 +60,7 @@ export default function SpentBell({ state, wallet }: { state: ChainState; wallet
     <section className="card pad grid" style={{ gap: 10, marginTop: 16 }}>
       <div className="row between wrap" style={{ gap: 8 }}>
         <button className="linkish row" style={{ gap: 8 }} onClick={() => { setOpen(!open); if (!open) markSeen(); }} aria-expanded={open}>
-          <span className="bell" aria-hidden>🔔</span>
+          <span className="bell" aria-hidden><Glyph name="bell" size={18} /></span>
           <b>Your gift was spent</b>
           {unread.length > 0 && <span className="chip brand">{unread.length} new</span>}
           <span className="note">{feed.length} payout{feed.length === 1 ? "" : "s"} from campaigns you gave to · {open ? "hide" : "show"}</span>

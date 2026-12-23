@@ -6,8 +6,9 @@ import { explorer, short } from "@/lib/chain";
 import { ago } from "@/components/Bits";
 import type { Track } from "@/lib/track";
 import ReceiptButton from "@/components/ReceiptButton";
+import { Glyph, type GlyphName } from "@/components/Glyph";
 
-const ICON: Record<string, string> = { donation: "💛", vault: "🔒", invoice: "🧾", held: "🛑", photo: "📷", approved: "✍️", released: "✅", vetoed: "⛔", waiting: "⏳", lastmile: "🤝" };
+const ICON: Record<string, GlyphName> = { donation: "heart", vault: "lock", invoice: "receipt", held: "stop", photo: "camera", approved: "pen", released: "check", vetoed: "ban", waiting: "hourglass", lastmile: "handshake" };
 
 export default function TrackPage({ params }: { params: Promise<{ ref: string }> }) {
   const { ref } = use(params);
@@ -33,7 +34,6 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Track your donation</span>
           <h1 style={{ fontSize: 30 }}>Where your money went</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
             From your transaction to the vault, the supplier&apos;s invoice and the AI Auditor, the signers, the payout and the delivery photo. Every step links to the Solana explorer, so you don&apos;t have to take our word for it.
@@ -54,7 +54,7 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
           <ol className="track">
             {p.steps.map((s, i) => (
               <li key={i} className={s.tone ?? ""}>
-                <span className="track-dot">{ICON[s.kind] ?? "•"}</span>
+                <span className="track-dot">{ICON[s.kind] ? <Glyph name={ICON[s.kind]} size={15} /> : "•"}</span>
                 <div>
                   <b>{s.title}</b>
                   {s.detail && <div className="note">{s.detail}</div>}

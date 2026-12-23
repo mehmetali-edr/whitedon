@@ -66,8 +66,8 @@ function Confirm() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Last mile · {h.id}</span>
           <h1 style={{ fontSize: 28 }}>Did this arrive?</h1>
+          <div className="note mono" style={{ marginTop: 4 }}>Hand-off {h.id}</div>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
             <b>{h.label}</b> for {meta ? <Link className="x" href={`/campaign/${meta.slug}`}>{meta.title}</Link> : `campaign #${h.campaign}`}. Confirm what you received. We record only the count and the condition, never your name.
           </p>

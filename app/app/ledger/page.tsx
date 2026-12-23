@@ -56,7 +56,6 @@ export default function Ledger() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Open ledger</span>
           <h1 style={{ fontSize: 30 }}>Every dollar in, every dollar out</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 640 }}>
             Read straight from the WhiteDon program on Solana devnet. Nothing here is typed in by hand: each row is an on-chain account you can open in the explorer.

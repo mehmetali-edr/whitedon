@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useSession } from "@/lib/useSession";
 import type { Roles } from "@/lib/siws";
+import { Glyph } from "./Glyph";
 
 export type Need = "charity" | "signer" | "desk" | "charity-or-signer";
 const holds = (r: Roles, need: Need) =>
@@ -53,8 +54,7 @@ export default function RoleGate({ need, title, children }: { need: Need; title:
   if (s.active && holds(s.roles, need)) return <>{children}</>;
   return (
     <div className="card pad gate" style={{ maxWidth: 640, margin: "40px auto", display: "grid", gap: 14 }}>
-      <span className="eyebrow">🔒 {title}</span>
-      <h2 style={{ fontSize: 26 }}>Connect the authorised wallet</h2>
+      <h2 style={{ fontSize: 26, display: "flex", alignItems: "center", gap: 10 }}><Glyph name="lock" size={22} /> {title}: connect the authorised wallet</h2>
       <p className="muted">
         This page is for {WHO[need]}. Donors never need to sign in: giving, tracking and the open ledger stay open to everyone.
       </p>

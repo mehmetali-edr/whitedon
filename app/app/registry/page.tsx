@@ -14,7 +14,6 @@ export default function RegistryPage() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Transparency · Registry</span>
           <h1 style={{ fontSize: 30 }}>Who can sign, who can be paid, who confirms delivery</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 760 }}>
             On campaigns with the <b>new rules</b>, the program on Solana pays only a supplier listed here, never the charity or one of its signers, and every payout

@@ -7,6 +7,7 @@ import { useChain } from "@/lib/useChain";
 import { useEvidence } from "@/lib/useEvidence";
 import { useOrgs } from "@/lib/useOrgs";
 import { campaignName } from "./Bits";
+import { Glyph } from "./Glyph";
 
 export default function PublicImpact() {
   const { state } = useChain();
@@ -25,7 +26,6 @@ export default function PublicImpact() {
     <section className="grid" style={{ gap: 14, marginTop: 28 }}>
       <div className="section-title" style={{ margin: 0 }}>
         <div>
-          <span className="eyebrow">Public impact</span>
           <h2 style={{ fontSize: 24 }}>Every number has a proof</h2>
           <p className="muted" style={{ margin: "6px 0 0", maxWidth: 680 }}>Totals across all campaigns, read from Solana devnet. Open any line to check it yourself.</p>
         </div>
@@ -54,7 +54,7 @@ export default function PublicImpact() {
                     <td><a className="x mono" href={explorer("address", i.pda)} target="_blank" rel="noreferrer">{short(i.pda)}</a></td>
                     <td>{i.note?.tx ? <a className="x" href={explorer("tx", i.note.tx)} target="_blank" rel="noreferrer">risk {i.aiScore} ↗</a> : `risk ${i.aiScore}`}</td>
                     <td><a className="x mono" href={explorer("address", i.payee)} target="_blank" rel="noreferrer">{short(i.payee)}</a></td>
-                    <td>{p?.anchorTx ? <a className="x" href={explorer("tx", p.anchorTx)} target="_blank" rel="noreferrer">📷 ↗</a> : "–"}</td>
+                    <td>{p?.anchorTx ? <a className="x" href={explorer("tx", p.anchorTx)} target="_blank" rel="noreferrer"><Glyph name="camera" size={14} label="delivery photo on Solana" /> ↗</a> : "–"}</td>
                   </tr>
                 );
               })}

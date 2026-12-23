@@ -14,6 +14,7 @@ import { TxLink } from "@/components/Bits";
 import { FaithEmblem, FaithSymbol } from "@/components/FaithIcons";
 
 import ZakatPage from "../zakat/page";
+import { CatGlyph } from "@/components/Glyph";
 
 const SAVE = "whitedon-faith";
 
@@ -34,7 +35,6 @@ export default function Faith() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Faith-based giving</span>
           <h1 style={{ fontSize: 30 }}>Give the way your faith asks, traced on chain</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
             Choose your tradition. Each gift is labelled on chain with its practice, so you and your community can see exactly where it went.
@@ -178,7 +178,7 @@ function FaithGiving({ t }: { t: Tradition }) {
             <div key={m.id} className="grid" style={{ gap: 6 }}>
               <div className="row between">
                 <Link href={`/campaign/${m.slug}`} className="x">{m.title}</Link>
-                <span className="chip">{CATEGORIES[m.category].icon}</span>
+                <span className="chip" title={CATEGORIES[m.category].label}><CatGlyph k={CATEGORIES[m.category].key} /></span>
               </div>
               <div className="row">
                 <span className="note" style={{ flex: 1 }}>{usd(c?.raised ?? 0)} / {usd(m.goalUsd)}</span>

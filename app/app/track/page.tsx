@@ -21,7 +21,6 @@ export default function TrackSearch() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Track your donation</span>
           <h1 style={{ fontSize: 30 }}>Follow a gift to the supplier it paid</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
             Paste the Solana transaction signature of your donation, or its receipt address. You get every step: the vault, the invoice, the AI Auditor, each signature, the payout and the delivery photo.

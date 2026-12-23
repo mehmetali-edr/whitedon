@@ -48,7 +48,6 @@ export default function WitnessPage() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Last mile · Delivery witness</span>
           <h1 style={{ fontSize: 30 }}>Confirm that the goods arrived</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 740 }}>
             A delivery witness is someone the verification desk checked (a village headman, a school principal), registered by title and institution only. You

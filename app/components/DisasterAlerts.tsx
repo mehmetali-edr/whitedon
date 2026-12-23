@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { metaById } from "@/lib/catalog";
 import type { DisasterEvent, DisasterFeed, DisasterMatch } from "@/lib/disasters";
+import { Glyph, type GlyphName } from "./Glyph";
 
 let cache: DisasterFeed | null = null;
 let loading: Promise<DisasterFeed | null> | null = null;
@@ -17,7 +18,7 @@ export function useDisasters() {
   return f;
 }
 
-const ICON: Record<DisasterEvent["kind"], string> = { earthquake: "〰", flood: "🌊", cyclone: "🌀", other: "⚠" };
+const ICON: Record<DisasterEvent["kind"], GlyphName> = { earthquake: "wave", flood: "water", cyclone: "cyclone", other: "alert" };
 const when = (ms: number) => {
   const h = Math.round((Date.now() - ms) / 3_600_000);
   return h < 1 ? "just now" : h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
@@ -30,7 +31,7 @@ export function EventCard({ m, compact }: { m: DisasterMatch; compact?: boolean 
     <div className={`disaster-card ${e.level}`}>
       <div className="row between wrap" style={{ gap: 8 }}>
         <span className="row" style={{ gap: 8 }}>
-          <span className="disaster-ico" aria-hidden>{ICON[e.kind]}</span>
+          <span className="disaster-ico" aria-hidden><Glyph name={ICON[e.kind]} size={16} /></span>
           <b>{e.title}</b>
         </span>
         <span className={`chip ${e.level === "red" ? "bad" : e.level === "orange" ? "warn" : ""}`}>{e.level === "green" ? "Reported" : `${e.level[0].toUpperCase()}${e.level.slice(1)} alert`}</span>
@@ -65,7 +66,7 @@ export default function DisasterAlerts() {
       {all && f.events.slice(0, 8).map((e) => (
         <div className="li" key={e.id}>
           <div>
-            <span aria-hidden>{ICON[e.kind]}</span> {e.title}
+            <Glyph name={ICON[e.kind]} size={14} /> {e.title}
             <div className="note">{when(e.at)} · <a className="x" href={e.url} target="_blank" rel="noreferrer">{e.source} ↗</a></div>
           </div>
           <span className={`chip ${e.level === "red" ? "bad" : e.level === "orange" ? "warn" : ""}`}>{e.level}</span>

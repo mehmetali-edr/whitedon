@@ -20,6 +20,7 @@ import Link from "next/link";
 import PriceCompare from "@/components/PriceCompare";
 import { unitOf } from "@/lib/orderTypes";
 import { normItem } from "@/lib/priceRules";
+import { Glyph } from "@/components/Glyph";
 
 type Toast = { ok: boolean; text: string; sig?: string } | null;
 
@@ -75,7 +76,6 @@ function Review() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">Invoice review</span>
           <h1 style={{ fontSize: 30 }}>Nothing is paid until it passes here</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
             The AI Auditor prices each invoice against fair-market data and can put a hold on it. A held invoice needs every signer, not just {""}
@@ -158,7 +158,7 @@ function EvidenceList({ evidence, inv, busy, onPhoto }: { evidence: Evidence[]; 
     <div className="row wrap note" style={{ gap: 10 }}>
       {evidence.map((e) => (
         <span key={e.id} className="chip" title={e.sha256}>
-          {e.kind === "invoice" ? "🧾 invoice file" : "📷 delivery photo"} {e.withdrawn ? "(withdrawn)" : ""}
+          <Glyph name={e.kind === "invoice" ? "receipt" : "camera"} size={13} /> {e.kind === "invoice" ? "invoice file" : "delivery photo"} {e.withdrawn ? "(withdrawn)" : ""}
           {e.anchorTx && <> · <a className="x" href={explorer("tx", e.anchorTx)} target="_blank" rel="noreferrer">on Solana ↗</a></>}
         </span>
       ))}
@@ -194,7 +194,7 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order, me }: {
       </div>
       {order ? (
         <div className="note order-line">
-          🧾 Matched to purchase order <Link className="x mono" href={`/supplier/${order.id}`}>{order.id}</Link> ({order.line.qty} × {order.line.item} @ {usd(order.line.unitPrice, 2)}, placed {order.date})
+          <Glyph name="receipt" size={13} /> Matched to purchase order <Link className="x mono" href={`/supplier/${order.id}`}>{order.id}</Link> ({order.line.qty} × {order.line.item} @ {usd(order.line.unitPrice, 2)}, placed {order.date})
           {order.confirm ? " · supplier confirmed ✓" : " · supplier has not confirmed"}
           {" · pays "}<b>{order.supplierName}</b> directly
           {!evidence.some((e) => e.kind === "delivery" && !e.withdrawn) && <b style={{ color: "var(--warn)" }}> · add the delivery photo before approving</b>}

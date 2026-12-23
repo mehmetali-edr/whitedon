@@ -10,6 +10,7 @@ import { inkindAction, setInkindAddress, useInkind, type PublicShipment } from "
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { TxLink, ago } from "./Bits";
+import { Glyph } from "./Glyph";
 
 const city = (campaign: number) => metaById(campaign)?.location.split(",")[0] ?? "the depot";
 const ctitle = (campaign: number) => metaById(campaign)?.title ?? `Campaign #${campaign}`;
@@ -126,7 +127,7 @@ export function PledgeBox({ campaign: initial, item: initialItem }: { campaign: 
       {item && <div className="note">Rough value: <b>{usd(itemValue(item, qty))}</b></div>}
       {check && (
         <div className={`verdict ${check.ok ? "fair" : "hold"}`} style={{ fontSize: 13.5 }}>
-          <b>🛡 Auditor:</b> {check.note}
+          <b><Glyph name="shieldCheck" size={14} /> Auditor:</b> {check.note}
           {!check.ok && (
             <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
               {check.left > 0 && address && <button className="btn sm" disabled={busy} onClick={() => { setQty(check.left); send(campaign, check.left); }}>Send only {check.left}</button>}

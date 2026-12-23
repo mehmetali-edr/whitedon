@@ -60,7 +60,6 @@ export default function Impact() {
     <>
       <div className="section-title page-hero">
         <div>
-          <span className="eyebrow">My donations</span>
           <h1 style={{ fontSize: 30 }}>Where your money went</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
             Each gift is shared out over the invoices its campaign has paid, in proportion to your part of everything raised. You can see who approved each payout and what the AI Auditor stopped.

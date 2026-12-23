@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { CATEGORIES, metaById, type CampaignMeta } from "@/lib/catalog";
 import { explorer, usd, type CampaignView, type InvoiceView } from "@/lib/chain";
+import { CatGlyph } from "./Glyph";
 
 export function Progress({ c }: { c: Pick<CampaignView, "raised" | "goal" | "spent"> }) {
   const pct = Math.min(100, (c.raised / c.goal) * 100);
@@ -31,7 +32,7 @@ export function CampaignCard({ meta, c }: { meta: CampaignMeta; c?: CampaignView
         <img src={meta.photo} alt="" loading="lazy" />
         <div className="chips">
           {meta.urgent && <span className="chip urgent">Urgent</span>}
-          <span className="chip">{CATEGORIES[meta.category].icon} {CATEGORIES[meta.category].label}</span>
+          <span className="chip"><CatGlyph k={CATEGORIES[meta.category].key} /> {CATEGORIES[meta.category].label}</span>
         </div>
       </div>
       <div className="body">
