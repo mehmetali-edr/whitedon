@@ -104,3 +104,13 @@ h1 em, h2 em { font-style: italic; color: var(--brand); }
 }
 :root { --side: linear-gradient(180deg, #1f1033 0%, #2d1650 55%, #3a1d5c 100%); }
 [data-theme="dark"] { --side: linear-gradient(180deg, #120a1e 0%, #1b0f2e 60%, #22123a 100%); }
+
+/* design-pass (home): authored icons instead of emoji, location line, and no duplicate featured strip on phones */
+.cine .btn svg { flex: none; }
+.cine-card .ic, .cine-donors .ic { vertical-align: -2px; margin-right: 3px; }
+.cine-loc { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; color: #f3d9b8; margin-right: 4px; }
+.cine-loc .ic { margin-right: 0; }
+@media (max-width: 720px) {
+  /* the same three campaigns open the full list just below */
+  .cine-featured { display: none; }
+}

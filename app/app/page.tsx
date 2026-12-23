@@ -4,13 +4,18 @@ import { useMemo, useState } from "react";
 import { CAMPAIGNS, CATEGORIES, CINE_PHOTO } from "@/lib/catalog";
 import { usd, short } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
-import { CampaignCard, Progress, ago, campaignName } from "@/components/Bits";
+import { CampaignCard, ago, campaignName } from "@/components/Bits";
 import WalletCard from "@/components/WalletCard";
 import { ActivityFeed, CountUp, LiveTicker, money } from "@/components/Motion";
 import DisasterAlerts, { useDisasters } from "@/components/DisasterAlerts";
+import { useWallet } from "@solana/wallet-adapter-react";
+
+/** Role-sandbox campaigns (ids from 1e9) are test runs: they stay off the public home page. */
+const isPublic = (id: number) => id < 1_000_000_000;
 
 export default function Home() {
   const { state, error } = useChain();
+  const { publicKey } = useWallet();
   const [cat, setCat] = useState<number | null>(null);
   const byId = useMemo(() => new Map(state?.campaigns.map((c) => [c.id, c]) ?? []), [state]);
 
@@ -33,7 +38,7 @@ export default function Home() {
   const list = CAMPAIGNS.filter((m) => cat === null || m.category === cat).sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)) || Number(b.urgent) - Number(a.urgent));
   const lead = hit ?? CAMPAIGNS.find((m) => m.id === 1) ?? urgent;
   const featured = [lead, ...CAMPAIGNS.filter((m) => m.id !== lead.id).sort((a, b) => Number(b.urgent) - Number(a.urgent) || b.id - a.id).slice(0, 2)];
-  const lastAudit = state?.invoices.filter((i) => i.note).sort((a, b) => (b.note!.at - a.note!.at))[0];
+  const lastAudit = state?.invoices.filter((i) => i.note && isPublic(i.campaign)).sort((a, b) => (b.note!.at - a.note!.at))[0];
 
   return (
     <div className="home-wrap">
@@ -52,21 +57,20 @@ export default function Home() {
           <svg className="cine-spark" viewBox="0 0 60 22" aria-hidden><polyline points="0,16 8,14 14,17 20,9 26,13 32,6 38,12 44,4 50,10 60,8" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
         </Link>
         <div className="cine-copy">
-          <span className="cine-eyebrow">Together, traceably</span>
           <h1>Give once. Watch it <em>arrive.</em></h1>
           <p>
             Donations wait in an on-chain vault on Solana. Suppliers are paid only after an AI Auditor checks the invoice and
             independent signers approve it. Every step is public.
           </p>
           <div className="row wrap" style={{ gap: 14 }}>
-            <Link href={`/campaign/${urgent.slug}`} className="btn gold"><span aria-hidden>♥</span> Donate now →</Link>
-            <Link href="/try" className="btn outline"><span aria-hidden>▶</span> Try it in 60 seconds</Link>
+            <Link href={`/campaign/${urgent.slug}`} className="btn gold"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden><path d="M12 20.5s-7.5-4.6-9.2-9.6C1.6 7.3 4 4 7.4 4c2 0 3.5 1.1 4.6 2.7C13.1 5.1 14.6 4 16.6 4 20 4 22.4 7.3 21.2 10.9 19.5 15.9 12 20.5 12 20.5Z" /></svg> Donate now</Link>
+            <Link href="/try" className="btn outline"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden><path d="M7 4.5v15l12-7.5Z" /></svg> Try it in 60 seconds</Link>
           </div>
           <div className="cine-stats">
             <span><b>{state ? <CountUp value={totals.raised} format={money} /> : "—"}</b> raised</span>
             <span><b>{state ? <CountUp value={totals.spent} format={money} /> : "—"}</b> paid to suppliers</span>
             <span><b>{state ? <CountUp value={totals.donors} format={(n) => String(Math.round(n))} /> : "—"}</b> donors</span>
-            <span><b>{state ? <CountUp value={totals.held} format={(n) => String(Math.round(n))} /> : "—"}</b> held by AI</span>
+            <span><b>{state ? <CountUp value={totals.held} format={(n) => String(Math.round(n))} /> : "—"}</b> invoices held for review</span>
           </div>
         </div>
         <div className="cine-featured">
@@ -87,12 +91,12 @@ export default function Home() {
                   <img src={m.photo} alt="" />
                   <span className={`cine-badge ${status}`}>{status === "urgent" ? "● Urgent" : status === "funded" ? "Funded" : "● Ongoing"}</span>
                   <div className="cine-card-body">
-                    <b>📍 {m.title}</b>
-                    <span className="cine-card-blurb">{m.blurb}</span>
+                    <b>{m.title}</b>
+                    <span className="cine-card-blurb"><span className="cine-loc"><svg className="ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg> {m.location.split(",")[0]}</span> {m.blurb}</span>
                     <div className={`cine-bar ${status}`}><i style={{ width: Math.min(100, (raised / goal) * 100) + "%" }} /></div>
                     <div className="row between">
                       <span translate="no"><b>{usd(raised)}</b> / {usd(goal)}</span>
-                      <span className="cine-donors">👥 {donors} donors</span>
+                      <span className="cine-donors"><svg className="ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" /><path d="M16 5.2a3 3 0 0 1 0 5.6M17.5 14.3c1.7.6 2.8 2.2 3 4.7" /></svg> {donors} {donors === 1 ? "donor" : "donors"}</span>
                     </div>
                   </div>
                 </Link>
@@ -103,52 +107,18 @@ export default function Home() {
       </section>
       <DisasterAlerts />
 
-      <div className="home-pair">
-        <WalletCard />
-        <Link href="/review" className="card pad grid agent-card" style={{ gap: 10 }}>
-          <div className="row" style={{ gap: 10 }}>
-            <span className="pulse" />
-            <b>AI Auditor is watching</b>
-          </div>
-          {lastAudit?.note ? (
-            <>
-              <div className="note">Latest verdict · {campaignName(lastAudit.campaign)}</div>
-              {lastAudit.status === "vetoed" ? (
-                <>
-                  <div style={{ fontSize: 14 }}>
-                    Flagged {lastAudit.description} (risk {lastAudit.note.score}/100). The signers vetoed it, so {usd(lastAudit.amount)} stayed in the vault.
-                  </div>
-                  <span className="chip bad" style={{ justifySelf: "start" }}>Stopped by veto</span>
-                </>
-              ) : lastAudit.status === "paid" ? (
-                <>
-                  <div style={{ fontSize: 14 }}>
-                    Cleared {lastAudit.description} (risk {lastAudit.note.score}/100). Signers approved and the supplier was paid {usd(lastAudit.amount)}.
-                  </div>
-                  <span className="chip ok" style={{ justifySelf: "start" }}>Paid</span>
-                </>
-              ) : (
-                <>
-                  <div style={{ fontSize: 14 }}>{lastAudit.note.verdict}</div>
-                  <span className={`chip ${lastAudit.note.hold ? "bad" : "ok"}`} style={{ justifySelf: "start" }}>
-                    Risk {lastAudit.note.score}/100 {lastAudit.note.hold ? "· held, waiting for signers" : "· fair"}
-                  </span>
-                </>
-              )}
-            </>
-          ) : (
-            <div className="note">Every invoice is priced against fair-market data before a single dollar can move.</div>
-          )}
-        </Link>
-      </div>
+      {publicKey && (
+        <div style={{ marginTop: 20 }}>
+          <WalletCard />
+        </div>
+      )}
 
-      <LiveTicker />
+      <LiveTicker hideSandbox />
 
       {error && !state && <div className="card pad" style={{ marginTop: 20 }}>Could not reach Solana devnet: {error}</div>}
 
       <div className="section-title" id="campaigns">
         <div>
-          <span className="eyebrow">All causes</span>
           <h2>All <em>campaigns</em></h2>
         </div>
         <div className="filter">
@@ -166,8 +136,7 @@ export default function Home() {
 
       <section className="trace" id="trace" style={{ marginTop: 40 }}>
         <div>
-          <span className="eyebrow" style={{ color: "#cdbdff" }}>Follow the money</span>
-          <h2 style={{ fontSize: 28, marginTop: 8 }}>Trace your donations</h2>
+          <h2 style={{ fontSize: 28 }}>Trace your donations</h2>
           <p>Each gift gets a public receipt. Each payout is tied to an invoice hash, an AI risk score and the signers who approved it.</p>
           <div className="flow">
             <div><i>1</i> You donate with Phantom. A receipt is written on chain.</div>
@@ -181,13 +150,12 @@ export default function Home() {
 
       <div className="section-title">
         <div>
-          <span className="eyebrow">Live from the chain</span>
           <h2>Latest <em>donations</em></h2>
         </div>
         <Link href="/ledger" className="btn ghost sm">Full ledger</Link>
       </div>
       <div className="card pad">
-        {(state?.donations ?? []).slice(0, 6).map((d) => (
+        {(state?.donations ?? []).filter((d) => isPublic(d.campaign)).slice(0, 6).map((d) => (
           <div className="li" key={d.pda}>
             <div>
               <b>{usd(d.amount)}</b> to {campaignName(d.campaign)}
