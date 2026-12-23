@@ -61,12 +61,21 @@ describe("whitedon v6 (new rules)", () => {
       expect(String(e) + JSON.stringify(e?.logs ?? "")).to.include(name);
     }
   }
-  const regSupplier = (by: Keypair, w: Keypair, name: string, tax: string) =>
-    program.methods.registerSupplier(name, [...Buffer.from(tax)], "Malatya").accounts({ desk: by.publicKey, wallet: w.publicKey, config, supplier: reg("supplier", w.publicKey) }).signers([by, w]).rpc();
-  const regIndep = (by: Keypair, w: Keypair, name: string) =>
-    program.methods.registerIndependent(name, "Certified public accountant", "Test & Co", "MM-12345").accounts({ desk: by.publicKey, wallet: w.publicKey, config, independent: reg("independent", w.publicKey) }).signers([by, w]).rpc();
+  // two steps: the person applies with their own wallet, then the desk verifies
+  const applySupplier = (w: Keypair, name: string, tax: string) =>
+    program.methods.applySupplier(name, [...Buffer.from(tax)], "Malatya").accounts({ wallet: w.publicKey, supplier: reg("supplier", w.publicKey) }).signers([w]).rpc();
+  const applyIndep = (w: Keypair, name: string) =>
+    program.methods.applyIndependent(name, "Certified public accountant", "Test & Co", "MM-12345").accounts({ wallet: w.publicKey, independent: reg("independent", w.publicKey) }).signers([w]).rpc();
   const setActive = (by: Keypair, kind: number, entry: PublicKey, active: boolean) =>
-    program.methods.setRegistryActive(kind, active).accounts({ desk: by.publicKey, config, entry }).signers([by]).rpc();
+    program.methods.verifyEntry(kind, active).accounts({ desk: by.publicKey, config, entry }).signers([by]).rpc();
+  const regSupplier = async (by: Keypair, w: Keypair, name: string, tax: string) => {
+    await applySupplier(w, name, tax);
+    await setActive(by, 1, reg("supplier", w.publicKey), true);
+  };
+  const regIndep = async (by: Keypair, w: Keypair, name: string) => {
+    await applyIndep(w, name);
+    await setActive(by, 0, reg("independent", w.publicKey), true);
+  };
 
   async function campaign(id: number, signers: PublicKey[], threshold = 2) {
     const c = C(id);
@@ -114,11 +123,15 @@ describe("whitedon v6 (new rules)", () => {
     expect(cfg.admin.toBase58()).to.eq(desk.publicKey.toBase58());
   });
 
-  it("registries: desk only, wallet co-signs, VKN checked, sandbox entries labelled", async () => {
-    await expectErr(regSupplier(rogue, supplier, "Fake Ltd", vkn("111111111")), "NotDesk");
+  it("registries: apply with your own wallet, only the desk verifies, VKN checked, sandbox entries labelled", async () => {
     const bad = vkn("123456789").slice(0, 9) + String((Number(vkn("123456789")[9]) + 1) % 10);
-    await expectErr(regSupplier(desk, supplier, "Anadolu Tekstil A.S.", bad), "BadVkn");
-    await regSupplier(desk, supplier, "Anadolu Tekstil A.S.", vkn("123456789"));
+    await expectErr(applySupplier(supplier, "Anadolu Tekstil A.S.", bad), "BadVkn");
+    await applySupplier(supplier, "Anadolu Tekstil A.S.", vkn("123456789"));
+    expect((await program.account.supplier.fetch(reg("supplier", supplier.publicKey))).active).to.eq(false);
+    await expectErr(setActive(rogue, 1, reg("supplier", supplier.publicKey), true), "NotDesk");
+    await setActive(desk, 1, reg("supplier", supplier.publicKey), true);
+    // verified details cannot be changed without the desk revoking first
+    await expectErr(applySupplier(supplier, "Other Name Ltd", vkn("123456789")), "AlreadyVerified");
     const s: any = await program.account.supplier.fetch(reg("supplier", supplier.publicKey));
     expect(s.active).to.eq(true);
     expect(s.sandbox).to.eq(false);
@@ -129,8 +142,9 @@ describe("whitedon v6 (new rules)", () => {
     expect(i2.sandbox).to.eq(true);
     // the sandbox registrar cannot touch real entries
     await expectErr(setActive(sandboxDesk, 1, reg("supplier", supplier.publicKey), false), "NotDesk");
-    await program.methods.registerWitness("Village headman", "Yesilyurt Muhtarligi", "Malatya")
-      .accounts({ desk: desk.publicKey, wallet: witness.publicKey, config, witness: reg("witness", witness.publicKey) }).signers([desk, witness]).rpc();
+    await program.methods.applyWitness("Village headman", "Yesilyurt Muhtarligi", "Malatya")
+      .accounts({ wallet: witness.publicKey, witness: reg("witness", witness.publicKey) }).signers([witness]).rpc();
+    await setActive(desk, 2, reg("witness", witness.publicKey), true);
   });
 
   it("new rules can only be adopted with a verified independent signer, before the first gift", async () => {

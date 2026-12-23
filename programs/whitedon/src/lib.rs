@@ -481,83 +481,87 @@ pub mod whitedon {
         Ok(())
     }
 
-    /// Desk registers an independent signer (accountant, notary, ...). The wallet co-signs, which
-    /// proves the person holds it.
-    pub fn register_independent(ctx: Context<RegisterIndependent>, name: String, title: String, firm: String, licence: String) -> Result<()> {
+    /// Step 1 of registration: the person applies with their own wallet (so the desk never handles
+    /// anyone's key). The entry stays inactive until the desk verifies it.
+    pub fn apply_independent(ctx: Context<ApplyIndependent>, name: String, title: String, firm: String, licence: String) -> Result<()> {
         require!(name.len() <= 48 && title.len() <= 48 && firm.len() <= 64 && licence.len() <= 32, WdError::TooLong);
         require!(!name.is_empty() && !licence.is_empty(), WdError::BadConfig);
-        let sandbox = registrar(&ctx.accounts.config, &ctx.accounts.desk.key())?;
         let r = &mut ctx.accounts.independent;
+        require!(!r.active, WdError::AlreadyVerified);
         r.wallet = ctx.accounts.wallet.key();
         r.name = name;
         r.title = title;
         r.firm = firm;
         r.licence = licence;
-        r.verified_at = Clock::get()?.unix_timestamp;
-        r.active = true;
-        r.sandbox = sandbox;
-        r.registrar = ctx.accounts.desk.key();
+        r.verified_at = 0;
+        r.sandbox = false;
+        r.registrar = Pubkey::default();
         r.bump = ctx.bumps.independent;
         Ok(())
     }
 
-    /// Desk registers a supplier: legal name, a checksum-valid tax number (VKN) and city. The
-    /// supplier's wallet co-signs.
-    pub fn register_supplier(ctx: Context<RegisterSupplier>, legal_name: String, vkn: [u8; 10], city: String) -> Result<()> {
+    /// A supplier applies: legal name, a checksum-valid tax number (VKN) and city.
+    pub fn apply_supplier(ctx: Context<ApplySupplier>, legal_name: String, vkn: [u8; 10], city: String) -> Result<()> {
         require!(legal_name.len() <= 64 && city.len() <= 32 && !legal_name.is_empty(), WdError::TooLong);
         require!(vkn_valid(&vkn), WdError::BadVkn);
-        let sandbox = registrar(&ctx.accounts.config, &ctx.accounts.desk.key())?;
         let s = &mut ctx.accounts.supplier;
+        require!(!s.active, WdError::AlreadyVerified);
         s.wallet = ctx.accounts.wallet.key();
         s.legal_name = legal_name;
         s.vkn = vkn;
         s.city = city;
-        s.verified_at = Clock::get()?.unix_timestamp;
-        s.active = true;
-        s.sandbox = sandbox;
-        s.registrar = ctx.accounts.desk.key();
+        s.verified_at = 0;
+        s.sandbox = false;
+        s.registrar = Pubkey::default();
         s.bump = ctx.bumps.supplier;
         Ok(())
     }
 
-    /// Desk registers a delivery witness (a headman, a school principal: title and institution only,
-    /// no personal ID on chain). The witness wallet co-signs.
-    pub fn register_witness(ctx: Context<RegisterWitness>, title: String, institution: String, city: String) -> Result<()> {
+    /// A delivery witness applies (a headman, a school principal: title and institution only, no
+    /// personal ID on chain).
+    pub fn apply_witness(ctx: Context<ApplyWitness>, title: String, institution: String, city: String) -> Result<()> {
         require!(title.len() <= 48 && institution.len() <= 64 && city.len() <= 32 && !institution.is_empty(), WdError::TooLong);
-        let sandbox = registrar(&ctx.accounts.config, &ctx.accounts.desk.key())?;
         let w = &mut ctx.accounts.witness;
+        require!(!w.active, WdError::AlreadyVerified);
         w.wallet = ctx.accounts.wallet.key();
         w.title = title;
         w.institution = institution;
         w.city = city;
-        w.verified_at = Clock::get()?.unix_timestamp;
-        w.active = true;
-        w.sandbox = sandbox;
-        w.registrar = ctx.accounts.desk.key();
+        w.verified_at = 0;
+        w.sandbox = false;
+        w.registrar = Pubkey::default();
         w.bump = ctx.bumps.witness;
         Ok(())
     }
 
-    /// Desk revokes or restores a registry entry (kind 0 independent, 1 supplier, 2 witness). The
-    /// sandbox registrar can only touch its own entries.
-    pub fn set_registry_active(ctx: Context<SetRegistryActive>, kind: u8, active: bool) -> Result<()> {
-        let sandbox = registrar(&ctx.accounts.config, &ctx.accounts.desk.key())?;
+    /// Step 2: the desk verifies (active = true) or revokes (false) an entry: kind 0 independent,
+    /// 1 supplier, 2 witness. The sandbox registrar's entries are labelled as test entries, and it can
+    /// never touch an entry the real desk verified.
+    pub fn verify_entry(ctx: Context<VerifyEntry>, kind: u8, active: bool) -> Result<()> {
+        let desk = ctx.accounts.desk.key();
+        let sandbox = registrar(&ctx.accounts.config, &desk)?;
+        let now = Clock::get()?.unix_timestamp;
         let acc = &ctx.accounts.entry;
         require!(acc.owner == ctx.program_id, WdError::BadConfig);
         let mut data = acc.try_borrow_mut_data()?;
-        macro_rules! flip {
+        macro_rules! set {
             ($t:ty) => {{
                 let mut e = <$t>::try_deserialize(&mut &data[..])?;
-                require!(!sandbox || e.sandbox, WdError::NotDesk);
+                require!(!sandbox || e.registrar == Pubkey::default() || e.sandbox, WdError::NotDesk);
                 e.active = active;
+                if active {
+                    e.verified_at = now;
+                    e.sandbox = sandbox;
+                    e.registrar = desk;
+                }
                 let mut w: &mut [u8] = &mut data[..];
                 e.try_serialize(&mut w)?;
             }};
         }
         match kind {
-            0 => flip!(Independent),
-            1 => flip!(Supplier),
-            2 => flip!(Witness),
+            0 => set!(Independent),
+            1 => set!(Supplier),
+            2 => set!(Witness),
             _ => return err!(WdError::BadConfig),
         }
         Ok(())
@@ -1308,43 +1312,34 @@ pub struct SetDesk<'info> {
 }
 
 #[derive(Accounts)]
-pub struct RegisterIndependent<'info> {
+pub struct ApplyIndependent<'info> {
     #[account(mut)]
-    pub desk: Signer<'info>,
     pub wallet: Signer<'info>,
-    #[account(seeds = [b"config"], bump = config.bump)]
-    pub config: Account<'info, Config>,
-    #[account(init, payer = desk, space = 8 + Independent::INIT_SPACE, seeds = [b"independent", wallet.key().as_ref()], bump)]
+    #[account(init_if_needed, payer = wallet, space = 8 + Independent::INIT_SPACE, seeds = [b"independent", wallet.key().as_ref()], bump)]
     pub independent: Account<'info, Independent>,
     pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
-pub struct RegisterSupplier<'info> {
+pub struct ApplySupplier<'info> {
     #[account(mut)]
-    pub desk: Signer<'info>,
     pub wallet: Signer<'info>,
-    #[account(seeds = [b"config"], bump = config.bump)]
-    pub config: Account<'info, Config>,
-    #[account(init, payer = desk, space = 8 + Supplier::INIT_SPACE, seeds = [b"supplier", wallet.key().as_ref()], bump)]
+    #[account(init_if_needed, payer = wallet, space = 8 + Supplier::INIT_SPACE, seeds = [b"supplier", wallet.key().as_ref()], bump)]
     pub supplier: Account<'info, Supplier>,
     pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
-pub struct RegisterWitness<'info> {
+pub struct ApplyWitness<'info> {
     #[account(mut)]
-    pub desk: Signer<'info>,
     pub wallet: Signer<'info>,
-    #[account(seeds = [b"config"], bump = config.bump)]
-    pub config: Account<'info, Config>,
-    #[account(init, payer = desk, space = 8 + Witness::INIT_SPACE, seeds = [b"witness", wallet.key().as_ref()], bump)]
+    #[account(init_if_needed, payer = wallet, space = 8 + Witness::INIT_SPACE, seeds = [b"witness", wallet.key().as_ref()], bump)]
     pub witness: Account<'info, Witness>,
     pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
-pub struct SetRegistryActive<'info> {
+pub struct VerifyEntry<'info> {
     pub desk: Signer<'info>,
     #[account(seeds = [b"config"], bump = config.bump)]
     pub config: Account<'info, Config>,
@@ -1450,4 +1445,6 @@ pub enum WdError {
     IndependentNotVerified,
     #[msg("The witness is not verified by the desk")]
     WitnessNotVerified,
+    #[msg("Already verified: ask the desk to revoke it before changing the details")]
+    AlreadyVerified,
 }
