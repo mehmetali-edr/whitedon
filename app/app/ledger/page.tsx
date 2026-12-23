@@ -65,10 +65,10 @@ export default function Ledger() {
       </div>
 
       <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
-        <div className="card pad stat"><b>{usd(t.raised)}</b><span>donated</span></div>
-        <div className="card pad stat"><b>{usd(t.spent)}</b><span>paid to suppliers</span></div>
-        <div className="card pad stat"><b>{usd(t.vault)}</b><span>waiting in vaults</span></div>
-        <div className="card pad stat"><b style={{ color: "var(--bad)" }}>{usd(t.vetoed)}</b><span>requested by invoices that were vetoed</span></div>
+        <div className="card pad stat"><b>{state ? usd(t.raised) : "…"}</b><span>donated</span></div>
+        <div className="card pad stat"><b>{state ? usd(t.spent) : "…"}</b><span>paid to suppliers</span></div>
+        <div className="card pad stat"><b>{state ? usd(t.vault) : "…"}</b><span>waiting in vaults</span></div>
+        <div className="card pad stat"><b style={t.vetoed > 0 ? { color: "var(--bad)" } : undefined}>{state ? usd(t.vetoed) : "…"}</b><span>stopped by a signer veto</span></div>
       </div>
 
       <div className="row between wrap" style={{ margin: "26px 0 14px" }}>

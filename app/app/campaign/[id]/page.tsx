@@ -25,6 +25,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
   const meta = metaBySlug(id);
   const { state } = useChain();
   const feed = useDisasters();
+  const [allInv, setAllInv] = useState(false);
   if (!meta) return <div className="card pad">Campaign not found. <Link className="x" href="/">Back home</Link></div>;
   const c = state?.campaigns.find((x) => x.id === meta.id);
   const live = feed?.matches.find((m) => m.campaign === meta.id);
@@ -86,7 +87,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
             </div>
             <p className="note" style={{ marginTop: 0 }}>Every payout is an invoice on chain: AI risk score, signer approvals and the payment transaction.</p>
             {invoices.length === 0 && <div className="note">No invoices yet.</div>}
-            {invoices.map((inv) => (
+            {(allInv ? invoices : invoices.slice(0, 6)).map((inv) => (
               <div className="li" key={inv.pda}>
                 <div>
                   <b>{inv.description}</b>
@@ -99,6 +100,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
                 <StatusChip inv={inv} required={c ? requiredApprovals(c, inv) : undefined} />
               </div>
             ))}
+            {invoices.length > 6 && <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => setAllInv(!allInv)}>{allInv ? "Show fewer" : `Show all ${invoices.length} invoices`}</button>}
           </div>
 
           {c && (
