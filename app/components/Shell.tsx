@@ -24,7 +24,7 @@ const MAIN: Item[] = [
   { href: "/faith", label: "Faith & zakat", icon: IconMoonStar, match: ["/faith", "/zakat"], tab: "Faith" },
   { href: "/goods", label: "Give goods", icon: IconBox, match: ["/goods"] },
   { href: "/impact", label: "My giving", icon: IconWallet, match: ["/impact", "/track", "/badges"], tab: "Mine" },
-  { href: "/ledger", label: "Transparency", icon: IconLedger, match: ["/ledger", "/verify", "/prices"], tab: "Ledger" },
+  { href: "/ledger", label: "Transparency", icon: IconLedger, match: ["/ledger", "/verify", "/prices", "/registry", "/audit-log"], tab: "Ledger" },
 ];
 const PRO: Item[] = [
   { href: "/for-charities", label: "For charities", icon: IconHeart, match: ["/for-charities"] },
@@ -33,6 +33,7 @@ const PRO: Item[] = [
   { href: "/review", label: "Invoice review", icon: IconShield, match: ["/review"] },
   { href: "/signers", label: "Signer panel", icon: IconPen, match: ["/signers"] },
   { href: "/depot", label: "Depot", icon: IconDepot, match: ["/depot"] },
+  { href: "/witness", label: "Delivery witness", icon: IconShield, match: ["/witness"] },
   { href: "/start", label: "Start a campaign", icon: IconSpark, match: ["/start"] },
   { href: "/sandbox", label: "Role sandbox", icon: IconPen, match: ["/sandbox"] },
   { href: "/demo", label: "Demo mode", icon: IconPlay, match: ["/demo"] },
@@ -41,7 +42,7 @@ const PRO: Item[] = [
 const SECTIONS: { tabs: { href: string; label: string; icon: Item["icon"] }[] }[] = [
   { tabs: [{ href: "/faith", label: "Faith-based giving", icon: IconMoonStar }, { href: "/zakat/calculator", label: "Zakat calculator", icon: IconCalc }, { href: "/zakat/wallet", label: "Zakat wallet", icon: IconWallet }] },
   { tabs: [{ href: "/impact", label: "My donations", icon: IconWallet }, { href: "/track", label: "Track a donation", icon: IconRoute }, { href: "/badges", label: "Badges", icon: IconMedal }] },
-  { tabs: [{ href: "/ledger", label: "Open ledger", icon: IconLedger }, { href: "/verify", label: "Verify a file", icon: IconFileCheck }, { href: "/prices", label: "Price index", icon: IconCart }] },
+  { tabs: [{ href: "/ledger", label: "Open ledger", icon: IconLedger }, { href: "/verify", label: "Verify a file", icon: IconFileCheck }, { href: "/prices", label: "Price index", icon: IconCart }, { href: "/registry", label: "Registry", icon: IconShield }, { href: "/audit-log", label: "Server log", icon: IconLedger }] },
 ];
 const under = (path: string, p: string) => path === p || path.startsWith(p + "/");
 const isOn = (path: string, it: Item) => (it.href === "/" ? path === "/" : (it.match ?? [it.href]).some((p) => under(path, p)));

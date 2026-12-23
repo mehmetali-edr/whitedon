@@ -15,6 +15,7 @@ import { AddrLink, Progress, StatusChip, TxLink, ago } from "@/components/Bits";
 import { useTokenBalance } from "@/components/WalletCard";
 import { OrgBadge, useVerified } from "@/components/OrgBadge";
 import { InkindSection } from "@/components/Inkind";
+import { Deliveries, IndependentPanel, PayeeLabel, RulesBadge } from "@/components/Rules";
 
 const PRESETS = [10, 25, 50, 100];
 
@@ -40,6 +41,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
             {meta.urgent && <span className="chip urgent">Urgent</span>}
             <span className="chip">{CATEGORIES[meta.category].icon} {CATEGORIES[meta.category].label}</span>
             <span className="chip">{meta.location}</span>
+            {c && <RulesBadge c={c} />}
           </div>
           <h1>{meta.title}</h1>
           <div style={{ color: "#ddd3ff" }}>Organised by {meta.org}</div>
@@ -88,9 +90,10 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
                 <div>
                   <b>{inv.description}</b>
                   <div className="note">
-                    {usd(inv.amount)} · supplier <span className="mono">{short(inv.payee)}</span>
+                    {usd(inv.amount)} · <PayeeLabel payee={inv.payee} reg={state?.registry} />
                     {inv.audited && <> · AI risk {inv.aiScore}/100</>} · {ago(inv.time)}
                   </div>
+                  <Deliveries inv={inv} reg={state?.registry} />
                 </div>
                 <StatusChip inv={inv} required={c ? requiredApprovals(c, inv) : undefined} />
               </div>
@@ -102,10 +105,12 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
               <h2 style={{ fontSize: 19 }}>Who controls the vault</h2>
               <div className="note">
                 No single person can move funds. Payouts need {c.threshold} of {c.signers.length} signers, or all {c.signers.length} when the AI Auditor holds an invoice. Any signer can veto.
+                {c.rules ? " Under the new rules, the independent signer must be one of them." : " This campaign runs on the legacy rules (made before the registry)."}
               </div>
+              <IndependentPanel c={c} reg={state?.registry} />
               {c.signers.map((s, i) => (
                 <div className="row between" key={s}>
-                  <span>{SIGNER_ROLES[i] ?? `Signer ${i + 1}`}</span>
+                  <span>{c.rules?.independent === s ? "Independent signer" : SIGNER_ROLES[i] ?? `Signer ${i + 1}`}</span>
                   <AddrLink addr={s}>{short(s)}</AddrLink>
                 </div>
               ))}

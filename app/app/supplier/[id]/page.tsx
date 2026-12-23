@@ -12,6 +12,7 @@ import { STATUS_TEXT } from "@/lib/orderTypes";
 import { orderPost, refreshOrders, useOrders } from "@/lib/useOrders";
 import { TxLink, campaignName } from "@/components/Bits";
 import { OrderSteps } from "@/components/OrderSteps";
+import { useChain } from "@/lib/useChain";
 
 export default function SupplierOrder({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -25,6 +26,9 @@ export default function SupplierOrder({ params }: { params: Promise<{ id: string
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [hashOk, setHashOk] = useState<boolean | null>(null);
+  const { state } = useChain();
+  // v6 new rules: the supplier confirms only in its own (desk-verified) wallet; no code, no demo key.
+  const newRules = !!o && !!state?.campaigns.find((c) => c.id === o.campaign)?.rules;
 
   useEffect(() => {
     if (o) sha256Hex(o.record).then((h) => setHashOk(h === o.hash));
@@ -101,6 +105,12 @@ export default function SupplierOrder({ params }: { params: Promise<{ id: string
               </div>
             )}
           </div>
+          {newRules ? (
+            <div className="verdict fair">
+              This campaign runs on the <b>new rules</b>: only a supplier verified in the <Link className="x" href="/registry">registry</Link> can confirm, in its own wallet.
+              No one-time code from the charity and no server-held key. No wallet yet? Install Phantom (or try the supplier role in the <Link className="x" href="/sandbox">sandbox</Link>), then apply in the registry.
+            </div>
+          ) : (<>
           <div className="grid" style={{ gap: 8 }}>
             <b>No wallet? Use the one-time code</b>
             <div className="note">The charity gave you a 6-digit code by phone. Five tries.</div>
@@ -113,6 +123,7 @@ export default function SupplierOrder({ params }: { params: Promise<{ id: string
             Demo: the three supplier wallets are devnet keys held by the server.{" "}
             <button className="chip" disabled={!!busy} onClick={() => run("demo", () => orderPost({ action: "confirm-demo", id: o.id }))}>{busy === "demo" ? "Signing…" : `Confirm as ${o.supplierName} (demo key)`}</button>
           </div>
+          </>)}
           {err && <div className="verdict hold">{err}</div>}
         </div>
       )}

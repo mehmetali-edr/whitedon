@@ -1,0 +1,44 @@
+"use client";
+// Every transaction a WhiteDon server key signed, newest first, each with its Solana signature.
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { explorer, short } from "@/lib/chain";
+
+type Entry = { at: number; sig: string; keys: string[]; actions: string[] };
+
+export default function AuditLogPage() {
+  const [data, setData] = useState<{ entries: Entry[]; digest: string } | null>(null);
+  useEffect(() => {
+    fetch("/api/audit-log").then((r) => r.json()).then(setData).catch(() => setData({ entries: [], digest: "" }));
+  }, []);
+  return (
+    <>
+      <div className="section-title page-hero">
+        <div>
+          <span className="eyebrow">Transparency · Server audit log</span>
+          <h1 style={{ fontSize: 30 }}>What WhiteDon&apos;s server signed</h1>
+          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 760 }}>
+            The server holds a few devnet keys: the demo charity, the AI Auditor, demo signers and suppliers for the guided demo, and the sandbox test registrar.
+            Every transaction one of them signs is listed here with its signature, so you can check each one on Solana. On campaigns with the{" "}
+            <Link className="x" href="/registry">new rules</Link> none of them can approve a payout or verify a supplier: the independent signer and the verification
+            desk sign in their own wallets.
+          </p>
+        </div>
+      </div>
+      <div className="card pad grid" style={{ gap: 4 }}>
+        {!data && <div className="note">Loading…</div>}
+        {data && !data.entries.length && <div className="note">Nothing signed by a server key since the log started.</div>}
+        {data?.entries.map((e) => (
+          <div className="li" key={e.sig} style={{ flexWrap: "wrap", gap: 8 }}>
+            <div style={{ minWidth: 0, flex: "1 1 320px" }}>
+              <b className="mono" style={{ fontSize: 13 }}>{e.actions.join(" + ")}</b>
+              <div className="note">signed by {e.keys.join(", ")} · {new Date(e.at * 1000).toLocaleString("en-GB")}</div>
+            </div>
+            <a className="x mono" href={explorer("tx", e.sig)} target="_blank" rel="noreferrer">{short(e.sig)} ↗</a>
+          </div>
+        ))}
+        {data?.digest && <div className="note" style={{ marginTop: 8 }}>Log fingerprint: <span className="mono">{data.digest}</span></div>}
+      </div>
+    </>
+  );
+}

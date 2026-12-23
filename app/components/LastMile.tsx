@@ -29,7 +29,7 @@ export function HandoffRow({ h }: { h: HandoffView }) {
         <div className="note">
           {h.id} · made {ago(h.createdAt / 1000)}{h.tx && <> · <TxLink sig={h.tx} label="code on chain" /></>}
           {h.confirmations.slice(-3).map((c) => (
-            <span key={c.sha256}> · {c.count} {c.condition === "ok" ? "received" : c.condition} by {c.method === "wallet" ? "a wallet" : "code"} {ago(c.at / 1000)}{c.tx && <> (<TxLink sig={c.tx} label="proof" />)</>}</span>
+            <span key={c.sha256}> · {c.count} {c.condition === "ok" ? "received" : c.condition} by {c.method === "wallet" ? "a wallet" : "code"} (confirmed via the charity, not independent) {ago(c.at / 1000)}{c.tx && <> (<TxLink sig={c.tx} label="proof" />)</>}</span>
           ))}
           {damaged > 0 && <span style={{ color: "var(--bad)" }}> · {damaged} report{damaged > 1 ? "s" : ""} of damage or missing items</span>}
         </div>
@@ -46,7 +46,7 @@ export function LastMileSection({ campaign }: { campaign: number }) {
   return (
     <div className="card pad grid" style={{ gap: 8 }}>
       <h2 style={{ fontSize: 19 }}>Last mile: confirmed at the distribution point</h2>
-      <div className="note">Recipients or field volunteers confirm with a one-time code or their wallet. Only counts and the condition are recorded, each as a hash on Solana.</div>
+      <div className="note">Recipients or field volunteers confirm with a one-time code or their wallet. Only counts and the condition are recorded, each as a hash on Solana. These codes come from the charity, so they count as <b>confirmed by the charity, not independent</b>; an independent confirmation comes from a desk-verified delivery witness (see the invoices above).</div>
       {list.map((h) => <HandoffRow key={h.id} h={h} />)}
     </div>
   );

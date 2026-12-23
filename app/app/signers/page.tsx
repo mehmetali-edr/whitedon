@@ -4,6 +4,8 @@ import { useCallback, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { signReview } from "@/lib/signReview";
 import { approveProposal, fastPay, propose } from "@/lib/v5";
+import { acceptSeat } from "@/lib/v6";
+import { programError } from "@/lib/errors";
 import Stamp, { type StampData } from "@/components/Stamp";
 import { SIGNER_ROLES } from "@/lib/catalog";
 import { ended, requiredApprovals, short, timedOut, usd } from "@/lib/chain";
@@ -60,6 +62,8 @@ function Signers() {
   }
   const myCampaigns = (state?.campaigns ?? []).filter((c) => seats.has(c.id) && !ended(c));
   const openProposals = (state?.proposals ?? []).filter((p) => !p.done && seats.has(p.campaign));
+  // v6: campaigns where this wallet holds the independent seat
+  const indepSeats = (state?.campaigns ?? []).filter((c) => c.rules?.independent === me);
   const [gov, setGov] = useState<{ campaign: number; old: string; next: string }>({ campaign: 0, old: "", next: "" });
   const govC = myCampaigns.find((c) => c.id === gov.campaign) ?? myCampaigns[0];
 
@@ -109,6 +113,20 @@ function Signers() {
 
       <div className="c-grid" style={{ marginTop: 0 }}>
         <div className="grid">
+          {indepSeats.length > 0 && (
+            <div className="card pad grid" style={{ gap: 8 }}>
+              <h2 style={{ fontSize: 19 }}>Your independent seats</h2>
+              <div className="note">On these campaigns no payout can happen without your approval, and the other signers cannot vote you out.</div>
+              {indepSeats.map((c) => (
+                <div className="li" key={c.id}>
+                  <span>{campaignName(c.id)}</span>
+                  {c.rules!.accepted ? <span className="chip ok">✓ Seat accepted</span> : (
+                    <button className="btn sm" disabled={busy !== null} onClick={() => run("seat" + c.id, () => acceptSeat(connection, wallet, c).catch((e) => { throw new Error(programError(e)); }), "You accepted the independent seat. Payouts on this campaign now need your approval.")}>Accept the seat</button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
           <div className="card pad">
             <div className="row between" style={{ marginBottom: 6 }}>
               <h2 style={{ fontSize: 19 }}>Waiting for your signature</h2>
@@ -123,7 +141,7 @@ function Signers() {
                   <div>
                     <b>{inv.description}</b> · {usd(inv.amount)}
                     <div className="note">
-                      {campaignName(inv.campaign)} · {inv.audited ? `AI risk ${inv.aiScore}/100${inv.aiHeld ? " · HELD, needs all signers" : ""}` : "not audited yet"} · {inv.approvals.length}/{need} approvals · {ago(inv.time)}
+                      {campaignName(inv.campaign)} · {inv.audited ? `AI risk ${inv.aiScore}/100${inv.aiHeld ? " · HELD, needs all signers" : ""}` : "not audited yet"} · {inv.approvals.length}/{need} approvals{c.rules && !inv.approvals.includes(c.signers.indexOf(c.rules.independent)) ? " · needs the independent signer" : ""} · {ago(inv.time)}
                     </div>
                     {inv.note && <div className="note" style={{ color: inv.aiHeld ? "var(--bad)" : "var(--ok)" }}>{inv.note.verdict}</div>}
                     {timedOut(c, inv) && <div className="note" style={{ color: "var(--bad)" }}>The AI Auditor did not answer in time: this invoice can now be paid, but only with every signer.</div>}

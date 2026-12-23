@@ -42,7 +42,10 @@ export async function POST(req: Request) {
   const p = programAs(keys.org); // only used to encode instructions; nothing is signed here
   const tx = new Transaction().add(action === "veto" ? await p.methods.veto().accounts(accounts).instruction() : await p.methods.approve().accounts(accounts).instruction());
   // Audited, or past the auditor timeout (then every signer is needed); never once the campaign ended.
-  const paid = action === "approve" && !ended(c) && (inv.audited || timedOut(c, inv)) && inv.approvals.length + 1 >= requiredApprovals(c, inv);
+  const paid = action === "approve" && !ended(c) && (inv.audited || timedOut(c, inv)) && inv.approvals.length + 1 >= requiredApprovals(c, inv)
+    // new rules: the payout also needs the independent signer (this approval or an earlier one) and a verified supplier
+    && (!c.rules || (c.rules.accepted && (signer === c.rules.independent || inv.approvals.includes(c.signers.indexOf(c.rules.independent)))
+      && !!state.registry?.suppliers.some((x) => x.wallet === inv.payee && x.active)));
   if (paid) tx.add(...(await executeIxs(c, inv, who)));
   tx.feePayer = who;
   tx.recentBlockhash = (await conn.getLatestBlockhash("confirmed")).blockhash;

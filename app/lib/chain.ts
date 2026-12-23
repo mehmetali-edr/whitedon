@@ -123,6 +123,11 @@ export const deliveryPda = (invoice: PublicKey, witness: PublicKey) =>
 /** Accounts every rule check may need; harmless on legacy campaigns (the program only reads them under new rules). */
 export const ruleAccounts = (campaign: PublicKey, payee?: PublicKey) =>
   [rulesPda(campaign), ...(payee ? [supplierPda(payee)] : [])].map((pubkey) => ({ pubkey, isSigner: false, isWritable: false }));
+/** A checksum-valid tax number from 9 digits (sandbox test suppliers). */
+export function vknFrom(nine: string) {
+  for (let c = 0; c < 10; c++) if (vknValid(nine + c)) return nine + c;
+  throw new Error("bad digits");
+}
 /** Turkish tax number checksum (mirrors the program). */
 export function vknValid(v: string) {
   if (!/^\d{10}$/.test(v)) return false;
