@@ -7,7 +7,7 @@ import { Connection, PublicKey, SystemProgram, Transaction, type TransactionInst
 import { TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import type { WalletContextState } from "@solana/wallet-adapter-react";
 import {
-  confirmTx, extPda, fastPda, getProgram, invoicePda, proposalPda, refundPda, toUnits, vaultPda,
+  confirmTx, extPda, ruleAccounts, fastPda, getProgram, invoicePda, proposalPda, refundPda, toUnits, vaultPda,
   type CampaignView, type DonationView, type InvoiceView,
 } from "./chain";
 
@@ -79,7 +79,7 @@ export async function propose(conn: Connection, w: W, c: CampaignView, kind: "ro
     ...(await extIxs(conn, w, c)),
     await program(conn, me).methods.propose(kind === "close" ? 1 : 0, old ? new PublicKey(old) : zero, next ? new PublicKey(next) : zero).accounts({
       signer: me, campaign: camp, vault: vaultPda(camp), ext: extPda(camp), proposal: proposalPda(camp, nonce), systemProgram: SystemProgram.programId,
-    }).instruction(),
+    }).remainingAccounts(ruleAccounts(camp)).instruction(),
   ]);
 }
 
@@ -89,7 +89,7 @@ export async function approveProposal(conn: Connection, w: W, c: CampaignView, p
   return send(conn, w, [
     await program(conn, me).methods.approveProposal().accounts({
       signer: me, campaign: camp, vault: vaultPda(camp), ext: extPda(camp), proposal: new PublicKey(proposal), systemProgram: SystemProgram.programId,
-    }).instruction(),
+    }).remainingAccounts(ruleAccounts(camp)).instruction(),
   ]);
 }
 
@@ -104,7 +104,7 @@ export async function fastPay(conn: Connection, w: W, c: CampaignView, inv: Invo
     await program(conn, me).methods.fastPay().accounts({
       signer: me, campaign: camp, ext: extPda(camp), invoice, fast: fastPda(invoice), mint, vault: vaultPda(camp),
       payeeToken: payeeAta, tokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId,
-    }).instruction(),
+    }).remainingAccounts(ruleAccounts(camp, payee)).instruction(),
   ]);
   fetch("/api/auditor", { method: "POST" }).catch(() => {});
   return sig;

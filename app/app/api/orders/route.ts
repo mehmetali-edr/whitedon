@@ -7,6 +7,7 @@ import { publicOrder, type Order } from "@/lib/orderTypes";
 import { listEvidence } from "@/lib/evidence";
 import { getState } from "@/lib/server";
 import { limited } from "@/lib/ratelimit";
+import { SCHEMAS, body } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const rl = limited(req, "orders", 30, 60);
   if (rl) return rl;
-  const b = await req.json().catch(() => ({}));
+  const b = await body(req, SCHEMAS.orders);
+  if (b instanceof Response) return b;
   try {
     // Placing, cancelling or demo-confirming an order is the charity's job: the signed-in wallet must run that campaign.
     if (["create", "cancel", "confirm-demo"].includes(b.action)) {

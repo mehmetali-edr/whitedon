@@ -1,6 +1,8 @@
 // Server-only helpers: demo keys, cached chain reads, signed actions.
 // Keys live in ../.keys (gitignored). They are devnet demo keys only.
 import "server-only";
+import { logServerTx } from "./serverAudit";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { AnchorProvider, Wallet } from "@anchor-lang/core";
@@ -14,6 +16,11 @@ import {
   fromUnits,
   vaultPda,
   extPda,
+  configPda,
+  ruleAccounts,
+  type RulesView,
+  type Registry,
+  type DeliveryView,
   type AuditNote,
   type CampaignExtView,
   type ProposalView,
@@ -49,6 +56,11 @@ export const keys = {
   get org() { return loadKey("org"); },
   get auditor() { return loadKey("auditor"); },
   signer(i: number) { return loadKey("signer-" + i); },
+  /** The sandbox test registrar: derived from the org key, so it needs no extra secret. Entries it
+   *  verifies are marked "sandbox" on chain. The real verification desk key is never on the server. */
+  get sandboxDesk() {
+    return Keypair.fromSeed(createHash("sha256").update("whitedon-sandbox-desk|").update(Buffer.from(loadKey("org").secretKey)).digest());
+  },
 };
 
 export const conn = connection();
@@ -139,9 +151,11 @@ async function allDonations(p: any) {
 
 async function fetchState(): Promise<ChainState> {
   const p = reader();
-  const [cs, ds, is, bs, es, fs, rs, ps] = await Promise.all([
+  const [cs, ds, is, bs, es, fs, rs, ps, ru, ind, sup, wit, del, cfg] = await Promise.all([
     p.account.campaign.all(), allDonations(p), p.account.invoice.all(), p.account.badge.all(),
     p.account.campaignExt.all(), p.account.fastPayment.all(), p.account.refund.all(), p.account.proposal.all(),
+    p.account.rules.all(), p.account.independent.all(), p.account.supplier.all(), p.account.witness.all(), p.account.delivery.all(),
+    p.account.config.fetchNullable(configPda()).catch(() => null),
   ]);
   const n = (x: { toNumber(): number }) => x.toNumber();
   const extBy = new Map<string, CampaignExtView>(es.map(({ publicKey, account: e }: any) => [e.campaign.toBase58(), {
@@ -152,6 +166,20 @@ async function fetchState(): Promise<ChainState> {
   }]));
   const fastBy = new Map<string, { signer: string; at: number }>(fs.map(({ account: f }: any) => [f.invoice.toBase58(), { signer: f.signer.toBase58(), at: n(f.at) }]));
   const refundBy = new Map<string, { amount: number; at: number }>(rs.map(({ account: r }: any) => [r.donation.toBase58(), { amount: fromUnits(r.amount), at: n(r.at) }]));
+  const rulesBy = new Map<string, RulesView>(ru.map(({ publicKey, account: r }: any) => [r.campaign.toBase58(), { pda: publicKey.toBase58(), independent: r.independent.toBase58(), accepted: r.accepted, adoptedAt: n(r.adoptedAt) }]));
+  const base = (publicKey: PublicKey, a: any) => ({ pda: publicKey.toBase58(), wallet: a.wallet.toBase58(), verifiedAt: n(a.verifiedAt), active: a.active, sandbox: a.sandbox, registrar: a.registrar.toBase58() });
+  const registry: Registry = {
+    desk: cfg ? (cfg as any).admin.toBase58() : null,
+    sandboxDesk: cfg ? (cfg as any).sandboxAdmin.toBase58() : null,
+    independents: ind.map(({ publicKey, account: a }: any) => ({ ...base(publicKey, a), name: a.name, title: a.title, firm: a.firm, licence: a.licence })),
+    suppliers: sup.map(({ publicKey, account: a }: any) => ({ ...base(publicKey, a), legalName: a.legalName, vkn: Buffer.from(a.vkn).toString(), city: a.city })),
+    witnesses: wit.map(({ publicKey, account: a }: any) => ({ ...base(publicKey, a), title: a.title, institution: a.institution, city: a.city })),
+  };
+  const deliveriesBy = new Map<string, DeliveryView[]>();
+  for (const { publicKey, account: d } of del as any[]) {
+    const v: DeliveryView = { pda: publicKey.toBase58(), invoice: d.invoice.toBase58(), witness: d.witness.toBase58(), photo: Buffer.from(d.photo).toString("hex"), count: d.count, condition: d.condition === 2 ? "damaged" : d.condition === 1 ? "partial" : "ok", at: n(d.at) };
+    deliveriesBy.set(v.invoice, [...(deliveriesBy.get(v.invoice) ?? []), v]);
+  }
   const badges: BadgeView[] = bs.map(({ publicKey, account: a }: any) => ({
     pda: publicKey.toBase58(),
     owner: a.owner.toBase58(),
@@ -180,6 +208,7 @@ async function fetchState(): Promise<ChainState> {
       auditor: a.auditor.toBase58(),
       zakatRaised: a.zakatRaised ? fromUnits(a.zakatRaised) : 0,
       ...(extBy.has(publicKey.toBase58()) ? { ext: extBy.get(publicKey.toBase58()) } : {}),
+      ...(rulesBy.has(publicKey.toBase58()) ? { rules: rulesBy.get(publicKey.toBase58()) } : {}),
     };
   });
   const donations: DonationView[] = ds
@@ -216,6 +245,7 @@ async function fetchState(): Promise<ChainState> {
         vetoedBy: a.vetoedBy ? a.vetoedBy.toBase58() : null,
         time: a.createdAt.toNumber(),
         ...(fastBy.has(publicKey.toBase58()) ? { fast: fastBy.get(publicKey.toBase58()) } : {}),
+        ...(deliveriesBy.has(publicKey.toBase58()) ? { deliveries: deliveriesBy.get(publicKey.toBase58()) } : {}),
       };
     })
     .sort((x: InvoiceView, y: InvoiceView) => y.time - x.time);
@@ -224,7 +254,7 @@ async function fetchState(): Promise<ChainState> {
     for (let i = 0; i < 8; i++) if (a.approvals & (1 << i)) bits.push(i);
     return { pda: publicKey.toBase58(), campaign: idByPda.get(a.campaign.toBase58()) ?? 0, nonce: n(a.nonce), kind: a.kind === 1 ? "close" : "rotate", old: a.old.toBase58(), new: a.new.toBase58(), approvals: bits, done: a.done, time: n(a.createdAt) };
   });
-  return { campaigns: campaigns.sort((a, b) => a.id - b.id), donations, invoices, badges, proposals, extra: [], fetchedAt: Date.now() };
+  return { campaigns: campaigns.sort((a, b) => a.id - b.id), donations, invoices, badges, proposals, registry, extra: [], fetchedAt: Date.now() };
 }
 
 // ---------------------------------------------------------------- writes
@@ -237,6 +267,7 @@ export async function sendTx(tx: Transaction, signers: Keypair[]) {
   void lastValidBlockHeight;
   await confirmTx(conn, sig);
   invalidate();
+  await logServerTx(tx, signers.map((k) => k.publicKey.toBase58()), sig, CHAIN.sandboxDesk);
   return sig;
 }
 
@@ -260,8 +291,9 @@ export async function executeIxs(campaign: CampaignView, inv: InvoiceView, payer
         payeeToken: payeeAta,
         tokenProgram: TOKEN_PROGRAM_ID,
       })
-      // v5: the campaign settings ride along (closure, deadline and auditor timeout are enforced on chain)
-      .remainingAccounts([{ pubkey: extPda(camp), isSigner: false, isWritable: false }])
+      // v5: the campaign settings ride along (closure, deadline and auditor timeout are enforced on chain);
+      // v6: so do the new-rules account and the payee's supplier entry (only read under the new rules)
+      .remainingAccounts([{ pubkey: extPda(camp), isSigner: false, isWritable: false }, ...ruleAccounts(camp, payee)])
       .instruction(),
   ];
 }

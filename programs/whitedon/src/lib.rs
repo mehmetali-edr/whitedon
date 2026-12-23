@@ -121,6 +121,12 @@ pub mod whitedon {
     ) -> Result<()> {
         require!(amount > 0, WdError::ZeroAmount);
         require!(description.len() <= 96 && uri.len() <= 128, WdError::TooLong);
+        // v6 new rules: only a desk-verified supplier can be paid, and never the charity or a signer.
+        if rules_of(&ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)?.is_some() {
+            let c = &ctx.accounts.campaign;
+            require!(payee != c.authority && !c.signers.contains(&payee), WdError::PayeeNotAllowed);
+            require_supplier(&payee, ctx.remaining_accounts, ctx.program_id)?;
+        }
         let c = &mut ctx.accounts.campaign;
         let inv = &mut ctx.accounts.invoice;
         inv.campaign = c.key();
@@ -202,6 +208,14 @@ pub mod whitedon {
         let required = if inv.ai_held || timed_out { c.signers.len() as u32 } else { c.threshold as u32 };
         require!(inv.approvals.count_ones() >= required, WdError::NotEnoughApprovals);
         require!(ctx.accounts.vault.amount >= inv.amount, WdError::InsufficientFunds);
+        // v6 new rules: the independent signer (desk-verified, not the charity's) must be among the
+        // approvals, and the payee must still be a verified supplier.
+        if let Some(r) = rules_of(&ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)? {
+            require!(r.accepted, WdError::SeatNotAccepted);
+            let i = signer_index(c, &r.independent)?;
+            require!(inv.approvals & (1u8 << i) != 0, WdError::IndependentMustApprove);
+            require_supplier(&inv.payee, ctx.remaining_accounts, ctx.program_id)?;
+        }
 
         let id_bytes = c.id.to_le_bytes();
         let seeds: &[&[u8]] = &[b"campaign", id_bytes.as_ref(), &[c.bump]];
@@ -280,6 +294,10 @@ pub mod whitedon {
         if kind == PROPOSAL_ROTATE {
             signer_index(&ctx.accounts.campaign, &old)?;
             require!(!ctx.accounts.campaign.signers.contains(&new) && new != Pubkey::default(), WdError::BadSigners);
+            // v6: the independent seat cannot be voted away (close the campaign instead; donors get refunds).
+            if let Some(r) = rules_of(&ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)? {
+                require!(old != r.independent, WdError::IndependentSeat);
+            }
         }
         let campaign_key = ctx.accounts.campaign.key();
         let p = &mut ctx.accounts.proposal;
@@ -312,6 +330,11 @@ pub mod whitedon {
         let bit = 1u8 << idx;
         require!(ctx.accounts.proposal.approvals & bit == 0, WdError::AlreadyApproved);
         ctx.accounts.proposal.approvals |= bit;
+        if ctx.accounts.proposal.kind == PROPOSAL_ROTATE {
+            if let Some(r) = rules_of(&ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)? {
+                require!(ctx.accounts.proposal.old != r.independent, WdError::IndependentSeat);
+            }
+        }
         if ctx.accounts.proposal.approvals.count_ones() >= ctx.accounts.campaign.threshold as u32 {
             let vault = ctx.accounts.vault.amount;
             apply_proposal(&mut ctx.accounts.proposal, &mut ctx.accounts.campaign, &mut ctx.accounts.ext, vault, now)?;
@@ -389,6 +412,11 @@ pub mod whitedon {
         signer_index(&ctx.accounts.campaign, &ctx.accounts.signer.key())?;
         require!(ctx.accounts.invoice.status == InvoiceStatus::Pending, WdError::NotPending);
         require!(ctx.accounts.vault.amount >= amount, WdError::InsufficientFunds);
+        // v6 new rules: only the independent signer may use the fast path, and only to a verified supplier.
+        if let Some(r) = rules_of(&ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)? {
+            require!(r.accepted && r.independent == ctx.accounts.signer.key(), WdError::IndependentMustApprove);
+            require_supplier(&ctx.accounts.invoice.payee, ctx.remaining_accounts, ctx.program_id)?;
+        }
         {
             let e = &mut ctx.accounts.ext;
             require!(!e.ended(now), WdError::CampaignClosed);
@@ -433,6 +461,159 @@ pub mod whitedon {
         Ok(())
     }
 
+    // ------------------------------------------------------------ v6: verified registries and new rules
+
+    /// One-time setup by the program's upgrade authority: who runs the verification desk, and the
+    /// separate sandbox registrar whose entries are always labelled as test entries.
+    pub fn init_config(ctx: Context<InitConfig>, admin: Pubkey, sandbox_admin: Pubkey) -> Result<()> {
+        let c = &mut ctx.accounts.config;
+        c.admin = admin;
+        c.sandbox_admin = sandbox_admin;
+        c.bump = ctx.bumps.config;
+        Ok(())
+    }
+
+    /// The desk hands its role to another key (for example a Squads multisig vault).
+    pub fn set_desk(ctx: Context<SetDesk>, admin: Pubkey, sandbox_admin: Pubkey) -> Result<()> {
+        let c = &mut ctx.accounts.config;
+        c.admin = admin;
+        c.sandbox_admin = sandbox_admin;
+        Ok(())
+    }
+
+    /// Step 1 of registration: the person applies with their own wallet (so the desk never handles
+    /// anyone's key). The entry stays inactive until the desk verifies it.
+    pub fn apply_independent(ctx: Context<ApplyIndependent>, name: String, title: String, firm: String, licence: String) -> Result<()> {
+        require!(name.len() <= 48 && title.len() <= 48 && firm.len() <= 64 && licence.len() <= 32, WdError::TooLong);
+        require!(!name.is_empty() && !licence.is_empty(), WdError::BadConfig);
+        let r = &mut ctx.accounts.independent;
+        require!(!r.active, WdError::AlreadyVerified);
+        r.wallet = ctx.accounts.wallet.key();
+        r.name = name;
+        r.title = title;
+        r.firm = firm;
+        r.licence = licence;
+        r.verified_at = 0;
+        r.sandbox = false;
+        r.registrar = Pubkey::default();
+        r.bump = ctx.bumps.independent;
+        Ok(())
+    }
+
+    /// A supplier applies: legal name, a checksum-valid tax number (VKN) and city.
+    pub fn apply_supplier(ctx: Context<ApplySupplier>, legal_name: String, vkn: [u8; 10], city: String) -> Result<()> {
+        require!(legal_name.len() <= 64 && city.len() <= 32 && !legal_name.is_empty(), WdError::TooLong);
+        require!(vkn_valid(&vkn), WdError::BadVkn);
+        let s = &mut ctx.accounts.supplier;
+        require!(!s.active, WdError::AlreadyVerified);
+        s.wallet = ctx.accounts.wallet.key();
+        s.legal_name = legal_name;
+        s.vkn = vkn;
+        s.city = city;
+        s.verified_at = 0;
+        s.sandbox = false;
+        s.registrar = Pubkey::default();
+        s.bump = ctx.bumps.supplier;
+        Ok(())
+    }
+
+    /// A delivery witness applies (a headman, a school principal: title and institution only, no
+    /// personal ID on chain).
+    pub fn apply_witness(ctx: Context<ApplyWitness>, title: String, institution: String, city: String) -> Result<()> {
+        require!(title.len() <= 48 && institution.len() <= 64 && city.len() <= 32 && !institution.is_empty(), WdError::TooLong);
+        let w = &mut ctx.accounts.witness;
+        require!(!w.active, WdError::AlreadyVerified);
+        w.wallet = ctx.accounts.wallet.key();
+        w.title = title;
+        w.institution = institution;
+        w.city = city;
+        w.verified_at = 0;
+        w.sandbox = false;
+        w.registrar = Pubkey::default();
+        w.bump = ctx.bumps.witness;
+        Ok(())
+    }
+
+    /// Step 2: the desk verifies (active = true) or revokes (false) an entry: kind 0 independent,
+    /// 1 supplier, 2 witness. The sandbox registrar's entries are labelled as test entries, and it can
+    /// never touch an entry the real desk verified.
+    pub fn verify_entry(ctx: Context<VerifyEntry>, kind: u8, active: bool) -> Result<()> {
+        let desk = ctx.accounts.desk.key();
+        let sandbox = registrar(&ctx.accounts.config, &desk)?;
+        let now = Clock::get()?.unix_timestamp;
+        let acc = &ctx.accounts.entry;
+        require!(acc.owner == ctx.program_id, WdError::BadConfig);
+        let mut data = acc.try_borrow_mut_data()?;
+        macro_rules! set {
+            ($t:ty) => {{
+                let mut e = <$t>::try_deserialize(&mut &data[..])?;
+                require!(!sandbox || e.registrar == Pubkey::default() || e.sandbox, WdError::NotDesk);
+                e.active = active;
+                if active {
+                    e.verified_at = now;
+                    e.sandbox = sandbox;
+                    e.registrar = desk;
+                }
+                let mut w: &mut [u8] = &mut data[..];
+                e.try_serialize(&mut w)?;
+            }};
+        }
+        match kind {
+            0 => set!(Independent),
+            1 => set!(Supplier),
+            2 => set!(Witness),
+            _ => return err!(WdError::BadConfig),
+        }
+        Ok(())
+    }
+
+    /// The charity puts a fresh campaign (no gifts, no invoices yet) under the new rules: a
+    /// desk-verified independent signer must be one of its signers, approve every payout, and only
+    /// verified suppliers can be paid. This cannot be undone.
+    pub fn adopt_rules(ctx: Context<AdoptRules>) -> Result<()> {
+        let c = &ctx.accounts.campaign;
+        let ind = &ctx.accounts.independent;
+        require!(c.donation_count == 0 && c.invoice_count == 0, WdError::RulesTooLate);
+        require!(ind.active, WdError::IndependentNotVerified);
+        require!(c.signers.contains(&ind.wallet) && ind.wallet != c.authority, WdError::IndependentNotVerified);
+        // A single independent signer must not be able to pay on its own either.
+        require!(c.threshold >= 2, WdError::BadSigners);
+        let r = &mut ctx.accounts.rules;
+        r.campaign = c.key();
+        r.independent = ind.wallet;
+        r.accepted = false;
+        r.adopted_at = Clock::get()?.unix_timestamp;
+        r.bump = ctx.bumps.rules;
+        let a = &ctx.accounts;
+        let t = trailer(&a.campaign.to_account_info());
+        write_trailer(&a.campaign.to_account_info(), &a.authority.to_account_info(), &a.system_program, Trailer { rules: true, ..t })
+    }
+
+    /// The independent signer accepts the seat with its own wallet; nothing can be paid before.
+    pub fn accept_seat(ctx: Context<AcceptSeat>) -> Result<()> {
+        let r = &mut ctx.accounts.rules;
+        require!(r.independent == ctx.accounts.independent.key(), WdError::IndependentNotVerified);
+        r.accepted = true;
+        Ok(())
+    }
+
+    /// A desk-verified witness confirms that the goods of a paid invoice arrived, with the hash of a
+    /// photo (the file itself stays off chain). One confirmation per witness and invoice.
+    pub fn confirm_delivery(ctx: Context<ConfirmDelivery>, photo: [u8; 32], count: u32, condition: u8) -> Result<()> {
+        require!(ctx.accounts.witness_reg.active, WdError::WitnessNotVerified);
+        require!(ctx.accounts.invoice.status == InvoiceStatus::Paid, WdError::NotPending);
+        require!(condition <= 2 && count > 0, WdError::BadConfig);
+        let d = &mut ctx.accounts.delivery;
+        d.invoice = ctx.accounts.invoice.key();
+        d.witness = ctx.accounts.witness.key();
+        d.photo = photo;
+        d.count = count;
+        d.condition = condition;
+        d.at = Clock::get()?.unix_timestamp;
+        d.bump = ctx.bumps.delivery;
+        Ok(())
+    }
+
     /// Mints a soulbound badge for a cause category. Proof = one of the
     /// donor's own Donation receipts to a campaign of that category.
     /// A Badge is a PDA owned by this program: it has no transfer instruction,
@@ -471,28 +652,57 @@ pub const FAST_MAX_DAILY: u64 = 2000;
 pub const PROPOSAL_ROTATE: u8 = 0;
 pub const PROPOSAL_CLOSE: u8 = 1;
 
-/// v5 marker appended to a Campaign account: "WD" 5, closed (1 byte), deadline (i64 LE).
-const MARK: &[u8; 3] = b"WD\x05";
-const MARK_LEN: usize = 12;
+/// Marker appended to a Campaign account, so rules cannot be dodged by leaving a settings account out.
+/// v5: "WD" 5, closed (1 byte), deadline (i64 LE) = 12 bytes.
+/// v6: "WD" 6, closed, deadline, new-rules flag (1 byte), 3 spare = 16 bytes. It starts at the same
+/// offset as a v5 marker, so a v5 marker becomes a v6 one by growing the account by 4 bytes.
+const MARK5: &[u8; 3] = b"WD\x05";
+const MARK5_LEN: usize = 12;
+const MARK6: &[u8; 3] = b"WD\x06";
+const MARK6_LEN: usize = 16;
 
-fn mark_at(data: &[u8]) -> Option<usize> {
+#[derive(Clone, Copy, Default)]
+struct Trailer {
+    closed: bool,
+    deadline: i64,
+    rules: bool,
+}
+
+/// (offset, length) of the marker, if any.
+fn mark_at(data: &[u8]) -> Option<(usize, usize)> {
     let len = data.len();
-    (len >= 8 + Campaign::INIT_SPACE + MARK_LEN && &data[len - MARK_LEN..len - MARK_LEN + 3] == MARK).then(|| len - MARK_LEN)
+    let base = 8 + Campaign::INIT_SPACE;
+    if len >= base + MARK6_LEN && &data[len - MARK6_LEN..len - MARK6_LEN + 3] == MARK6 {
+        return Some((len - MARK6_LEN, MARK6_LEN));
+    }
+    (len >= base + MARK5_LEN && &data[len - MARK5_LEN..len - MARK5_LEN + 3] == MARK5).then(|| (len - MARK5_LEN, MARK5_LEN))
+}
+
+fn trailer(info: &AccountInfo) -> Trailer {
+    let Ok(data) = info.try_borrow_data() else { return Trailer::default() };
+    let Some((at, len)) = mark_at(&data) else { return Trailer::default() };
+    Trailer {
+        closed: data[at + 3] == 1,
+        deadline: i64::from_le_bytes(data[at + 4..at + 12].try_into().unwrap()),
+        rules: len == MARK6_LEN && data[at + 12] == 1,
+    }
 }
 
 /// True if the campaign's marker says it is closed or past its deadline.
 fn trailer_ended(info: &AccountInfo, now: i64) -> bool {
-    let Ok(data) = info.try_borrow_data() else { return false };
-    let Some(at) = mark_at(&data) else { return false };
-    let deadline = i64::from_le_bytes(data[at + 4..at + 12].try_into().unwrap());
-    data[at + 3] == 1 || (deadline != 0 && now >= deadline)
+    let t = trailer(info);
+    t.closed || (t.deadline != 0 && now >= t.deadline)
 }
 
-/// Writes (adding it the first time, rent paid by `payer`) the closure / deadline marker.
-fn mark<'a>(info: &AccountInfo<'a>, payer: &AccountInfo<'a>, system: &Program<'a, System>, closed: bool, deadline: i64) -> Result<()> {
-    let has = mark_at(&info.try_borrow_data()?).is_some();
-    if !has {
-        let new_len = info.data_len() + MARK_LEN;
+/// Writes the marker in the v6 layout (adding or growing it, rent paid by `payer`).
+fn write_trailer<'a>(info: &AccountInfo<'a>, payer: &AccountInfo<'a>, system: &Program<'a, System>, t: Trailer) -> Result<()> {
+    let extra = match mark_at(&info.try_borrow_data()?) {
+        Some((_, MARK6_LEN)) => 0,
+        Some(_) => MARK6_LEN - MARK5_LEN,
+        None => MARK6_LEN,
+    };
+    if extra > 0 {
+        let new_len = info.data_len() + extra;
         let need = Rent::get()?.minimum_balance(new_len).saturating_sub(info.lamports());
         if need > 0 {
             anchor_lang::system_program::transfer(
@@ -503,11 +713,76 @@ fn mark<'a>(info: &AccountInfo<'a>, payer: &AccountInfo<'a>, system: &Program<'a
         info.resize(new_len)?;
     }
     let mut data = info.try_borrow_mut_data()?;
-    let at = data.len() - MARK_LEN;
-    data[at..at + 3].copy_from_slice(MARK);
-    data[at + 3] = closed as u8;
-    data[at + 4..at + 12].copy_from_slice(&deadline.to_le_bytes());
+    let at = data.len() - MARK6_LEN;
+    data[at..at + 3].copy_from_slice(MARK6);
+    data[at + 3] = t.closed as u8;
+    data[at + 4..at + 12].copy_from_slice(&t.deadline.to_le_bytes());
+    data[at + 12] = t.rules as u8;
+    data[at + 13..at + 16].fill(0);
     Ok(())
+}
+
+/// Closure / deadline marker (keeps the new-rules flag).
+fn mark<'a>(info: &AccountInfo<'a>, payer: &AccountInfo<'a>, system: &Program<'a, System>, closed: bool, deadline: i64) -> Result<()> {
+    let t = trailer(info);
+    write_trailer(info, payer, system, Trailer { closed, deadline, rules: t.rules })
+}
+
+/// Reads a program account of type T at `key` from the remaining accounts.
+fn find_account<T: AccountDeserialize + Discriminator>(rem: &[AccountInfo], key: &Pubkey, program_id: &Pubkey) -> Option<T> {
+    let acc = rem.iter().find(|a| a.key == key)?;
+    if acc.owner != program_id || acc.data_is_empty() {
+        return None;
+    }
+    let data = acc.try_borrow_data().ok()?;
+    T::try_deserialize(&mut &data[..]).ok()
+}
+
+/// New-rules campaigns: the Rules account must ride along, accepted by its independent signer.
+fn rules_of(campaign: &AccountInfo, rem: &[AccountInfo], program_id: &Pubkey) -> Result<Option<Rules>> {
+    if !trailer(campaign).rules {
+        return Ok(None);
+    }
+    let (key, _) = Pubkey::find_program_address(&[b"rules", campaign.key.as_ref()], program_id);
+    let r: Rules = find_account(rem, &key, program_id).ok_or(error!(WdError::RulesMissing))?;
+    Ok(Some(r))
+}
+
+/// New-rules campaigns only pay a supplier the verification desk registered (and has not revoked).
+fn require_supplier(payee: &Pubkey, rem: &[AccountInfo], program_id: &Pubkey) -> Result<()> {
+    let (key, _) = Pubkey::find_program_address(&[b"supplier", payee.as_ref()], program_id);
+    let s: Supplier = find_account(rem, &key, program_id).ok_or(error!(WdError::SupplierNotVerified))?;
+    require!(s.active && s.wallet == *payee, WdError::SupplierNotVerified);
+    Ok(())
+}
+
+/// Turkish tax number (VKN): 10 digits, the last one a checksum.
+pub fn vkn_valid(v: &[u8; 10]) -> bool {
+    if !v.iter().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    let d: Vec<u32> = v.iter().map(|c| (c - b'0') as u32).collect();
+    let mut sum = 0u32;
+    for i in 0..9 {
+        let t = (d[i] + 9 - i as u32) % 10;
+        let mut x = (t * (1u32 << (9 - i))) % 9;
+        if t != 0 && x == 0 {
+            x = 9;
+        }
+        sum += x;
+    }
+    (10 - sum % 10) % 10 == d[9]
+}
+
+fn registrar(cfg: &Config, key: &Pubkey) -> Result<bool> {
+    // Returns true for the sandbox registrar (entries it makes are labelled as test entries).
+    if *key == cfg.admin {
+        Ok(false)
+    } else if *key == cfg.sandbox_admin && cfg.sandbox_admin != Pubkey::default() {
+        Ok(true)
+    } else {
+        err!(WdError::NotDesk)
+    }
 }
 
 /// The settings account is optional for older campaigns: read it only if it exists.
@@ -927,6 +1202,185 @@ pub struct FastPay<'info> {
     pub system_program: Program<'info, System>,
 }
 
+// ---------------------------------------------------------------- v6 accounts
+
+#[account]
+#[derive(InitSpace)]
+pub struct Config {
+    /// The verification desk (a separate key from the AI Auditor; can be a Squads vault).
+    pub admin: Pubkey,
+    /// Sandbox registrar: its entries carry `sandbox = true` and are shown as test entries.
+    pub sandbox_admin: Pubkey,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Independent {
+    pub wallet: Pubkey,
+    #[max_len(48)]
+    pub name: String,
+    /// e.g. certified public accountant (mali müşavir), notary
+    #[max_len(48)]
+    pub title: String,
+    #[max_len(64)]
+    pub firm: String,
+    #[max_len(32)]
+    pub licence: String,
+    pub verified_at: i64,
+    pub active: bool,
+    pub sandbox: bool,
+    pub registrar: Pubkey,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Supplier {
+    pub wallet: Pubkey,
+    #[max_len(64)]
+    pub legal_name: String,
+    /// Turkish tax number, 10 ASCII digits (checksum checked on registration).
+    pub vkn: [u8; 10],
+    #[max_len(32)]
+    pub city: String,
+    pub verified_at: i64,
+    pub active: bool,
+    pub sandbox: bool,
+    pub registrar: Pubkey,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Witness {
+    pub wallet: Pubkey,
+    #[max_len(48)]
+    pub title: String,
+    #[max_len(64)]
+    pub institution: String,
+    #[max_len(32)]
+    pub city: String,
+    pub verified_at: i64,
+    pub active: bool,
+    pub sandbox: bool,
+    pub registrar: Pubkey,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Rules {
+    pub campaign: Pubkey,
+    pub independent: Pubkey,
+    pub accepted: bool,
+    pub adopted_at: i64,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Delivery {
+    pub invoice: Pubkey,
+    pub witness: Pubkey,
+    pub photo: [u8; 32],
+    pub count: u32,
+    /// 0 arrived in good condition, 1 some missing, 2 damaged
+    pub condition: u8,
+    pub at: i64,
+    pub bump: u8,
+}
+
+#[derive(Accounts)]
+pub struct InitConfig<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(init, payer = payer, space = 8 + Config::INIT_SPACE, seeds = [b"config"], bump)]
+    pub config: Account<'info, Config>,
+    #[account(constraint = program.programdata_address()? == Some(program_data.key()) @ WdError::NotDesk)]
+    pub program: Program<'info, crate::program::Whitedon>,
+    #[account(constraint = program_data.upgrade_authority_address == Some(payer.key()) @ WdError::NotDesk)]
+    pub program_data: Account<'info, ProgramData>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct SetDesk<'info> {
+    pub desk: Signer<'info>,
+    #[account(mut, seeds = [b"config"], bump = config.bump, constraint = config.admin == desk.key() @ WdError::NotDesk)]
+    pub config: Account<'info, Config>,
+}
+
+#[derive(Accounts)]
+pub struct ApplyIndependent<'info> {
+    #[account(mut)]
+    pub wallet: Signer<'info>,
+    #[account(init_if_needed, payer = wallet, space = 8 + Independent::INIT_SPACE, seeds = [b"independent", wallet.key().as_ref()], bump)]
+    pub independent: Account<'info, Independent>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct ApplySupplier<'info> {
+    #[account(mut)]
+    pub wallet: Signer<'info>,
+    #[account(init_if_needed, payer = wallet, space = 8 + Supplier::INIT_SPACE, seeds = [b"supplier", wallet.key().as_ref()], bump)]
+    pub supplier: Account<'info, Supplier>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct ApplyWitness<'info> {
+    #[account(mut)]
+    pub wallet: Signer<'info>,
+    #[account(init_if_needed, payer = wallet, space = 8 + Witness::INIT_SPACE, seeds = [b"witness", wallet.key().as_ref()], bump)]
+    pub witness: Account<'info, Witness>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct VerifyEntry<'info> {
+    pub desk: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, Config>,
+    /// CHECK: an Independent, Supplier or Witness account of this program; owner and type are checked in the handler.
+    #[account(mut)]
+    pub entry: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+pub struct AdoptRules<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    #[account(mut, has_one = authority)]
+    pub campaign: Account<'info, Campaign>,
+    #[account(seeds = [b"independent", independent.wallet.as_ref()], bump = independent.bump)]
+    pub independent: Account<'info, Independent>,
+    #[account(init, payer = authority, space = 8 + Rules::INIT_SPACE, seeds = [b"rules", campaign.key().as_ref()], bump)]
+    pub rules: Account<'info, Rules>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct AcceptSeat<'info> {
+    pub independent: Signer<'info>,
+    pub campaign: Account<'info, Campaign>,
+    #[account(mut, seeds = [b"rules", campaign.key().as_ref()], bump = rules.bump)]
+    pub rules: Account<'info, Rules>,
+}
+
+#[derive(Accounts)]
+pub struct ConfirmDelivery<'info> {
+    #[account(mut)]
+    pub witness: Signer<'info>,
+    #[account(seeds = [b"witness", witness.key().as_ref()], bump = witness_reg.bump)]
+    pub witness_reg: Account<'info, Witness>,
+    pub invoice: Account<'info, Invoice>,
+    #[account(init, payer = witness, space = 8 + Delivery::INIT_SPACE, seeds = [b"delivery", invoice.key().as_ref(), witness.key().as_ref()], bump)]
+    pub delivery: Account<'info, Delivery>,
+    pub system_program: Program<'info, System>,
+}
+
 #[error_code]
 pub enum WdError {
     #[msg("Category must be 0-5")]
@@ -969,4 +1423,28 @@ pub enum WdError {
     BadConfig,
     #[msg("Over the disaster fast path cap")]
     OverFastCap,
+    #[msg("Only the verification desk can do this")]
+    NotDesk,
+    #[msg("Tax number (VKN) is not valid")]
+    BadVkn,
+    #[msg("This campaign runs on the new rules: pass its Rules account")]
+    RulesMissing,
+    #[msg("The payee is not a supplier verified by the desk")]
+    SupplierNotVerified,
+    #[msg("The charity or a signer can never be paid")]
+    PayeeNotAllowed,
+    #[msg("The independent signer has not accepted the seat yet")]
+    SeatNotAccepted,
+    #[msg("The independent signer must approve this payout")]
+    IndependentMustApprove,
+    #[msg("The independent seat cannot be replaced; close the campaign instead")]
+    IndependentSeat,
+    #[msg("New rules can only be adopted before the first gift or invoice")]
+    RulesTooLate,
+    #[msg("The independent signer is not verified by the desk, or not a signer of this campaign")]
+    IndependentNotVerified,
+    #[msg("The witness is not verified by the desk")]
+    WitnessNotVerified,
+    #[msg("Already verified: ask the desk to revoke it before changing the details")]
+    AlreadyVerified,
 }

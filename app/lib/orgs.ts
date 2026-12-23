@@ -9,7 +9,7 @@ import { memoText } from "./memo";
 import { anchorAs, checkWalletMemo } from "./memoServer";
 import { keys, loadRegistry } from "./server";
 import { store, update } from "./store";
-import { applicationRecord, approvalRecord, type OrgRecord } from "./orgTypes";
+import { DESK, applicationRecord, approvalRecord, type OrgRecord } from "./orgTypes";
 
 const KEY = "orgs";
 const sha = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -72,11 +72,18 @@ export async function applyDemo(b: Partial<AppIn>) {
   return save({ ...app, status: "pending", appliedAt: Math.floor(Date.now() / 1000), applyTx, signedWith: "demo" });
 }
 
-/** The verification desk signs the approval (devnet: the desk key is held by the server). */
-export async function approve(name: string) {
+/** The memo the desk's own wallet signs to approve an application. */
+export async function approveMemo(name: string) {
   const o = (await listOrgs())[name];
   if (!o) throw new Error("No application from this organization.");
   if (o.status === "verified") throw new Error("Already verified.");
-  const verifyTx = await anchorAs(keys.auditor, memoText("org-verified", sha(approvalRecord(o))));
-  return save({ ...o, status: "verified", verifiedAt: Math.floor(Date.now() / 1000), verifyTx });
+  return { memo: memoText("org-verified", sha(approvalRecord(o))), org: o };
+}
+
+/** The verification desk signed the approval in its own wallet; we read it back from Solana. No
+ *  server key signs an approval. */
+export async function approve(name: string, sig: unknown) {
+  const { memo, org: o } = await approveMemo(name);
+  await checkWalletMemo(sig, DESK, memo);
+  return save({ ...o, status: "verified", verifiedAt: Math.floor(Date.now() / 1000), verifyTx: String(sig) });
 }

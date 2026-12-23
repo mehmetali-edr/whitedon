@@ -5,19 +5,22 @@
 //        the one role a visitor cannot hold).
 import { LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { MINT, toUnits } from "@/lib/chain";
-import { conn, getState, keys, sendTx } from "@/lib/server";
+import { MINT, PROGRAM_ID, configPda, toUnits } from "@/lib/chain";
+import { conn, getState, keys, programAs, sendTx } from "@/lib/server";
 import { auditInvoice } from "@/lib/auditor";
 import { limited } from "@/lib/ratelimit";
 import { validAddress } from "@/lib/auth";
 import { update } from "@/lib/store";
+import { SCHEMAS, body } from "@/lib/validate";
 
 const SANDBOX_MIN_ID = 1_000_000_000;
 const DAILY_CAP = 30;
-const SOL = { charity: 0.02, signer0: 0.005, signer1: 0.005, signer2: 0.005, donor: 0.005 } as const;
+// signer2 (the independent), the supplier and the witness pay rent for their registry entries
+const SOL = { charity: 0.02, signer0: 0.005, signer1: 0.005, signer2: 0.01, supplier: 0.01, witness: 0.01, donor: 0.005 } as const;
 
 export async function POST(req: Request) {
-  const b = (await req.json().catch(() => ({}))) as { action?: string; addresses?: Record<string, string>; invoice?: string };
+  const b = (await body(req, SCHEMAS.sandbox)) as { action?: string; addresses?: Record<string, string>; invoice?: string } | Response;
+  if (b instanceof Response) return b;
   try {
     if (b.action === "fund") {
       const rl = limited(req, "sandbox-fund", 3, 3600);
@@ -49,6 +52,29 @@ export async function POST(req: Request) {
       if (!inv || inv.campaign < SANDBOX_MIN_ID) throw new Error("Sandbox invoice not found.");
       if (inv.audited) return Response.json({ note: inv.note ?? null });
       return Response.json({ note: await auditInvoice(inv, state) });
+    }
+    if (b.action === "verify") {
+      // The sandbox test registrar verifies this sandbox's independent signer, supplier and witness.
+      // It is the one server key that touches the registries, and the program marks what it verifies
+      // as a sandbox entry, so it can never pass for a desk-verified one. It cannot change an entry the
+      // real desk verified, and it only acts on fresh applications.
+      const rl = limited(req, "sandbox-verify", 3, 3600);
+      if (rl) return rl;
+      const a = b.addresses ?? {};
+      const want: [number, string, string][] = [[0, "independent", a.signer2], [1, "supplier", a.supplier], [2, "witness", a.witness]];
+      if (!want.every(([, , w]) => validAddress(w))) throw new Error("Invalid sandbox addresses.");
+      const desk = keys.sandboxDesk;
+      const p = programAs(desk);
+      const config = configPda();
+      const tx = new Transaction();
+      for (const [kind, seed, w] of want) {
+        const entry = PublicKey.findProgramAddressSync([Buffer.from(seed), new PublicKey(w).toBuffer()], PROGRAM_ID)[0];
+        const acc = await conn.getAccountInfo(entry);
+        if (!acc) throw new Error(`Apply first: no ${seed} application from ${w.slice(0, 4)}….`);
+        tx.add(await p.methods.verifyEntry(kind, true).accounts({ desk: desk.publicKey, config, entry }).instruction());
+      }
+      // the org key pays the fee; the sandbox registrar signs
+      return Response.json({ sig: await sendTx(tx, [keys.org, desk]) });
     }
     if (b.action === "balance") return Response.json({ sol: (await conn.getBalance(keys.org.publicKey)) / LAMPORTS_PER_SOL });
     return Response.json({ error: "Unknown action" }, { status: 400 });

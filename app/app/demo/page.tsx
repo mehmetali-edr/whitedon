@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { refreshChain } from "@/lib/useChain";
 import { TxLink } from "@/components/Bits";
@@ -191,6 +192,10 @@ export default function Demo() {
           <div>
             <span className="eyebrow" style={{ color: "#f3c98a" }}>Demo mode · live on Solana devnet</span>
             <h1>The whole story in <em>six</em> real transactions</h1>
+            <div style={{ color: "#f3e3cc", fontSize: 13, marginTop: 6 }}>
+              Demo mode plays every role with WhiteDon&apos;s own devnet keys, so it runs on the <b>legacy rules</b>. To see the new rules (independent signer, verified
+              supplier, delivery witness, each in its own key), use the <Link href="/sandbox" style={{ color: "#f3c98a", textDecoration: "underline" }}>role sandbox</Link>.
+            </div>
           </div>
           <div className="demo-controls">
             <button className="btn gold" onClick={playAll} disabled={running !== null || auto || doneCount === STEPS.length}>

@@ -10,7 +10,7 @@ import {
   createMintToInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
-import { CHAIN, MINT, badgePda, campaignPda, donationPda, invoicePda, toUnits, vaultPda } from "./chain";
+import { CHAIN, MINT, ruleAccounts, badgePda, campaignPda, donationPda, invoicePda, toUnits, vaultPda } from "./chain";
 import { openCampaign } from "./campaignAgent";
 import { auditInvoice } from "./auditor";
 import { executeIxs, getState, keys, loadKey, loadRegistry, programAs, saveRegistry, sendTx } from "./server";
@@ -99,6 +99,7 @@ export async function runStep(step: Step) {
       const pda = invoicePda(campaign, hash);
       const ix = await programAs(org)
         .methods.submitInvoice([...hash], toUnits(l.amount), new PublicKey(CHAIN.suppliers[l.payee]), l.desc, `ipfs://whitedon-demo/${hash.toString("hex").slice(0, 16)}`)
+        .remainingAccounts(ruleAccounts(campaign, new PublicKey(CHAIN.suppliers[l.payee])))
         .accounts({ authority: org.publicKey, campaign, invoice: pda })
         .instruction();
       txs.push(await sendTx(new Transaction().add(ix), [org]));

@@ -1,7 +1,12 @@
 "use client";
 // WhiteDon's verification desk: checks a charity's licence off line, then signs the approval.
-// On devnet the desk key is held by the server (like the signer keys), so anyone can try the role.
+// The desk signs in its own wallet (the on-chain Config admin key, not the AI Auditor's): approvals
+// of charities (memo transactions) and the v6 registries (verify or revoke). The server holds no desk key.
 import RoleGate from "@/components/RoleGate";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { sendMemo } from "@/lib/walletMemo";
+import { useChain } from "@/lib/useChain";
+import { RegistryList } from "@/components/Registry";
 import { useState } from "react";
 import Link from "next/link";
 import { explorer, short } from "@/lib/chain";
@@ -18,6 +23,9 @@ export default function DeskPage() {
 
 function Desk() {
   const data = useOrgs();
+  const { connection } = useConnection();
+  const wallet = useWallet();
+  const { state } = useChain();
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const all = Object.values(data?.orgs ?? {});
@@ -29,7 +37,9 @@ function Desk() {
     setBusy(name);
     setErr(null);
     try {
-      await orgPost({ action: "approve", name });
+      const { memo } = await orgPost<{ memo: string }>({ action: "approve-memo", name });
+      const sig = await sendMemo(connection, wallet, memo);
+      await orgPost({ action: "approve", name, sig });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -45,7 +55,9 @@ function Desk() {
           <h1 style={{ fontSize: 30 }}>Verify charities</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
             Only verified organizations can take donations. A charity signs its application in its own wallet; the desk checks the licence off line and signs the approval
-            (desk key <span className="mono">{short(DESK)}</span>). Both are memo transactions on Solana anyone can check. Licence numbers in this devnet demo are made up.
+            in its own wallet (desk key <span className="mono">{short(DESK)}</span>, separate from the AI Auditor and never on WhiteDon&apos;s server). Both are memo
+            transactions on Solana anyone can check. The desk also verifies independent signers, suppliers and delivery witnesses in the{" "}
+            <Link className="x" href="/registry">registry</Link>. Licence numbers in this devnet demo are made up.
           </p>
         </div>
         <Link className="btn white" href="/org">Charity panel</Link>
@@ -86,6 +98,12 @@ function Desk() {
             ))}
           </div>
         </div>
+        {state?.registry && (
+          <div style={{ gridColumn: "1 / -1" }}>
+            <h2 style={{ fontSize: 21, margin: "8px 0 10px" }}>Registry: verify or revoke</h2>
+            <RegistryList reg={state.registry} desk />
+          </div>
+        )}
         <aside className="card pad" style={{ alignSelf: "start" }}>
           <h3 style={{ fontSize: 16, marginBottom: 6 }}>Not applied yet</h3>
           {notApplied.length === 0 && <div className="note">Every organization has applied.</div>}

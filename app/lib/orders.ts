@@ -99,9 +99,20 @@ async function open(id: string) {
   return o;
 }
 
+/** Under the new rules (v6) only a desk-verified supplier confirms, in its own wallet: no one-time
+ *  code relayed by the charity, no server-held supplier key. */
+async function newRules(campaign: number) {
+  const s = await getState();
+  return { on: !!s.campaigns.find((c) => c.id === campaign)?.rules, suppliers: s.registry?.suppliers ?? [] };
+}
+const NEW_RULES_WALLET = "This campaign runs on the new rules: the supplier confirms in its own wallet (a verified supplier), not with a code the charity passes on.";
+
 /** The supplier signed the confirm memo in its own wallet; check it on Solana. */
 export async function confirmByWallet(id: string, sig: unknown) {
   const o = await open(id);
+  const r = await newRules(o.campaign);
+  if (r.on && !r.suppliers.some((x) => x.wallet === o.supplierKey && x.active))
+    throw new Error("Under the new rules the supplier must be verified by the desk first (WhiteDon → Registry).");
   const m = await checkWalletMemo(sig, o.supplierKey, confirmText(o));
   o.confirm = { by: "wallet", at: m.at * 1000, tx: String(sig), signer: o.supplierKey };
   o.status = o.invoice ? o.status : "confirmed";
@@ -111,6 +122,7 @@ export async function confirmByWallet(id: string, sig: unknown) {
 /** No wallet: the one-time code the charity gave the supplier. Five tries. */
 export async function confirmByCode(id: string, code: string) {
   const o = await open(id);
+  if ((await newRules(o.campaign)).on) throw new Error(NEW_RULES_WALLET);
   if ((o.codeTries ?? 0) >= 5) throw new Error("Too many wrong codes. Ask the charity for a new order.");
   if (!o.codeHash || codeHash(o.id, String(code)) !== o.codeHash) {
     o.codeTries = (o.codeTries ?? 0) + 1;
@@ -127,6 +139,7 @@ export async function confirmByCode(id: string, code: string) {
 /** Demo: confirm with the supplier's devnet key held by the server (same memo as its wallet would sign). */
 export async function confirmDemo(id: string) {
   const o = await open(id);
+  if ((await newRules(o.campaign)).on) throw new Error(NEW_RULES_WALLET);
   const kp = loadKey(`supplier-${o.supplier}`);
   const tx = await anchorAs(kp, confirmText(o));
   o.confirm = { by: "demo", at: Date.now(), tx, signer: kp.publicKey.toBase58() };

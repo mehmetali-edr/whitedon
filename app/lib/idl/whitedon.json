@@ -8,6 +8,352 @@
   },
   "instructions": [
     {
+      "name": "accept_seat",
+      "docs": [
+        "The independent signer accepts the seat with its own wallet; nothing can be paid before."
+      ],
+      "discriminator": [
+        237,
+        54,
+        220,
+        103,
+        163,
+        185,
+        180,
+        77
+      ],
+      "accounts": [
+        {
+          "name": "independent",
+          "signer": true
+        },
+        {
+          "name": "campaign"
+        },
+        {
+          "name": "rules",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  117,
+                  108,
+                  101,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "adopt_rules",
+      "docs": [
+        "The charity puts a fresh campaign (no gifts, no invoices yet) under the new rules: a",
+        "desk-verified independent signer must be one of its signers, approve every payout, and only",
+        "verified suppliers can be paid. This cannot be undone."
+      ],
+      "discriminator": [
+        47,
+        100,
+        66,
+        213,
+        53,
+        156,
+        197,
+        222
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "campaign",
+          "writable": true
+        },
+        {
+          "name": "independent",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  110,
+                  100,
+                  101,
+                  112,
+                  101,
+                  110,
+                  100,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "independent.wallet",
+                "account": "Independent"
+              }
+            ]
+          }
+        },
+        {
+          "name": "rules",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  117,
+                  108,
+                  101,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "apply_independent",
+      "docs": [
+        "Step 1 of registration: the person applies with their own wallet (so the desk never handles",
+        "anyone's key). The entry stays inactive until the desk verifies it."
+      ],
+      "discriminator": [
+        155,
+        199,
+        101,
+        240,
+        236,
+        233,
+        33,
+        125
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "independent",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  110,
+                  100,
+                  101,
+                  112,
+                  101,
+                  110,
+                  100,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "firm",
+          "type": "string"
+        },
+        {
+          "name": "licence",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "apply_supplier",
+      "docs": [
+        "A supplier applies: legal name, a checksum-valid tax number (VKN) and city."
+      ],
+      "discriminator": [
+        65,
+        86,
+        101,
+        199,
+        160,
+        66,
+        239,
+        235
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "supplier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  117,
+                  112,
+                  112,
+                  108,
+                  105,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "legal_name",
+          "type": "string"
+        },
+        {
+          "name": "vkn",
+          "type": {
+            "array": [
+              "u8",
+              10
+            ]
+          }
+        },
+        {
+          "name": "city",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "apply_witness",
+      "docs": [
+        "A delivery witness applies (a headman, a school principal: title and institution only, no",
+        "personal ID on chain)."
+      ],
+      "discriminator": [
+        155,
+        63,
+        8,
+        204,
+        208,
+        181,
+        31,
+        87
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "witness",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  116,
+                  110,
+                  101,
+                  115,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "institution",
+          "type": "string"
+        },
+        {
+          "name": "city",
+          "type": "string"
+        }
+      ]
+    },
+    {
       "name": "approve",
       "discriminator": [
         69,
@@ -443,6 +789,108 @@
       ]
     },
     {
+      "name": "confirm_delivery",
+      "docs": [
+        "A desk-verified witness confirms that the goods of a paid invoice arrived, with the hash of a",
+        "photo (the file itself stays off chain). One confirmation per witness and invoice."
+      ],
+      "discriminator": [
+        11,
+        109,
+        227,
+        53,
+        179,
+        190,
+        88,
+        155
+      ],
+      "accounts": [
+        {
+          "name": "witness",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "witness_reg",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  116,
+                  110,
+                  101,
+                  115,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "witness"
+              }
+            ]
+          }
+        },
+        {
+          "name": "invoice"
+        },
+        {
+          "name": "delivery",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  105,
+                  118,
+                  101,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "invoice"
+              },
+              {
+                "kind": "account",
+                "path": "witness"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "photo",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "count",
+          "type": "u32"
+        },
+        {
+          "name": "condition",
+          "type": "u8"
+        }
+      ]
+    },
+    {
       "name": "create_campaign",
       "discriminator": [
         111,
@@ -805,6 +1253,70 @@
       "args": []
     },
     {
+      "name": "init_config",
+      "docs": [
+        "One-time setup by the program's upgrade authority: who runs the verification desk, and the",
+        "separate sandbox registrar whose entries are always labelled as test entries."
+      ],
+      "discriminator": [
+        23,
+        235,
+        115,
+        232,
+        168,
+        96,
+        1,
+        231
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "program",
+          "address": "Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu"
+        },
+        {
+          "name": "program_data"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "admin",
+          "type": "pubkey"
+        },
+        {
+          "name": "sandbox_admin",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "init_ext",
       "docs": [
         "Creates the campaign's settings account (defaults: no deadline, 48 h auditor timeout, no fast path).",
@@ -959,6 +1471,57 @@
       ]
     },
     {
+      "name": "set_desk",
+      "docs": [
+        "The desk hands its role to another key (for example a Squads multisig vault)."
+      ],
+      "discriminator": [
+        208,
+        232,
+        186,
+        57,
+        17,
+        19,
+        5,
+        131
+      ],
+      "accounts": [
+        {
+          "name": "desk",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "admin",
+          "type": "pubkey"
+        },
+        {
+          "name": "sandbox_admin",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "submit_invoice",
       "docs": [
         "Campaign authority posts a supplier invoice. The PDA is keyed by the",
@@ -1045,6 +1608,62 @@
         {
           "name": "uri",
           "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "verify_entry",
+      "docs": [
+        "Step 2: the desk verifies (active = true) or revokes (false) an entry: kind 0 independent,",
+        "1 supplier, 2 witness. The sandbox registrar's entries are labelled as test entries, and it can",
+        "never touch an entry the real desk verified."
+      ],
+      "discriminator": [
+        19,
+        109,
+        48,
+        124,
+        244,
+        122,
+        229,
+        51
+      ],
+      "accounts": [
+        {
+          "name": "desk",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "entry",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "kind",
+          "type": "u8"
+        },
+        {
+          "name": "active",
+          "type": "bool"
         }
       ]
     },
@@ -1171,6 +1790,32 @@
       ]
     },
     {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "Delivery",
+      "discriminator": [
+        121,
+        32,
+        31,
+        112,
+        7,
+        74,
+        193,
+        19
+      ]
+    },
+    {
       "name": "Donation",
       "discriminator": [
         189,
@@ -1194,6 +1839,19 @@
         155,
         167,
         161
+      ]
+    },
+    {
+      "name": "Independent",
+      "discriminator": [
+        167,
+        9,
+        25,
+        111,
+        107,
+        183,
+        96,
+        175
       ]
     },
     {
@@ -1233,6 +1891,45 @@
         52,
         94,
         101
+      ]
+    },
+    {
+      "name": "Rules",
+      "discriminator": [
+        12,
+        186,
+        182,
+        174,
+        196,
+        165,
+        88,
+        15
+      ]
+    },
+    {
+      "name": "Supplier",
+      "discriminator": [
+        83,
+        248,
+        232,
+        49,
+        94,
+        98,
+        120,
+        208
+      ]
+    },
+    {
+      "name": "Witness",
+      "discriminator": [
+        104,
+        26,
+        157,
+        218,
+        145,
+        21,
+        83,
+        28
       ]
     }
   ],
@@ -1336,6 +2033,66 @@
       "code": 6019,
       "name": "OverFastCap",
       "msg": "Over the disaster fast path cap"
+    },
+    {
+      "code": 6020,
+      "name": "NotDesk",
+      "msg": "Only the verification desk can do this"
+    },
+    {
+      "code": 6021,
+      "name": "BadVkn",
+      "msg": "Tax number (VKN) is not valid"
+    },
+    {
+      "code": 6022,
+      "name": "RulesMissing",
+      "msg": "This campaign runs on the new rules: pass its Rules account"
+    },
+    {
+      "code": 6023,
+      "name": "SupplierNotVerified",
+      "msg": "The payee is not a supplier verified by the desk"
+    },
+    {
+      "code": 6024,
+      "name": "PayeeNotAllowed",
+      "msg": "The charity or a signer can never be paid"
+    },
+    {
+      "code": 6025,
+      "name": "SeatNotAccepted",
+      "msg": "The independent signer has not accepted the seat yet"
+    },
+    {
+      "code": 6026,
+      "name": "IndependentMustApprove",
+      "msg": "The independent signer must approve this payout"
+    },
+    {
+      "code": 6027,
+      "name": "IndependentSeat",
+      "msg": "The independent seat cannot be replaced; close the campaign instead"
+    },
+    {
+      "code": 6028,
+      "name": "RulesTooLate",
+      "msg": "New rules can only be adopted before the first gift or invoice"
+    },
+    {
+      "code": 6029,
+      "name": "IndependentNotVerified",
+      "msg": "The independent signer is not verified by the desk, or not a signer of this campaign"
+    },
+    {
+      "code": 6030,
+      "name": "WitnessNotVerified",
+      "msg": "The witness is not verified by the desk"
+    },
+    {
+      "code": 6031,
+      "name": "AlreadyVerified",
+      "msg": "Already verified: ask the desk to revoke it before changing the details"
     }
   ],
   "types": [
@@ -1531,6 +2288,76 @@
       }
     },
     {
+      "name": "Config",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "docs": [
+              "The verification desk (a separate key from the AI Auditor; can be a Squads vault)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "sandbox_admin",
+            "docs": [
+              "Sandbox registrar: its entries carry `sandbox = true` and are shown as test entries."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Delivery",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "witness",
+            "type": "pubkey"
+          },
+          {
+            "name": "photo",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "count",
+            "type": "u32"
+          },
+          {
+            "name": "condition",
+            "docs": [
+              "0 arrived in good condition, 1 some missing, 2 damaged"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "Donation",
       "type": {
         "kind": "struct",
@@ -1589,6 +2416,57 @@
           {
             "name": "at",
             "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Independent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "title",
+            "docs": [
+              "e.g. certified public accountant (mali müşavir), notary"
+            ],
+            "type": "string"
+          },
+          {
+            "name": "firm",
+            "type": "string"
+          },
+          {
+            "name": "licence",
+            "type": "string"
+          },
+          {
+            "name": "verified_at",
+            "type": "i64"
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "name": "sandbox",
+            "type": "bool"
+          },
+          {
+            "name": "registrar",
+            "type": "pubkey"
           },
           {
             "name": "bump",
@@ -1766,6 +2644,130 @@
           {
             "name": "at",
             "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Rules",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "campaign",
+            "type": "pubkey"
+          },
+          {
+            "name": "independent",
+            "type": "pubkey"
+          },
+          {
+            "name": "accepted",
+            "type": "bool"
+          },
+          {
+            "name": "adopted_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Supplier",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "legal_name",
+            "type": "string"
+          },
+          {
+            "name": "vkn",
+            "docs": [
+              "Turkish tax number, 10 ASCII digits (checksum checked on registration)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                10
+              ]
+            }
+          },
+          {
+            "name": "city",
+            "type": "string"
+          },
+          {
+            "name": "verified_at",
+            "type": "i64"
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "name": "sandbox",
+            "type": "bool"
+          },
+          {
+            "name": "registrar",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Witness",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "title",
+            "type": "string"
+          },
+          {
+            "name": "institution",
+            "type": "string"
+          },
+          {
+            "name": "city",
+            "type": "string"
+          },
+          {
+            "name": "verified_at",
+            "type": "i64"
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "name": "sandbox",
+            "type": "bool"
+          },
+          {
+            "name": "registrar",
+            "type": "pubkey"
           },
           {
             "name": "bump",

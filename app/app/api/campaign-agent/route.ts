@@ -2,11 +2,14 @@ import { draftCampaign, openCampaign, type Draft } from "@/lib/campaignAgent";
 import { programError } from "@/lib/errors";
 import { requireRole } from "@/lib/auth";
 import { limited } from "@/lib/ratelimit";
+import { SCHEMAS, body as readBody } from "@/lib/validate";
 
 export async function POST(req: Request) {
   const rl = limited(req, "campaign-agent", 10, 60);
   if (rl) return rl;
-  const body = (await req.json()) as { action: "draft"; text: string; lang?: string } | { action: "open"; draft: Draft };
+  const parsed = await readBody(req, SCHEMAS.campaignAgent);
+  if (parsed instanceof Response) return parsed;
+  const body = parsed as { action: "draft"; text: string; lang?: string } | { action: "open"; draft: Draft };
   try {
     if (body.action === "draft") {
       if (!body.text?.trim()) return Response.json({ error: "Describe the campaign in one sentence." }, { status: 400 });

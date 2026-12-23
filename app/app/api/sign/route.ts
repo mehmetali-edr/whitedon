@@ -11,11 +11,14 @@ import { listMetas } from "@/lib/invoiceMeta";
 import { listEvidence } from "@/lib/evidence";
 import { limited } from "@/lib/ratelimit";
 import { validAddress } from "@/lib/auth";
+import { SCHEMAS, body } from "@/lib/validate";
 
 export async function POST(req: Request) {
   const rl = limited(req, "sign", 30, 60);
   if (rl) return rl;
-  const { invoice, signer, action } = (await req.json().catch(() => ({}))) as { invoice?: string; signer?: unknown; action?: string };
+  const b = await body(req, SCHEMAS.sign);
+  if (b instanceof Response) return b;
+  const { invoice, signer, action } = b as { invoice?: string; signer?: unknown; action?: string };
   if (typeof signer !== "string" || !validAddress(signer))
     return Response.json({ error: "Signers sign in their own wallet now. Connect it (or a sandbox signer) and try again." }, { status: 400 });
   if (action !== "approve" && action !== "veto") return Response.json({ error: "Unknown action" }, { status: 400 });
@@ -39,7 +42,10 @@ export async function POST(req: Request) {
   const p = programAs(keys.org); // only used to encode instructions; nothing is signed here
   const tx = new Transaction().add(action === "veto" ? await p.methods.veto().accounts(accounts).instruction() : await p.methods.approve().accounts(accounts).instruction());
   // Audited, or past the auditor timeout (then every signer is needed); never once the campaign ended.
-  const paid = action === "approve" && !ended(c) && (inv.audited || timedOut(c, inv)) && inv.approvals.length + 1 >= requiredApprovals(c, inv);
+  const paid = action === "approve" && !ended(c) && (inv.audited || timedOut(c, inv)) && inv.approvals.length + 1 >= requiredApprovals(c, inv)
+    // new rules: the payout also needs the independent signer (this approval or an earlier one) and a verified supplier
+    && (!c.rules || (c.rules.accepted && (signer === c.rules.independent || inv.approvals.includes(c.signers.indexOf(c.rules.independent)))
+      && !!state.registry?.suppliers.some((x) => x.wallet === inv.payee && x.active)));
   if (paid) tx.add(...(await executeIxs(c, inv, who)));
   tx.feePayer = who;
   tx.recentBlockhash = (await conn.getLatestBlockhash("confirmed")).blockhash;

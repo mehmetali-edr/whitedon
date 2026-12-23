@@ -6,6 +6,7 @@ import { confirmHandoff, confirmText, createHandoff, getHandoff, listHandoffs } 
 import { getState } from "@/lib/server";
 import { readInkind } from "@/lib/inkind";
 import { limited } from "@/lib/ratelimit";
+import { SCHEMAS, body } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const rl = limited(req, "lastmile", 20, 60);
   if (rl) return rl;
-  const b = await req.json().catch(() => ({}));
+  const b = await body(req, SCHEMAS.lastmile);
+  if (b instanceof Response) return b;
   try {
     if (b.action === "create") {
       const refKind = b.refKind === "shipment" ? "shipment" : "invoice";

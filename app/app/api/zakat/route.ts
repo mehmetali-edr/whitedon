@@ -2,6 +2,7 @@
 // or commit (the donor's wallet signed it; checked on Solana). See lib/hawl.ts.
 import { commit, fastForward, hawlView, prepare, zakatState } from "@/lib/hawl";
 import { limited } from "@/lib/ratelimit";
+import { SCHEMAS, body } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const rl = limited(req, "zakat", 20, 60);
   if (rl) return rl;
-  const b = await req.json().catch(() => ({}));
+  const b = await body(req, SCHEMAS.zakat);
+  if (b instanceof Response) return b;
   try {
     if (b.action === "prepare") return Response.json(await prepare(b));
     if (b.action === "commit") return Response.json(await commit(b));

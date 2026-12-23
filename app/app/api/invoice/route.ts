@@ -4,7 +4,7 @@
 // never be submitted twice to a campaign (its account address is derived from that hash).
 import { createHash } from "node:crypto";
 import { PublicKey, Transaction } from "@solana/web3.js";
-import { CHAIN, campaignPda, invoicePda, toUnits } from "@/lib/chain";
+import { CHAIN, ruleAccounts, campaignPda, invoicePda, toUnits } from "@/lib/chain";
 import { getState, keys, programAs, sendTx } from "@/lib/server";
 import { auditInvoice } from "@/lib/auditor";
 import { programError } from "@/lib/errors";
@@ -79,6 +79,7 @@ export async function POST(req: Request) {
     const ix = await programAs(org)
       .methods.submitInvoice([...hash], toUnits(qty * unit), payee, description, uri)
       .accounts({ authority: org.publicKey, campaign: camp, invoice: pda })
+      .remainingAccounts(ruleAccounts(camp, payee))
       .instruction();
     const sig = await sendTx(new Transaction().add(ix), [org]);
     if (meta.invoiceNo || meta.vkn || meta.date || meta.ettn || meta.order) await saveMeta(pda.toBase58(), meta);
