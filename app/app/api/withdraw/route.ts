@@ -3,11 +3,13 @@ import { withdrawInvoice } from "@/lib/withdraw";
 import { limited } from "@/lib/ratelimit";
 import { requireRole } from "@/lib/auth";
 import { getState } from "@/lib/server";
+import { SCHEMAS, body } from "@/lib/validate";
 
 export async function POST(req: Request) {
   const rl = limited(req, "withdraw", 10, 60);
   if (rl) return rl;
-  const b = await req.json().catch(() => ({}));
+  const b = await body(req, SCHEMAS.withdraw);
+  if (b instanceof Response) return b;
   const inv = (await getState()).invoices.find((i) => i.pda === String(b.invoice ?? ""));
   if (!inv) return Response.json({ error: "Invoice not found" }, { status: 404 });
   const deny = await requireRole(req, { kind: "charity", campaign: inv.campaign });

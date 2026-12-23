@@ -95,7 +95,47 @@ export type CampaignView = {
   zakatRaised: number;
   /** v5 settings (close, deadline, auditor timeout, fast path); absent for campaigns without them. */
   ext?: CampaignExtView;
+  /** v6 new rules: a desk-verified independent signer must approve every payout, only verified
+   *  suppliers can be paid. Absent = legacy rules. */
+  rules?: RulesView;
 };
+export type RulesView = { pda: string; independent: string; accepted: boolean; adoptedAt: number };
+/** v6 registries kept by the verification desk (a separate key from the AI Auditor). */
+type RegBase = { pda: string; wallet: string; verifiedAt: number; active: boolean; sandbox: boolean; registrar: string };
+export type IndependentView = RegBase & { name: string; title: string; firm: string; licence: string };
+export type SupplierView = RegBase & { legalName: string; vkn: string; city: string };
+export type WitnessView = RegBase & { title: string; institution: string; city: string };
+export type DeliveryView = { pda: string; invoice: string; witness: string; photo: string; count: number; condition: "ok" | "partial" | "damaged"; at: number };
+export type Registry = { desk: string | null; sandboxDesk: string | null; independents: IndependentView[]; suppliers: SupplierView[]; witnesses: WitnessView[] };
+/** "verified" (by the real desk), "sandbox" (test registrar), "pending" (applied), "revoked". */
+export function regStatus(e: RegBase): "verified" | "sandbox" | "pending" | "revoked" {
+  if (e.active) return e.sandbox ? "sandbox" : "verified";
+  return e.verifiedAt ? "revoked" : "pending";
+}
+const pdaOf = (seed: string, k: PublicKey) => PublicKey.findProgramAddressSync([Buffer.from(seed), k.toBuffer()], PROGRAM_ID)[0];
+export const configPda = () => PublicKey.findProgramAddressSync([Buffer.from("config")], PROGRAM_ID)[0];
+export const rulesPda = (campaign: PublicKey) => pdaOf("rules", campaign);
+export const independentPda = (wallet: PublicKey) => pdaOf("independent", wallet);
+export const supplierPda = (wallet: PublicKey) => pdaOf("supplier", wallet);
+export const witnessPda = (wallet: PublicKey) => pdaOf("witness", wallet);
+export const deliveryPda = (invoice: PublicKey, witness: PublicKey) =>
+  PublicKey.findProgramAddressSync([Buffer.from("delivery"), invoice.toBuffer(), witness.toBuffer()], PROGRAM_ID)[0];
+/** Accounts every rule check may need; harmless on legacy campaigns (the program only reads them under new rules). */
+export const ruleAccounts = (campaign: PublicKey, payee?: PublicKey) =>
+  [rulesPda(campaign), ...(payee ? [supplierPda(payee)] : [])].map((pubkey) => ({ pubkey, isSigner: false, isWritable: false }));
+/** Turkish tax number checksum (mirrors the program). */
+export function vknValid(v: string) {
+  if (!/^\d{10}$/.test(v)) return false;
+  const d = v.split("").map(Number);
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    const t = (d[i] + 9 - i) % 10;
+    let x = (t * 2 ** (9 - i)) % 9;
+    if (t !== 0 && x === 0) x = 9;
+    sum += x;
+  }
+  return (10 - (sum % 10)) % 10 === d[9];
+}
 export type CampaignExtView = {
   pda: string;
   closed: boolean;
@@ -164,6 +204,8 @@ export type InvoiceView = {
   note?: AuditNote;
   /** The charity withdrew it before any signer acted (signed memo). */
   withdrawn?: { at: number; reason: string; tx: string };
+  /** v6: delivery confirmations by desk-verified witnesses (on chain). */
+  deliveries?: DeliveryView[];
 };
 export type AuditNote = {
   score: number; hold: boolean; verdict: string; reasons: string[]; mode: "claude" | "gemini" | "rules"; at: number; tx?: string;
@@ -177,6 +219,8 @@ export type ChainState = {
   invoices: InvoiceView[];
   badges: BadgeView[];
   proposals?: ProposalView[];
+  /** v6 registries (independent signers, suppliers, delivery witnesses). */
+  registry?: Registry;
   /** Campaigns opened by the campaign agent (presentation data, off chain). */
   extra: import("./catalog").CampaignMeta[];
   fetchedAt: number;
@@ -186,6 +230,12 @@ export function badgePda(owner: PublicKey, category: number) {
   return PublicKey.findProgramAddressSync([Buffer.from("badge"), owner.toBuffer(), Buffer.from([category])], PROGRAM_ID)[0];
 }
 
+/** Under the new rules the independent signer must be among the approvals. */
+export function independentApproved(c: CampaignView, inv: InvoiceView) {
+  if (!c.rules) return true;
+  const i = c.signers.indexOf(c.rules.independent);
+  return c.rules.accepted && i >= 0 && inv.approvals.includes(i);
+}
 export function requiredApprovals(c: CampaignView, inv: InvoiceView) {
   return inv.aiHeld || timedOut(c, inv) ? c.signers.length : c.threshold;
 }

@@ -1,6 +1,7 @@
 import { STEPS, demoState, resetDemo, runStep, type Step } from "@/lib/demo";
 import { programError } from "@/lib/errors";
 import { limited } from "@/lib/ratelimit";
+import { SCHEMAS, body } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const rl = limited(req, "demo", 12, 60);
   if (rl) return rl;
-  const { step } = (await req.json()) as { step: Step | "reset" };
+  const b = await body(req, SCHEMAS.demo);
+  if (b instanceof Response) return b;
+  const { step } = b as { step: Step | "reset" };
   if (step === "reset") {
     resetDemo();
     return Response.json({ ok: true });

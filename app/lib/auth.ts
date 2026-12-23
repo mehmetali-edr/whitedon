@@ -101,7 +101,9 @@ export async function rolesOf(address: string | null): Promise<Roles> {
   const myOrgs = new Set(Object.values(orgs).filter((o) => o.status === "verified" && o.wallet === address).map((o) => o.name));
   const charity = state.campaigns.filter((c) => c.authority === address || (metaById(c.id) && myOrgs.has(metaById(c.id)!.org))).map((c) => c.id);
   const signer = state.campaigns.filter((c) => c.signers.includes(address)).map((c) => c.id);
-  return { charity, signer, desk: address === CHAIN.auditor };
+  // The verification desk is the on-chain Config admin: its own key, separate from the AI Auditor
+  // and never held by this server.
+  return { charity, signer, desk: address === (state.registry?.desk ?? CHAIN.desk) };
 }
 
 type Need = { kind: "charity" | "signer"; campaign: number } | { kind: "desk" } | { kind: "any-charity" };

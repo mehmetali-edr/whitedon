@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { PublicKey } from "@solana/web3.js";
 import { limited } from "@/lib/ratelimit";
 import { alternatives, checkPledge, markShipped, pledge, readInkind, receive, redirectSurplus } from "@/lib/inkind";
+import { SCHEMAS, body } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 const validAddr = (a: unknown): a is string => {
@@ -24,7 +25,8 @@ export async function GET(req: Request) {
 const strip = <T extends { donor: string }>({ donor, ...rest }: T) => ({ ...rest, donorTag: tag(donor), mine: true });
 
 export async function POST(req: Request) {
-  const b = await req.json().catch(() => ({}));
+  const b = await body(req, SCHEMAS.inkind);
+  if (b instanceof Response) return b;
   if (b.action !== "check") {
     const rl = limited(req, "inkind", 30, 60);
     if (rl) return rl;

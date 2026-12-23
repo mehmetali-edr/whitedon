@@ -1,8 +1,14 @@
 import { planDonation } from "@/lib/assistant";
 import { getState } from "@/lib/server";
+import { limited } from "@/lib/ratelimit";
+import { SCHEMAS, body } from "@/lib/validate";
 
 export async function POST(req: Request) {
-  const { text, lang } = (await req.json()) as { text?: string; lang?: string };
+  const rl = limited(req, "assistant", 20, 60);
+  if (rl) return rl;
+  const b = await body(req, SCHEMAS.assistant);
+  if (b instanceof Response) return b;
+  const { text, lang } = b as { text?: string; lang?: string };
   const l = lang === "tr" ? "tr" : "en";
   if (!text || !text.trim())
     return Response.json({ error: l === "tr" ? "Neyi desteklemek istediğini yaz." : "Tell me what you would like to support." }, { status: 400 });

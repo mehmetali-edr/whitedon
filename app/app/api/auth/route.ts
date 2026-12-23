@@ -2,6 +2,7 @@
 // challenge {address} → the message to sign; verify {message, signature} → session cookie; logout.
 import { challenge, rolesOf, sessionAddress, signIn, signOutCookie, validAddress } from "@/lib/auth";
 import { limited } from "@/lib/ratelimit";
+import { SCHEMAS, body } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const rl = limited(req, "auth", 30, 60);
   if (rl) return rl;
-  const b = (await req.json().catch(() => ({}))) as Record<string, string>;
+  const parsed = await body(req, SCHEMAS.auth);
+  if (parsed instanceof Response) return parsed;
+  const b = parsed as Record<string, string>;
   try {
     switch (b.action) {
       case "challenge":

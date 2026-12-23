@@ -11,11 +11,14 @@ import { listMetas } from "@/lib/invoiceMeta";
 import { listEvidence } from "@/lib/evidence";
 import { limited } from "@/lib/ratelimit";
 import { validAddress } from "@/lib/auth";
+import { SCHEMAS, body } from "@/lib/validate";
 
 export async function POST(req: Request) {
   const rl = limited(req, "sign", 30, 60);
   if (rl) return rl;
-  const { invoice, signer, action } = (await req.json().catch(() => ({}))) as { invoice?: string; signer?: unknown; action?: string };
+  const b = await body(req, SCHEMAS.sign);
+  if (b instanceof Response) return b;
+  const { invoice, signer, action } = b as { invoice?: string; signer?: unknown; action?: string };
   if (typeof signer !== "string" || !validAddress(signer))
     return Response.json({ error: "Signers sign in their own wallet now. Connect it (or a sandbox signer) and try again." }, { status: 400 });
   if (action !== "approve" && action !== "veto") return Response.json({ error: "Unknown action" }, { status: 400 });

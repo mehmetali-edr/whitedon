@@ -8,14 +8,15 @@ import { BaseMessageSignerWalletAdapter, WalletName, WalletNotReadyError, Wallet
 import { Keypair, PublicKey, Transaction, VersionedTransaction, type TransactionVersion } from "@solana/web3.js";
 import { ed25519 } from "@noble/curves/ed25519.js";
 
-export const ROLES = ["charity", "signer0", "signer1", "signer2", "supplier", "donor"] as const;
+export const ROLES = ["charity", "signer0", "signer1", "signer2", "supplier", "witness", "donor"] as const;
 export type Role = (typeof ROLES)[number];
 export const ROLE_LABEL: Record<Role, string> = {
   charity: "Charity",
   signer0: "Signer 1 · Field coordinator",
   signer1: "Signer 2 · Finance auditor",
-  signer2: "Signer 3 · Community rep",
+  signer2: "Signer 3 · Independent accountant",
   supplier: "Supplier",
+  witness: "Delivery witness · village headman",
   donor: "Donor",
 };
 export type Box = {
@@ -26,7 +27,8 @@ export type Box = {
   steps: { label: string; tx?: string }[];
 };
 
-const KEY = "whitedon-sandbox-v1";
+// v2: seven roles and the new rules (independent signer, verified supplier, delivery witness)
+const KEY = "whitedon-sandbox-v2";
 export const loadBox = (): Box | null => {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? "null");

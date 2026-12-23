@@ -4,8 +4,11 @@
 // sha256 of the record. Until approved, the charity's campaigns take no donations.
 import cfg from "./chain-config.json";
 
-/** On devnet the desk key is held by the server (like the signer keys), so anyone can try the role. */
-export const DESK = cfg.auditor;
+/** The verification desk's own key (the on-chain Config admin). It is not the AI Auditor's key and
+ *  the server never holds it: the desk signs every approval in its own wallet. */
+export const DESK = cfg.desk;
+/** The sandbox test registrar (server-held, devnet only): what it verifies is labelled a test entry. */
+export const SANDBOX_DESK = cfg.sandboxDesk;
 
 export type OrgRecord = {
   name: string;
