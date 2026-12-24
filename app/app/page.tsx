@@ -167,7 +167,7 @@ export default function Home() {
         {!state && <div className="note">Loading the ledger…</div>}
       </div>
       </div>
-      <ActivityFeed />
+      <ActivityFeed hideSandbox />
     </div>
   );
 }

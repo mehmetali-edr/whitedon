@@ -130,7 +130,7 @@ export async function track(ref: string): Promise<Track | null> {
       if (inv.approvals.length)
         steps.push({
           kind: "approved",
-          title: `${inv.approvals.length} of ${requiredApprovals(c, inv)} signatures`,
+          title: inv.approvals.length >= requiredApprovals(c, inv) ? `${inv.approvals.length} signatures (${requiredApprovals(c, inv)} needed)` : `${inv.approvals.length} of ${requiredApprovals(c, inv)} signatures`,
           who: inv.approvals.map((i) => SIGNER_ROLES[i]?.toLowerCase() ?? `signer ${i + 1}`).join(", "),
           addr: inv.pda,
           tone: "ok",

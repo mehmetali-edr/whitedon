@@ -41,7 +41,7 @@ export function Manifesto() {
 }
 
 /** Third column on wide screens: the latest on-chain events as a timeline. */
-export function ActivityFeed() {
+export function ActivityFeed({ hideSandbox = false }: { hideSandbox?: boolean } = {}) {
   const { state } = useChain();
   // re-render every second so "12s ago" keeps ticking
   const [now, setNow] = useState(() => Date.now() / 1000);
@@ -53,8 +53,8 @@ export function ActivityFeed() {
   const seen = useRef<Set<string> | null>(null);
   const items = state
     ? [
-        ...state.donations.slice(0, 14).map((d) => ({ id: d.pda, t: d.time, k: d.kindId > 0 ? "zakat" : "in", title: d.kindId > 0 ? `${usd(d.amount)} ${(KIND_LABEL[d.kindId]?.en ?? "faith gift").toLowerCase()}` : `${usd(d.amount)} donated`, sub: campaignName(d.campaign), who: short(d.donor) })),
-        ...state.invoices.slice(0, 10).map((i) => ({
+        ...state.donations.filter((d) => !hideSandbox || d.campaign < 1_000_000_000).slice(0, 14).map((d) => ({ id: d.pda, t: d.time, k: d.kindId > 0 ? "zakat" : "in", title: d.kindId > 0 ? `${usd(d.amount)} ${(KIND_LABEL[d.kindId]?.en ?? "faith gift").toLowerCase()}` : `${usd(d.amount)} donated`, sub: campaignName(d.campaign), who: short(d.donor) })),
+        ...state.invoices.filter((i) => !hideSandbox || i.campaign < 1_000_000_000).slice(0, 10).map((i) => ({
           id: i.pda + i.status + i.approvals.length,
           t: i.time,
           k: i.status === "paid" ? "paid" : i.status === "vetoed" ? "veto" : i.aiHeld ? "held" : "pending",

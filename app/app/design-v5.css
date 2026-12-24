@@ -133,3 +133,6 @@ h1 em, h2 em { font-style: italic; color: var(--brand); }
 @media (max-width: 520px) { .rp-steps { grid-template-columns: 1fr; } }
 .row-hot { outline: 2px solid var(--gold-2, #d89a4e); outline-offset: 4px; border-radius: 12px; }
 @media (max-width: 520px) { .rp-steps li { grid-template-columns: 32px 1fr; column-gap: 12px; padding: 12px; } .rp-steps li > :not(.rp-ico) { grid-column: 2; } .rp-ico { grid-row: 1 / span 4; } }
+
+/* the auditor badge sits top right: keep the headline below it until the hero is wide enough */
+@media (min-width: 821px) and (max-width: 1500px) { .cine { padding-top: 128px; } }
