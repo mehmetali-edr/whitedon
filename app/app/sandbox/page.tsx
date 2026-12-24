@@ -48,6 +48,11 @@ export default function Sandbox() {
   };
 
   const camp = box?.campaignId ? state?.campaigns.find((c) => c.id === box.campaignId) : undefined;
+  // /sandbox#cheat (from "Try to cheat it" on the home page): point at step 3.5 once it can be tried.
+  const [cheatMode, setCheatMode] = useState(false);
+  useEffect(() => { if (window.location.hash === "#cheat") setCheatMode(true); }, []);
+  const cheatReady = !!camp && camp.raised > 0;
+  useEffect(() => { if (cheatMode) document.getElementById(cheatReady ? "cheat" : "sandbox-steps")?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [cheatMode, cheatReady, !!box]);
   const inv = box?.invoice ? state?.invoices.find((i) => i.pda === box.invoice) : undefined;
   useEffect(() => {
     if (box && inv?.status === "paid") tokenBalanceOf(connection, pub(box, "supplier")).then(setSupplierBal);
@@ -237,13 +242,15 @@ export default function Sandbox() {
           <h2 style={{ fontSize: 20 }}>Start a sandbox</h2>
           <p className="note">Takes a few seconds: seven keys are made here, and WhiteDon funds them with devnet SOL (for fees) and test dollars. No real money, and nothing to install.</p>
           <button className="btn" onClick={start} disabled={!!busy}>{busy === "start" ? "Making keys and funding them…" : "Make my seven test keys"}</button>
+          {cheatMode && <div className="note">You came to try to cheat. Make the keys first; the steps then lead you to it.</div>}
           {err && <div className="verdict hold">{err}</div>}
         </div>
       ) : (
         <div className="c-grid" style={{ marginTop: 0 }}>
           <div className="grid" style={{ gap: 16, alignContent: "start" }}>
             <div className="card pad grid" style={{ gap: 12 }}>
-              <h2 style={{ fontSize: 20 }}>The story, one signature at a time</h2>
+              <h2 id="sandbox-steps" style={{ fontSize: 20 }}>The story, one signature at a time</h2>
+              {cheatMode && !cheatReady && <div className="verdict wait">To try to cheat, first press steps 0, 1 and 2 below (about 30 seconds): they verify the roles, open a campaign and give it a test gift. Then press <b>Try it</b> at step 3.5.</div>}
               <Row n={0} done={regDone} title="Independent accountant, supplier and witness get verified" who="Each applies with its own key; the sandbox test registrar verifies">
                 <button className="btn sm" onClick={registry} disabled={!!busy || regDone}>{busy === "registry" ? "Signing…" : "Apply and verify"}</button>
               </Row>
@@ -262,7 +269,7 @@ export default function Sandbox() {
                 <button className="btn sm" onClick={invoice} disabled={!!busy || !camp || camp.raised === 0 || !!box.invoice}>{busy === "invoice" ? "Signing…" : "Post invoice"}</button>
               </Row>
               {inv && <div className="note" style={{ paddingLeft: 4 }}>Invoice to <PayeeLabel payee={inv.payee} reg={reg} /></div>}
-              <Row n={3.5} done={box.steps.some((s) => s.label.startsWith("Charity tried"))} title="Try to cheat: the charity invoices its own wallet" who="Charity key">
+              <Row id="cheat" hot={cheatMode && cheatReady} n={3.5} done={box.steps.some((s) => s.label.startsWith("Charity tried"))} title="Try to cheat: the charity invoices its own wallet" who="Charity key">
                 <button className="btn danger sm" onClick={cheat} disabled={!!busy || !camp || camp.raised === 0}>{busy === "cheat" ? "Trying…" : "Try it"}</button>
               </Row>
               <Row n={4} done={inv?.status !== undefined && inv.status !== "pending"} title={inv?.aiHeld ? "Signers decide: held, so all three must approve" : "Signers decide: 2 of 3, and the independent accountant must be one of them"} who="Each signer's own key">
@@ -348,9 +355,9 @@ export default function Sandbox() {
   );
 }
 
-function Row({ n, done, title, who, children }: { n: number | string; done: boolean; title: string; who: string; children: React.ReactNode }) {
+function Row({ id, hot, n, done, title, who, children }: { id?: string; hot?: boolean; n: number | string; done: boolean; title: string; who: string; children: React.ReactNode }) {
   return (
-    <div className="li" style={{ alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+    <div id={id} className={`li${hot ? " row-hot" : ""}`} style={{ alignItems: "center", flexWrap: "wrap", gap: 10 }}>
       <div style={{ flex: "1 1 260px" }}>
         <b>{done ? "✓" : n + "."} {title}</b>
         <div className="note">Signed by: {who}</div>

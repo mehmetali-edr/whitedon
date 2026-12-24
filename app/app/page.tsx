@@ -10,6 +10,7 @@ import { ActivityFeed, CountUp, LiveTicker, money } from "@/components/Motion";
 import DisasterAlerts, { useDisasters } from "@/components/DisasterAlerts";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { CatGlyph } from "@/components/Glyph";
+import ReceiptPath from "@/components/ReceiptPath";
 
 /** Role-sandbox campaigns (ids from 1e9) are test runs: they stay off the public home page. */
 const isPublic = (id: number) => id < 1_000_000_000;
@@ -58,14 +59,11 @@ export default function Home() {
           <svg className="cine-spark" viewBox="0 0 60 22" aria-hidden><polyline points="0,16 8,14 14,17 20,9 26,13 32,6 38,12 44,4 50,10 60,8" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
         </Link>
         <div className="cine-copy">
-          <h1>Give once. Watch it <em>arrive.</em></h1>
-          <p>
-            Donations wait in an on-chain vault on Solana. Suppliers are paid only after an AI Auditor checks the invoice and
-            independent signers approve it. Every step is public.
-          </p>
+          <h1>Trust, <em>with receipts.</em></h1>
+          <p>See the invoice, who approved it and who received the goods.</p>
           <div className="row wrap" style={{ gap: 14 }}>
             <Link href={`/campaign/${urgent.slug}`} className="btn gold"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden><path d="M12 20.5s-7.5-4.6-9.2-9.6C1.6 7.3 4 4 7.4 4c2 0 3.5 1.1 4.6 2.7C13.1 5.1 14.6 4 16.6 4 20 4 22.4 7.3 21.2 10.9 19.5 15.9 12 20.5 12 20.5Z" /></svg> Donate now</Link>
-            <Link href="/try" className="btn outline"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden><path d="M7 4.5v15l12-7.5Z" /></svg> Try it in 60 seconds</Link>
+            <Link href="/sandbox#cheat" className="btn outline"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z" /></svg> Try to cheat it</Link>
           </div>
           <div className="cine-stats">
             <span><b>{state ? <CountUp value={totals.raised} format={money} /> : "—"}</b> raised</span>
@@ -106,6 +104,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+      <ReceiptPath state={state} />
       <DisasterAlerts />
 
       {publicKey && (

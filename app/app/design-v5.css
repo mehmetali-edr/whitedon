@@ -119,3 +119,17 @@ h1 em, h2 em { font-style: italic; color: var(--brand); }
 .glyph { display: inline-block; vertical-align: -0.17em; flex: none; }
 .chip .glyph, .btn .glyph { vertical-align: -0.2em; }
 .track-dot .glyph, .disaster-ico .glyph, .bell .glyph { vertical-align: middle; }
+
+/* "One gift, with its receipts" card under the home hero */
+.receipt-path { display: grid; gap: 14px; margin-top: 18px; }
+.rp-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; counter-reset: rp; }
+.rp-steps li { position: relative; display: grid; gap: 4px; align-content: start; padding: 14px; border-radius: 16px; background: var(--surface-2, rgba(0,0,0,0.03)); border: 1px solid var(--line, rgba(0,0,0,0.07)); min-width: 0; }
+.rp-steps li b { font-size: 15px; overflow-wrap: anywhere; }
+.rp-steps li .note { overflow-wrap: anywhere; }
+.rp-steps li:not(:last-child)::after { content: ""; position: absolute; right: -10px; top: 30px; width: 8px; height: 2px; background: var(--gold-2, #d89a4e); }
+.rp-ico { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--gold-2, #c9853a); background: rgba(216, 154, 78, 0.14); }
+.rp-label { font-size: 12.5px; font-weight: 700; color: var(--muted, #8a7568); }
+@media (max-width: 900px) { .rp-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-steps li::after { display: none; } }
+@media (max-width: 520px) { .rp-steps { grid-template-columns: 1fr; } }
+.row-hot { outline: 2px solid var(--gold-2, #d89a4e); outline-offset: 4px; border-radius: 12px; }
+@media (max-width: 520px) { .rp-steps li { grid-template-columns: 32px 1fr; column-gap: 12px; padding: 12px; } .rp-steps li > :not(.rp-ico) { grid-column: 2; } .rp-ico { grid-row: 1 / span 4; } }
