@@ -56,7 +56,7 @@ export default function DonationAssistant() {
       const r = await fetch("/api/assistant", { method: "POST", body: JSON.stringify({ text, lang: l }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
-      say({ role: "bot", text: j.reply, plan: j.allocations, mode: j.mode });
+      say({ role: "bot", text: j.reply, plan: j.allocations?.length ? j.allocations : undefined, mode: j.mode });
     } catch (e) {
       say({ role: "bot", text: (e as Error).message || "Something went wrong.", error: true });
     } finally {
@@ -131,7 +131,7 @@ export default function DonationAssistant() {
                 {m.role === "bot" && m.faucet && (
                   <button className="btn sm" style={{ marginTop: 8 }} disabled={busy} onClick={topUp}>{t.faucetBtn}</button>
                 )}
-                {m.role === "bot" && m.plan && (
+                {m.role === "bot" && !!m.plan?.length && (
                   <div className="plan">
                     {m.plan.map((a) => {
                       const meta = metaById(a.campaignId);

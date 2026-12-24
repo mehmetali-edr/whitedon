@@ -8,9 +8,15 @@ import { z } from "zod";
 import { CAMPAIGNS, CATEGORIES } from "./catalog";
 import { usd, type ChainState } from "./chain";
 import { geminiJson, hasGemini } from "./gemini";
+import { chatKind, chatReply, detectIntent, replyLang } from "./assistantIntent";
 
 export type Allocation = { campaignId: number; amount: number; reason: string };
-export type Plan = { reply: string; budget: number; allocations: Allocation[]; mode: "claude" | "gemini" | "rules" };
+export type Plan = { reply: string; budget: number; allocations: Allocation[]; mode: "claude" | "gemini" | "rules"; intent: "donate" | "chat" };
+
+/** A conversational answer: no budget and no split, so the widget shows no donate button. */
+export function chatPlan(text: string, lang: "en" | "tr", mode: Plan["mode"] = "rules", reply?: string): Plan {
+  return { reply: reply || chatReply(text, lang), budget: 0, allocations: [], mode, intent: "chat" };
+}
 
 const KEYWORDS: [RegExp, number][] = [
   [/quake|earthquake|disaster|flood|emergency|relief|homeless|tent|deprem|afet|sel\b|çadır|evsiz/i, 0],
@@ -36,6 +42,7 @@ function parseBudget(text: string) {
 }
 
 export function rulePlan(text: string, state: ChainState | null, lang: "en" | "tr" = "en"): Plan {
+  if (detectIntent(text) === "chat") return chatPlan(text, lang);
   const tr = lang === "tr";
   const budget = Math.round(Math.min(10000, parseBudget(text) ?? 50));
   const cats = KEYWORDS.filter(([re]) => re.test(text)).map(([, c]) => c);
@@ -67,23 +74,29 @@ export function rulePlan(text: string, state: ChainState | null, lang: "en" | "t
     budget,
     allocations,
     mode: "rules",
+    intent: "donate",
     reply: tr ? `${usd(budget)} için ${allocations.length} kampanyaya bir dağılım önerdim. İstediğin tutarı değiştir, sonra cüzdanında tek seferde onayla.` : `Here is a split of ${usd(budget)} across ${allocations.length} campaign${allocations.length > 1 ? "s" : ""}. Adjust any amount, then approve once in your wallet.`,
   };
 }
 
 const PlanSchema = z.object({
+  intent: z.enum(["donate", "chat"]).describe("donate only if the donor asks to give, names a budget or a cause. Thanks, greetings, small talk and questions are chat."),
   reply: z.string().describe("Two short sentences to the donor, warm and concrete."),
   budget_usd: z.number(),
-  allocations: z.array(z.object({ campaign_id: z.number().int(), amount_usd: z.number(), reason: z.string() })),
+  allocations: z.array(z.object({ campaign_id: z.number().int(), amount_usd: z.number(), reason: z.string() })).describe("Empty when intent is chat."),
 });
 
 const SYSTEM = `You are WhiteDon's donation assistant. You help a donor split a gift across verified campaigns on WhiteDon.
-Only suggest campaigns from the list you are given. Never exceed the donor's budget; whole dollars, at least $5 each. If no budget is stated, suggest $50.
+Only suggest campaigns from the list you are given. Never exceed the donor's budget; whole dollars, at least $5 each. If the donor wants to give but states no budget, suggest $50.
+Not every message is a donation request. Thanks, greetings, small talk and questions about WhiteDon get intent "chat", a short answer and NO allocations. Never invent a donation the donor did not ask for.
+How WhiteDon works, for questions: a gift waits in an on-chain vault, never in the charity's account, and is paid to a registered supplier only after an independent signer approves the invoice; every step is on Track a donation.
 Prefer urgent campaigns and campaigns far from their goal when the donor's wish is broad. Explain each pick in one short line with a number.
 You only suggest; the donor confirms in their own wallet. Do not give religious, legal, tax or financial advice.`;
 
-export async function planDonation(text: string, state: ChainState | null, lang: "en" | "tr" = "en"): Promise<Plan> {
+export async function planDonation(text: string, state: ChainState | null, pageLang: "en" | "tr" = "en"): Promise<Plan> {
+  const lang = replyLang(text, pageLang);
   const fallback = rulePlan(text, state, lang);
+  if (fallback.intent === "chat" && ["thanks", "greeting"].includes(chatKind(text))) return fallback;
   if (!process.env.ANTHROPIC_API_KEY && !hasGemini()) return fallback;
   try {
     const list = CAMPAIGNS.map((m) => {
@@ -106,13 +119,15 @@ export async function planDonation(text: string, state: ChainState | null, lang:
       p = res.stop_reason === "refusal" ? null : res.parsed_output;
     }
     if (!p) return fallback;
+    const mode = hasGemini() ? "gemini" : "claude";
+    if (p.intent === "chat") return chatPlan(text, lang, mode, p.reply.trim());
     const budget = Math.min(10000, p.budget_usd > 0 ? p.budget_usd : fallback.budget);
     const allocations = p.allocations
       .filter((a) => CAMPAIGNS.some((m) => m.id === a.campaign_id) && a.amount_usd >= 1)
       .map((a) => ({ campaignId: a.campaign_id, amount: Math.round(a.amount_usd), reason: a.reason }));
     const sum = allocations.reduce((s, a) => s + a.amount, 0);
     if (!allocations.length || sum > budget + 1) return fallback;
-    return { reply: p.reply, budget, allocations, mode: hasGemini() ? "gemini" : "claude" };
+    return { reply: p.reply, budget, allocations, mode, intent: "donate" };
   } catch (e) {
     console.warn("[assistant] Claude unavailable, using rules:", (e as Error).message);
     return fallback;
