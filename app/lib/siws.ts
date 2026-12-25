@@ -42,8 +42,10 @@ export type Roles = {
   charity: number[];
   /** Campaign ids where this wallet is one of the signers on chain. */
   signer: number[];
+  /** Organizations the desk verified for this wallet (samples do not count). They may open campaigns. */
+  orgs: string[];
   /** The verification desk's wallet. */
   desk: boolean;
 };
-export const NO_ROLES: Roles = { charity: [], signer: [], desk: false };
-export const hasAnyRole = (r: Roles) => r.charity.length > 0 || r.signer.length > 0 || r.desk;
+export const NO_ROLES: Roles = { charity: [], signer: [], orgs: [], desk: false };
+export const hasAnyRole = (r: Roles) => r.charity.length > 0 || r.signer.length > 0 || r.orgs.length > 0 || r.desk;

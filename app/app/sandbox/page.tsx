@@ -7,33 +7,24 @@
 // is signed here by the key of the role that acts, so a wrong role simply cannot sign.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AnchorProvider, BN } from "@anchor-lang/core";
-import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
-import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { Transaction, type Keypair } from "@solana/web3.js";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { CHAIN, MINT, campaignPda, cleanName, confirmTx, explorer, getProgram, invoicePda, ruleAccounts, short, toUnits, usd, vknFrom } from "@/lib/chain";
-import { acceptSeatIx, adoptRulesIx, confirmDeliveryIx, sha256 } from "@/lib/v6";
-import { independentPda, supplierPda, witnessPda } from "@/lib/chain";
+import { campaignPda, cleanName, explorer, invoicePda, ruleAccounts, short, toUnits, usd } from "@/lib/chain";
+import { confirmDeliveryIx, sha256 } from "@/lib/v6";
+import { GIFT, giveTestGift, makeBox, openTestCampaign, post, programOf, sendAs, step, tryToCheat, verifyRoles } from "@/lib/sandboxRun";
+import CheatRun from "@/components/CheatRun";
 import { IndependentPanel, PayeeLabel, Deliveries, RulesBadge } from "@/components/Rules";
 import { RegChip } from "@/components/Registry";
 import { sha256Hex } from "@/lib/memo";
 import { sampleInvoicePdf } from "@/lib/sampleInvoice";
 import { SAMPLE_PHOTO } from "@/lib/samples";
-import { buildDonateTx } from "@/lib/donateTx";
 import { tokenBalanceOf } from "@/lib/tokenBalance";
 import { refreshChain, useChain } from "@/lib/useChain";
 import { useSession } from "@/lib/useSession";
 import { programError } from "@/lib/errors";
-import { ROLES, ROLE_LABEL, SandboxWalletName, kp, loadBox, newBox, pub, saveBox, signWith, type Box, type Role } from "@/lib/sandbox";
+import { ROLES, ROLE_LABEL, SandboxWalletName, kp, loadBox, pub, saveBox, type Box, type Role } from "@/lib/sandbox";
 
 const LINE = { qty: 6, item: "Hygiene kit", unit: 18 };
-const GIFT = 120;
-
-async function post<T>(body: unknown): Promise<T> {
-  const j = await fetch("/api/sandbox", { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
-  if (j.error) throw new Error(j.error);
-  return j as T;
-}
 
 export default function Sandbox() {
   const { connection } = useConnection();
@@ -51,11 +42,6 @@ export default function Sandbox() {
   };
 
   const camp = box?.campaignId ? state?.campaigns.find((c) => c.id === box.campaignId) : undefined;
-  // /sandbox#cheat (from "Try to cheat it" on the home page): point at step 3.5 once it can be tried.
-  const [cheatMode, setCheatMode] = useState(false);
-  useEffect(() => { if (window.location.hash === "#cheat") setCheatMode(true); }, []);
-  const cheatReady = !!camp && camp.raised > 0;
-  useEffect(() => { if (cheatMode) document.getElementById(cheatReady ? "cheat" : "sandbox-steps")?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [cheatMode, cheatReady, !!box]);
   const inv = box?.invoice ? state?.invoices.find((i) => i.pda === box.invoice) : undefined;
   useEffect(() => {
     if (box && inv?.status === "paid") tokenBalanceOf(connection, pub(box, "supplier")).then(setSupplierBal);
@@ -74,83 +60,24 @@ export default function Sandbox() {
       setBusy(null);
     }
   }
-  /** Signs with one role's key and sends. */
-  async function send(tx: Transaction, k: Keypair) {
-    tx.feePayer = k.publicKey;
-    tx.recentBlockhash = (await connection.getLatestBlockhash("confirmed")).blockhash;
-    signWith(tx, k);
-    const sig = await connection.sendRawTransaction(tx.serialize());
-    await confirmTx(connection, sig);
-    return sig;
-  }
-  const programFor = (k: Keypair) =>
-    getProgram(new AnchorProvider(connection, { publicKey: k.publicKey, signTransaction: async (t) => signWith(t, k), signAllTransactions: async (ts) => ts.map((t) => signWith(t, k)) }, {}));
-  const step = (b: Box, label: string, tx?: string): Box => ({ ...b, steps: [...b.steps, { label, tx }] });
+  const send = (tx: Transaction, k: Keypair) => sendAs(connection, tx, k);
+  const programFor = (k: Keypair) => programOf(connection, k);
 
   async function start() {
     setBusy("start");
     setErr("");
-    const b = newBox();
     try {
-      const addresses = Object.fromEntries(ROLES.map((r) => [r, pub(b, r).toBase58()]));
-      const { sig } = await post<{ sig: string }>({ action: "fund", addresses });
-      save(step(b, "WhiteDon sent a little devnet SOL to each of the seven roles and 300 test dollars to the donor", sig));
+      save(await makeBox());
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       setBusy(null);
     }
   }
-
-  const registry = () =>
-    run("registry", async (b) => {
-      const tag = (k: Keypair) => short(k.publicKey.toBase58()); // each party's own address
-      const ind = kp(b, "signer2"), sup = kp(b, "supplier"), wit = kp(b, "witness");
-      const reg = state?.registry;
-      let next = b;
-      if (!reg?.independents.some((x) => x.wallet === ind.publicKey.toBase58())) {
-        const ix = await programFor(ind).methods.applyIndependent(`Sandbox accountant ${tag(ind)}`, "Independent signer, test role", "No firm, test data", "TEST-0001").accounts({ wallet: ind.publicKey, independent: independentPda(ind.publicKey) }).instruction();
-        next = step(next, "Independent signer applied to the registry with their own key", await send(new Transaction().add(ix), ind));
-      }
-      if (!reg?.suppliers.some((x) => x.wallet === sup.publicKey.toBase58())) {
-        const nine = String(100000000 + Math.floor(Math.random() * 899999999));
-        const ix = await programFor(sup).methods.applySupplier(`Sandbox supplier ${tag(sup)}`, [...new TextEncoder().encode(vknFrom(nine))], "Kestovar (fictional)").accounts({ wallet: sup.publicKey, supplier: supplierPda(sup.publicKey) }).instruction();
-        next = step(next, "Supplier applied with a made-up name and a made-up tax number that passes the format check", await send(new Transaction().add(ix), sup));
-      }
-      if (!reg?.witnesses.some((x) => x.wallet === wit.publicKey.toBase58())) {
-        const ix = await programFor(wit).methods.applyWitness(`Sandbox headman ${tag(wit)}`, "Sample distribution point", "Kestovar (fictional)").accounts({ wallet: wit.publicKey, witness: witnessPda(wit.publicKey) }).instruction();
-        next = step(next, "Delivery witness applied: a title and an institution, no ID number", await send(new Transaction().add(ix), wit));
-      }
-      const { sig } = await post<{ sig: string }>({ action: "verify", addresses: { signer2: ind.publicKey.toBase58(), supplier: sup.publicKey.toBase58(), witness: wit.publicKey.toBase58() } });
-      return step(next, "The sandbox test registrar verified all three (marked as sandbox entries on chain; real entries need the verification desk's own key)", sig);
-    });
-
-  const createCampaign = () =>
-    run("campaign", async (b) => {
-      const charity = kp(b, "charity");
-      const id = 1_000_000_000 + Math.floor(Math.random() * 1_000_000_000);
-      const p = programFor(charity);
-      const camp = campaignPda(id);
-      const ix = await p
-        .methods.createCampaign(new BN(id), 0, false, toUnits(500), `Sandbox · winter kits ${short(charity.publicKey.toBase58())}`, (["signer0", "signer1", "signer2"] as Role[]).map((r) => pub(b, r)), 2, new PublicKey(CHAIN.auditor))
-        .accounts({ authority: charity.publicKey, mint: MINT, tokenProgram: TOKEN_PROGRAM_ID })
-        .instruction();
-      // the new rules go on in the same transaction, before any gift can arrive
-      const rules = await adoptRulesIx(connection, charity.publicKey, camp, pub(b, "signer2"));
-      const sig = await send(new Transaction().add(ix, rules), charity);
-      let next = step({ ...b, campaignId: id }, `Charity opened sandbox campaign #${id} on the new rules: 2 of 3 signers, and the independent signer must be one of them`, sig);
-      const ind = kp(b, "signer2");
-      next = step(next, "The independent signer accepted the seat in their own wallet", await send(new Transaction().add(await acceptSeatIx(connection, ind.publicKey, camp)), ind));
-      return next;
-    });
-
-  const donate = () =>
-    run("donate", async (b) => {
-      const donor = kp(b, "donor");
-      const tx = await buildDonateTx(connection, donor.publicKey, [{ campaignId: b.campaignId!, amount: GIFT }]);
-      const sig = await send(tx, donor);
-      return step(b, `Donor gave ${usd(GIFT)}; it sits in the campaign's vault, which no person controls`, sig);
-    });
+  const registry = () => run("registry", (b) => verifyRoles(connection, b));
+  const createCampaign = () => run("campaign", (b) => openTestCampaign(connection, b));
+  const donate = () => run("donate", (b) => giveTestGift(connection, b));
+  const cheat = () => run("cheat", async (b) => (await tryToCheat(connection, b)).box);
 
   const invoice = () =>
     run("invoice", async (b) => {
@@ -174,25 +101,6 @@ export default function Sandbox() {
       const { note } = await post<{ note: { score: number; hold: boolean; verdict: string; tx?: string } | null }>({ action: "audit", invoice: pda.toBase58() });
       if (note) next = step(next, `AI Auditor: ${note.verdict} (risk ${note.score}/100${note.hold ? ", held: every signer must approve" : ""})`, note.tx);
       return next;
-    });
-
-  /** Shows the program refusing to pay the charity itself. No file here: 32 random bytes stand in for the hash, since the attempt is refused. */
-  const cheat = () =>
-    run("cheat", async (b) => {
-      const charity = kp(b, "charity");
-      const camp = campaignPda(b.campaignId!);
-      const hash = crypto.getRandomValues(new Uint8Array(32));
-      const ix = await programFor(charity)
-        .methods.submitInvoice([...hash], toUnits(100), charity.publicKey, "Consulting fee", "sandbox:cheat")
-        .accounts({ authority: charity.publicKey, campaign: camp, invoice: invoicePda(camp, hash) })
-        .remainingAccounts(ruleAccounts(camp, charity.publicKey))
-        .instruction();
-      try {
-        await send(new Transaction().add(ix), charity);
-      } catch (e) {
-        return step(b, `Charity tried to invoice its own wallet: refused by the program (${programError(e)})`);
-      }
-      throw new Error("The program accepted it, which it should not.");
     });
 
   const [photo, setPhoto] = useState<File | null>(null);
@@ -246,20 +154,21 @@ export default function Sandbox() {
         </div>
       </div>
 
+      <CheatRun box={box} save={save} locked={!!busy} setLocked={(on) => setBusy(on ? "auto" : null)} />
+
+      <h2 className="section-title" id="sandbox-steps" style={{ fontSize: 24, display: "block" }}>Or play it step by step</h2>
       {!box ? (
         <div className="card pad grid" style={{ gap: 12, maxWidth: 640 }}>
           <h2 style={{ fontSize: 20 }}>Start a sandbox</h2>
           <p className="note">Takes a few seconds: seven keys are made here, and WhiteDon funds them with devnet SOL (for fees) and test dollars. No real money, and nothing to install.</p>
           <button className="btn" onClick={start} disabled={!!busy}>{busy === "start" ? "Making keys and funding them…" : "Make my seven test keys"}</button>
-          {cheatMode && <div className="note">You came to try to cheat. Make the keys first; the steps then lead you to it.</div>}
           {err && <div className="verdict hold">{err}</div>}
         </div>
       ) : (
         <div className="c-grid" style={{ marginTop: 0 }}>
           <div className="grid" style={{ gap: 16, alignContent: "start" }}>
             <div className="card pad grid" style={{ gap: 12 }}>
-              <h2 id="sandbox-steps" style={{ fontSize: 20 }}>The story, one signature at a time</h2>
-              {cheatMode && !cheatReady && <div className="verdict wait">To try to cheat, first press steps 0, 1 and 2 below (about 30 seconds): they verify the roles, open a campaign and give it a test gift. Then press <b>Try it</b> at step 3.5.</div>}
+              <h2 style={{ fontSize: 20 }}>The story, one signature at a time</h2>
               <Row n={0} done={regDone} title="Independent signer, supplier and witness get verified" who="Each applies with its own key; the sandbox test registrar verifies">
                 <button className="btn sm" onClick={registry} disabled={!!busy || regDone}>{busy === "registry" ? "Signing…" : "Apply and verify"}</button>
               </Row>
@@ -279,7 +188,7 @@ export default function Sandbox() {
               </Row>
               {inv && <div className="note" style={{ paddingLeft: 4 }}>Invoice to <PayeeLabel payee={inv.payee} reg={reg} /></div>}
               {inv && box.invoicePdf && <RunInvoice pdf={box.invoicePdf} onChain={inv.hash} />}
-              <Row id="cheat" hot={cheatMode && cheatReady} n={3.5} done={box.steps.some((s) => s.label.startsWith("Charity tried"))} title="Try to cheat: the charity invoices its own wallet" who="Charity key">
+              <Row n={3.5} done={box.steps.some((s) => s.label.startsWith("Charity tried"))} title="Try to cheat: the charity invoices its own wallet" who="Charity key">
                 <button className="btn danger sm" onClick={cheat} disabled={!!busy || !camp || camp.raised === 0}>{busy === "cheat" ? "Trying…" : "Try it"}</button>
               </Row>
               <Row n={4} done={inv?.status !== undefined && inv.status !== "pending"} title={inv?.aiHeld ? "Signers decide: held, so all three must approve" : "Signers decide: 2 of 3, and the independent signer must be one of them"} who="Each signer's own key">
@@ -384,9 +293,9 @@ function RunInvoice({ pdf, onChain }: { pdf: string; onChain: string }) {
   );
 }
 
-function Row({ id, hot, n, done, title, who, children }: { id?: string; hot?: boolean; n: number | string; done: boolean; title: string; who: string; children: React.ReactNode }) {
+function Row({ n, done, title, who, children }: { n: number | string; done: boolean; title: string; who: string; children: React.ReactNode }) {
   return (
-    <div id={id} className={`li${hot ? " row-hot" : ""}`} style={{ alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+    <div className="li" style={{ alignItems: "center", flexWrap: "wrap", gap: 10 }}>
       <div style={{ flex: "1 1 260px" }}>
         <b>{done ? "✓" : n + "."} {title}</b>
         <div className="note">Signed by: {who}</div>

@@ -11,7 +11,7 @@ import { Glyph } from "./Glyph";
 
 export type Need = "charity" | "signer" | "desk" | "charity-or-signer";
 const holds = (r: Roles, need: Need) =>
-  need === "desk" ? r.desk : need === "charity" ? r.charity.length > 0 : need === "signer" ? r.signer.length > 0 : r.charity.length + r.signer.length > 0;
+  need === "desk" ? r.desk : need === "charity" ? r.charity.length + r.orgs.length > 0 : need === "signer" ? r.signer.length > 0 : r.charity.length + r.signer.length > 0;
 const WHO: Record<Need, string> = {
   charity: "the wallet of a verified charity (or of a campaign you run)",
   signer: "a signer's wallet (one listed on a campaign on Solana)",
@@ -49,10 +49,11 @@ export function SignInButton({ className = "btn" }: { className?: string }) {
   );
 }
 
-export default function RoleGate({ need, title, children }: { need: Need; title: string; children: ReactNode }) {
+export default function RoleGate({ need, title, children, more }: { need: Need; title: string; children: ReactNode; /** Shown under the closed gate, e.g. how to get this role. */ more?: ReactNode }) {
   const s = useSession();
   if (s.active && holds(s.roles, need)) return <>{children}</>;
   return (
+    <>
     <div className="card pad gate" style={{ maxWidth: 640, margin: "40px auto", display: "grid", gap: 14 }}>
       <h2 style={{ fontSize: 26, display: "flex", alignItems: "center", gap: 10 }}><Glyph name="lock" size={22} /> {title}: connect the authorised wallet</h2>
       <p className="muted">
@@ -75,5 +76,7 @@ export default function RoleGate({ need, title, children }: { need: Need; title:
         (charity, three signers, supplier, donor) on its own sandbox campaign. Or watch the whole story in <Link className="x" href="/demo">demo mode</Link>.
       </div>
     </div>
+    {more}
+    </>
   );
 }

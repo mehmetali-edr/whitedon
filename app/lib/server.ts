@@ -1,6 +1,8 @@
 // Server-only helpers: demo keys, cached chain reads, signed actions.
 // Keys live in ../.keys (gitignored). They are devnet demo keys only.
 import "server-only";
+import { charityMetas, refreshCharityMetas } from "./charityStore";
+import { isCharityId } from "./openRules";
 import { logServerTx } from "./serverAudit";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -97,8 +99,8 @@ export function invalidate() {
 export async function getState(maxAgeMs = 5000): Promise<ChainState> {
   if (cache && Date.now() - cache.at < maxAgeMs) return withNotes(cache.state);
   if (!inflight) {
-    inflight = fetchState()
-      .then((s) => {
+    inflight = Promise.all([fetchState(), refreshCharityMetas()])
+      .then(([s]) => {
         cache = { at: Date.now(), state: s };
         return s;
       })
@@ -125,13 +127,16 @@ export function loadRegistry(): CampaignMeta[] {
   try {
     list = JSON.parse(fs.readFileSync(REGISTRY, "utf8"));
   } catch {}
+  // plus the campaigns organizations opened from their own wallets (kept in the shared store)
+  list = [...list.filter((m) => !isCharityId(m.id)), ...charityMetas()];
   registerCampaigns(list);
   return list;
 }
-export function saveRegistry(list: CampaignMeta[]) {
+export function saveRegistry(all: CampaignMeta[]) {
+  const list = all.filter((m) => !isCharityId(m.id));
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(REGISTRY, JSON.stringify(list, null, 2));
-  registerCampaigns(list);
+  loadRegistry();
   invalidate();
 }
 

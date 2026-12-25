@@ -5,6 +5,8 @@
 // for verification with its own wallet.
 import RoleGate from "@/components/RoleGate";
 import CampaignRules from "@/components/CampaignRules";
+import OrgApply from "@/components/OrgApply";
+import { useSession } from "@/lib/useSession";
 import { LastMileCreate } from "@/components/LastMile";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -34,7 +36,7 @@ function download(name: string, text: string) {
 
 export default function OrgPanelPage() {
   return (
-    <RoleGate need="charity" title="Charity panel">
+    <RoleGate need="charity" title="Charity panel" more={<OrgApply />}>
       <OrgPanel />
     </RoleGate>
   );
@@ -44,7 +46,9 @@ function OrgPanel() {
   const { state } = useChain();
   const orgs = useOrgs();
   const evidence = useEvidence();
-  const known = orgs?.known ?? [...new Set(CAMPAIGNS.map((c) => c.org))];
+  const { roles } = useSession();
+  // the wallet's own verified organization first, also before its first campaign
+  const known = [...new Set([...roles.orgs, ...(orgs?.known ?? CAMPAIGNS.map((c) => c.org))])];
   const [name, setName] = useState("");
   const org = name || known[0] || "";
   const rec = orgs?.orgs[org];
@@ -102,7 +106,7 @@ function OrgPanel() {
         <div>
           <h1 style={{ fontSize: 30 }}>Charity panel</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
-            Your campaigns, vaults, invoices and what the AI Auditor flagged, in one place, with a CSV export for your accountant. On devnet the campaign authority key is held by the server so you can play the charity.
+            Your campaigns, vaults, invoices and what the AI Auditor flagged, in one place, with a CSV export for your accountant. The sample organizations run on a test key held by the server; a verified organization runs its campaigns from its own wallet.
           </p>
           <div style={{ marginTop: 6 }}><OrgBadge name={org} light /></div>
         </div>
@@ -131,7 +135,8 @@ function OrgPanel() {
       <div className="c-grid" style={{ marginTop: 0 }}>
         <div className="grid" style={{ gap: 16 }}>
           <div className="card pad grid" style={{ gap: 8 }}>
-            <h2 style={{ fontSize: 19 }}>Campaigns</h2>
+            <div className="row between wrap"><h2 style={{ fontSize: 19 }}>Campaigns</h2>{roles.orgs.includes(org) && <Link className="x note" href="/start">Open a campaign →</Link>}</div>
+            {!metas.length && <div className="note">No campaigns yet.</div>}
             <div className="org-scroll">
               <table className="org-table">
                 <thead><tr><th>Campaign</th><th>Raised</th><th>Paid out</th><th>Gifts</th><th>Vault</th></tr></thead>

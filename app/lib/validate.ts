@@ -40,7 +40,12 @@ export const SCHEMAS = {
   account: o({ account: addr }),
   sandbox: o({ action: z.enum(["fund", "audit", "balance", "verify"]), addresses: z.record(z.string().max(16), addr).optional(), invoice: addr.optional() }),
   assistant: o({ text: text(2000), lang: text(8).optional() }),
-  campaignAgent: o({ action: z.enum(["draft", "open"]), text: text(4000).optional(), lang: text(8).optional(), draft: z.record(z.string().max(40), z.unknown()).optional() }),
+  campaignAgent: o({
+    action: z.enum(["draft", "build", "record"]), text: text(4000).optional(), lang: text(8).optional(),
+    draft: o({ title: text(100), category: z.number().int(), urgent: z.boolean(), goalUsd: z.number().finite(), location: text(80), blurb: text(600) }).optional(),
+    signers: z.array(text(60)).max(5).optional(), independent: text(60).optional(), id: z.number().int().optional(),
+    words: o({ location: text(80), blurb: text(600) }).optional(),
+  }),
   demo: o({ step: text(32) }),
   faucet: o({ wallet: addr }),
 };

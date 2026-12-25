@@ -103,18 +103,19 @@ export async function rolesOf(address: string | null): Promise<Roles> {
   const signer = state.campaigns.filter((c) => c.signers.includes(address)).map((c) => c.id);
   // The verification desk is the on-chain Config admin: its own key, separate from the AI Auditor
   // and never held by this server.
-  return { charity, signer, desk: address === (state.registry?.desk ?? CHAIN.desk) };
+  const verified = Object.values(orgs).filter((o) => o.status === "verified" && o.wallet === address).map((o) => o.name);
+  return { charity, signer, orgs: verified, desk: address === (state.registry?.desk ?? CHAIN.desk) };
 }
 
-type Need = { kind: "charity" | "signer"; campaign: number } | { kind: "desk" } | { kind: "any-charity" };
+type Need = { kind: "charity" | "signer"; campaign: number } | { kind: "desk" } | { kind: "verified-org" };
 /** Null when the signed-in wallet holds the role; otherwise a 401/403 response to return. */
 export async function requireRole(req: Request, need: Need): Promise<Response | null> {
   const address = sessionAddress(req);
   if (!address) return Response.json({ error: "Sign in with the wallet that holds this role first.", auth: "signin" }, { status: 401 });
   const r = await rolesOf(address);
   const ok =
-    need.kind === "desk" ? r.desk : need.kind === "any-charity" ? r.charity.length > 0 : need.kind === "charity" ? r.charity.includes(need.campaign) : r.signer.includes(need.campaign);
+    need.kind === "desk" ? r.desk : need.kind === "verified-org" ? r.orgs.length > 0 : need.kind === "charity" ? r.charity.includes(need.campaign) : r.signer.includes(need.campaign);
   if (ok) return null;
-  const what = need.kind === "desk" ? "the verification desk" : need.kind === "signer" ? `a signer of campaign #${need.campaign}` : need.kind === "charity" ? `the charity that runs campaign #${need.campaign}` : "a verified charity";
+  const what = need.kind === "desk" ? "the verification desk" : need.kind === "signer" ? `a signer of campaign #${need.campaign}` : need.kind === "charity" ? `the charity that runs campaign #${need.campaign}` : "the wallet of an organization the desk verified";
   return Response.json({ error: `The signed-in wallet is not ${what}. Connect the authorised wallet, or try the role in the sandbox.`, auth: "role" }, { status: 403 });
 }
