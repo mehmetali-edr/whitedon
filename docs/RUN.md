@@ -1,0 +1,29 @@
+# Run it and test it
+
+## Web app
+
+You need Node 22 or newer.
+
+```bash
+cd app
+npm install
+cp .env.example .env.local   # optional: your own devnet RPC, a Gemini or Claude key
+npm run dev                  # http://localhost:3000
+```
+
+The pages read the live devnet program. On the public RPC the first load is slow, so set your own RPC in `.env.local` if you can. Actions that WhiteDon's server signs (test dollars, the AI Auditor, funding a sandbox) need its devnet keys, which are not in this repository. Use the live site for those.
+
+## Tests
+
+73 tests: 40 for the app and 33 for the program, all passing on 25 December 2026.
+
+```bash
+cd app && npm test                    # app
+```
+
+```bash
+# program: Linux or WSL with Rust, the Solana CLI, Anchor 1.2 and nvm
+npm install
+bash scripts/build.sh                 # on a fresh clone this makes a new program id and writes it into the code
+bash scripts/test.sh --skip-build     # local validator, about 4 minutes
+```
