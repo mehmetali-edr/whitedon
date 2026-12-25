@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import DemoPill, { DEMO_NOTE } from "./DemoPill";
 import DonationAssistant from "./DonationAssistant";
 import { Aurora, Manifesto } from "./Motion";
 import { setLang, useLang } from "@/lib/lang";
@@ -106,7 +107,6 @@ export default function Shell({ children }: { children: ReactNode }) {
         <Link href="/about" className="note side-about">About WhiteDon</Link>
       </aside>
       <div className="main">
-        <div className="net-notice" role="note">Demo on Solana devnet: test money, sample campaigns and fictional organizations.</div>
         <header className="top">
           <Link href="/" className="brand-mobile">
             <span className="brand-mark" style={{ width: 30, height: 30 }}><LogoMark size={30} /></span> WhiteDon
@@ -118,7 +118,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             }} />
           </label>
           <div className="top-actions">
-            <span className="chip brand" title="All transactions run on Solana devnet">Devnet</span>
+            <DemoPill />
             <button className="icon-btn" onClick={toggle} aria-label="Toggle theme">
               {theme === "light" ? <IconMoon /> : <IconSun />}
             </button>
@@ -136,7 +136,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         )}
         <main className="page" key={path}>{children}</main>
         <footer className="foot note">
-          <span>WhiteDon · demo on Solana devnet</span>
+          <span>WhiteDon. {DEMO_NOTE}</span>
           <Link className="x" href="/about">About</Link>
           <Link className="x" href="/for-charities">For charities</Link>
           <Link className="x" href="/archive">Archive</Link>
