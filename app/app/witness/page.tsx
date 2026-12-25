@@ -8,6 +8,7 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { explorer, usd } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { programError } from "@/lib/errors";
+import { isTestCampaign } from "@/lib/ownCampaign";
 import { CONDITIONS, confirmDelivery, sha256 } from "@/lib/v6";
 import { RegChip } from "@/components/Registry";
 import { campaignName } from "@/components/Bits";
@@ -19,7 +20,9 @@ export default function WitnessPage() {
   const wallet = useWallet();
   const me = wallet.publicKey?.toBase58();
   const mine = state?.registry?.witnesses.find((w) => w.wallet === me);
-  const paid = (state?.invoices ?? []).filter((i) => i.status === "paid" && !i.deliveries?.some((d) => d.witness === me));
+  // A sandbox witness only counts in test campaigns (the program refuses the rest), so only those are offered.
+  const allowed = new Set((state?.campaigns ?? []).filter((c) => !mine?.sandbox || isTestCampaign(c, state?.registry)).map((c) => c.id));
+  const paid = (state?.invoices ?? []).filter((i) => i.status === "paid" && allowed.has(i.campaign) && !i.deliveries?.some((d) => d.witness === me));
   const [pick, setPick] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [count, setCount] = useState(1);

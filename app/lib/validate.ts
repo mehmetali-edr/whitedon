@@ -12,7 +12,8 @@ const o = <T extends z.ZodRawShape>(shape: T) => z.looseObject(shape);
 
 export const SCHEMAS = {
   sign: o({ invoice: addr, signer: addr, action: z.enum(["approve", "veto"]) }),
-  withdraw: o({ invoice: addr, reason: text(400).optional() }),
+  withdraw: o({ invoice: addr, reason: text(400).optional(), sig: sig.optional() }),
+  charityInvoice: o({ action: z.literal("build"), campaign: z.number().int(), payee: text(60), qty: num, item: text(120), unit: num, sha256: z.string().regex(/^[0-9a-f]{64}$/, "must be a SHA-256 in hex") }),
   orgs: o({
     action: z.enum(["apply-memo", "apply", "apply-demo", "approve-memo", "approve"]),
     name: text(80).optional(), wallet: addr.optional(), licenseNo: text(40).optional(), authority: text(80).optional(), sig: sig.optional(),
@@ -40,7 +41,12 @@ export const SCHEMAS = {
   account: o({ account: addr }),
   sandbox: o({ action: z.enum(["fund", "audit", "balance", "verify"]), addresses: z.record(z.string().max(16), addr).optional(), invoice: addr.optional() }),
   assistant: o({ text: text(2000), lang: text(8).optional() }),
-  campaignAgent: o({ action: z.enum(["draft", "open"]), text: text(4000).optional(), lang: text(8).optional(), draft: z.record(z.string().max(40), z.unknown()).optional() }),
+  campaignAgent: o({
+    action: z.enum(["draft", "build", "record"]), text: text(4000).optional(), lang: text(8).optional(),
+    draft: o({ title: text(100), category: z.number().int(), urgent: z.boolean(), goalUsd: z.number().finite(), location: text(80), blurb: text(600) }).optional(),
+    signers: z.array(text(60)).max(5).optional(), independent: text(60).optional(), id: z.number().int().optional(),
+    words: o({ location: text(80), blurb: text(600) }).optional(),
+  }),
   demo: o({ step: text(32) }),
   faucet: o({ wallet: addr }),
 };

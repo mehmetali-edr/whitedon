@@ -1,6 +1,7 @@
 # Program v7: upgrade and rollback
 
-Prepared and tested locally. **Nothing here has been run on devnet.** The program id
+**Deployed to devnet on 2026-12-25** (slot 536947008, SHA-256 of the binary `ac9f5aaad0cdac38fa5a24c776d06db4f65af34f69cb7e19edf7ca0dd48e3f20`;
+the v6 binary before it was `2960bea9c1d7cc69e8e8c8ae0a6b14e520a5c9938ad1371850a6c1f6edb68722`). The program id
 `Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu` is shared by the live site and every preview.
 
 ## What changes

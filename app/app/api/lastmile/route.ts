@@ -7,6 +7,7 @@ import { getState } from "@/lib/server";
 import { readInkind } from "@/lib/inkind";
 import { limited } from "@/lib/ratelimit";
 import { SCHEMAS, body } from "@/lib/validate";
+import { NOT_WIRED, ownRun } from "@/lib/ownCampaign";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,8 @@ export async function POST(req: Request) {
       }
       const denied = await requireRole(req, { kind: "charity", campaign });
       if (denied) return denied;
+      const c = (await getState()).campaigns.find((x) => x.id === campaign);
+      if (c && ownRun(c)) throw new Error(NOT_WIRED);
       return Response.json(await createHandoff({ campaign, refKind, ref: String(b.ref), label: String(b.label || label), expected: Number(b.expected) || 1, createdBy: sessionAddress(req)! }));
     }
     if (b.action === "confirm") {

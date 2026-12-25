@@ -5,6 +5,7 @@
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
 import { CHAIN, cleanName, requiredApprovals, short, type DonationView } from "./chain";
+import { seatLabel } from "./ownCampaign";
 import { campaignName, metaById, SIGNER_ROLES } from "./catalog";
 import { deliveryPhoto, invoiceFile } from "./samples";
 import { KIND_LABEL } from "./faith";
@@ -138,7 +139,7 @@ export async function track(ref: string): Promise<Track | null> {
           title: inv.approvals.length >= requiredApprovals(c, inv) ? `${inv.approvals.length} signatures (${requiredApprovals(c, inv)} needed)` : `${inv.approvals.length} of ${requiredApprovals(c, inv)} signatures`,
           who: inv.approvals.map((i) => {
             const ind = c.rules && c.signers[i] === c.rules.independent ? reg?.independents.find((x) => x.wallet === c.rules!.independent) : undefined;
-            return ind ? `${cleanName(ind.name)}, the independent signer` : SIGNER_ROLES[i]?.toLowerCase() ?? `signer ${i + 1}`;
+            return ind ? `${cleanName(ind.name)}, the independent signer` : seatLabel(c, i).toLowerCase();
           }).join(" and "),
           addr: inv.pda,
           tone: "ok",

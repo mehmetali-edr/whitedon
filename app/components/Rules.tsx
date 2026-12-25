@@ -1,7 +1,12 @@
 "use client";
 // v6 rules on a campaign: the "new rules" / "legacy rules" badge, the independent signer's details
 // from the registry, supplier names on invoices, and delivery confirmations by verified witnesses.
+import { useState } from "react";
 import Link from "next/link";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { programError } from "@/lib/errors";
+import { refreshChain } from "@/lib/useChain";
+import { acceptSeat } from "@/lib/v6";
 import { cleanName, explorer, short, type CampaignView, type InvoiceView, type Registry } from "@/lib/chain";
 import { RegChip } from "./Registry";
 import { PhotoProof } from "./Fingerprint";
@@ -42,11 +47,39 @@ export function IndependentPanel({ c, reg }: { c: CampaignView; reg?: Registry }
         {" · "}<a className="x" href={explorer("address", c.rules.pda)} target="_blank" rel="noreferrer">campaign rules ↗</a>
         {" · "}{c.rules.accepted ? "accepted the seat in their own wallet" : "has not accepted the seat yet, so nothing can be paid"}
       </div>
+      {!c.rules.accepted && <AcceptSeat c={c} />}
       <div className="note">
-        {ind?.sandbox && <>This is a test role: {c.id >= 1e9 && c.id < 2e9 ? "the key was made in a visitor's browser" : "WhiteDon holds this key itself, apart from the web server"}, and no real accountant is involved. In a real campaign it is an outside professional the desk checks. </>}
+        {ind?.sandbox && <>This is a test role: {c.id >= 1e9 && c.id < 2e9 ? "the key was made in a visitor's browser" : c.id >= 3e9 ? "WhiteDon holds this key itself, apart from the web server" : "the sandbox registrar verified it, not the desk"}, and no real accountant is involved. In a real campaign it is an outside professional the desk checks. </>}
         The program pays only a supplier listed as active in the <Link className="x" href="/registry">registry</Link>, never the charity or one of its signers. The independent
         seat cannot be voted out by the other signers.
       </div>
+    </div>
+  );
+}
+
+/** Shown only to the independent signer's own wallet, until it accepts. */
+function AcceptSeat({ c }: { c: CampaignView }) {
+  const { connection } = useConnection();
+  const wallet = useWallet();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  if (wallet.publicKey?.toBase58() !== c.rules!.independent) return null;
+  return (
+    <div className="grid" style={{ gap: 6 }}>
+      <div>This campaign named your wallet as its independent signer. Accept only if you know the organization and agree to check every payout.</div>
+      <button className="btn sm" style={{ justifySelf: "start" }} disabled={busy} onClick={async () => {
+        setBusy(true);
+        setErr("");
+        try {
+          await acceptSeat(connection, wallet, c);
+          await refreshChain();
+        } catch (e) {
+          setErr(programError(e));
+        } finally {
+          setBusy(false);
+        }
+      }}>{busy ? "Waiting for your wallet…" : "Accept the seat (sign)"}</button>
+      {err && <div className="verdict hold">{err}</div>}
     </div>
   );
 }

@@ -9,7 +9,7 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods
 
 export async function GET(req: Request, { params }: Ctx) {
   const { slug } = await params;
-  const meta = findCampaign(slug);
+  const meta = await findCampaign(slug);
   return Response.json({ label: meta ? `WhiteDon · ${meta.title}` : "WhiteDon", icon: new URL(req.url).origin + "/icon.png" }, { headers: cors });
 }
 

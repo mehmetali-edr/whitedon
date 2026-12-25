@@ -9,6 +9,7 @@ import { confirmTx } from "@/lib/chain";
 import { EventCard, useDisasters } from "@/components/DisasterAlerts";
 import { InvoiceProof } from "@/components/Fingerprint";
 import { isPublicId } from "@/lib/publicTotals";
+import { isCharityId } from "@/lib/openRules";
 import { LastMileSection } from "@/components/LastMile";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { buildDonateTx, preflight } from "@/lib/donate";
@@ -44,6 +45,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
         <div className="grid" style={{ gap: 12 }}>
           <div className="row wrap">
             {isPublicId(meta.id) && <span className="chip">Sample campaign</span>}
+            {isCharityId(meta.id) && state?.registry?.independents.find((i) => i.wallet === c?.rules?.independent)?.sandbox && <span className="chip warn">Test campaign</span>}
             {old && <span className="chip warn">Archive: old rules</span>}
             {meta.urgent && <span className="chip urgent">Urgent</span>}
             <span className="chip"><CatGlyph k={CATEGORIES[meta.category].key} /> {CATEGORIES[meta.category].label}</span>
@@ -121,7 +123,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
               <IndependentPanel c={c} reg={state?.registry} />
               {c.signers.map((s, i) => (
                 <div className="row between" key={s}>
-                  <span>{c.rules?.independent === s ? "Independent signer" : SIGNER_ROLES[i] ?? `Signer ${i + 1}`}</span>
+                  <span>{c.rules?.independent === s ? "Independent signer" : isCharityId(c.id) ? `Signer ${i + 1}, chosen by the organization` : SIGNER_ROLES[i] ?? `Signer ${i + 1}`}</span>
                   <AddrLink addr={s}>{short(s)}</AddrLink>
                 </div>
               ))}

@@ -21,11 +21,12 @@ Be factual and brief. Write in plain English for non-accountants. If a field is 
 
 export const aiReady = () => !!process.env.GEMINI_API_KEY;
 
-export async function readInvoice(input: { mime: string; bytes: Buffer; typed: { description: string; amount: number; payee: string } & Partial<InvoiceMeta>; recent: string[]; ruleReasons: string[] }): Promise<{ status: "ran" | "busy" | "off"; review?: AiReview }> {
+export async function readInvoice(input: { mime: string; bytes: Buffer; typed: { description: string; amount: number; payee: string; registeredName?: string } & Partial<InvoiceMeta>; recent: string[]; ruleReasons: string[] }): Promise<{ status: "ran" | "busy" | "off"; review?: AiReview }> {
   if (!aiReady()) return { status: "off" };
   if (input.bytes.length > 7 * 1024 * 1024) return { status: "busy" };
   const sup = supplierByKey(input.typed.payee);
-  const typed = { ...input.typed, supplierName: sup?.name ?? "(not on the register)" };
+  const { registeredName, ...fields } = input.typed;
+  const typed = { ...fields, supplierName: sup?.name ?? registeredName ?? "(not on the register)" };
   const prompt = `The charity typed these invoice fields: ${JSON.stringify(typed)}
 Recent invoices for this campaign: ${JSON.stringify(input.recent.slice(0, 8))}
 The rule engine already found: ${JSON.stringify(input.ruleReasons)}

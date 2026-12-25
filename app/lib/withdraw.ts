@@ -6,7 +6,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { InvoiceView } from "./chain";
 import { memoText } from "./memo";
-import { anchorAs } from "./memoServer";
+import { anchorAs, checkWalletMemo } from "./memoServer";
+import { ownRun } from "./ownCampaign";
 import { getState, keys } from "./server";
 import { store, update } from "./store";
 
@@ -17,16 +18,26 @@ export const listWithdrawn = async () => (await store.get<Record<string, Withdra
 export const withdrawRecord = (inv: InvoiceView, reason: string) =>
   `whitedon-invoice-withdrawn|${inv.pda}|${inv.hash}|campaign:${inv.campaign}|reason:${reason}`;
 
-export async function withdrawInvoice(pda: string, reasonIn: string) {
+/** The samples: the server's test key signs. A campaign run from the charity's own wallet: without a
+ *  signature this returns the memo to sign; with one, it is checked on Solana first. */
+export async function withdrawInvoice(pda: string, reasonIn: string, sig?: string): Promise<Withdrawal | { memo: string }> {
   const reason = String(reasonIn ?? "").trim().slice(0, 200);
   if (reason.length < 4) throw new Error("Say briefly why the invoice is withdrawn.");
-  const inv = (await getState(0)).invoices.find((i) => i.pda === pda);
+  const state = await getState(0);
+  const inv = state.invoices.find((i) => i.pda === pda);
   if (!inv) throw new Error("Invoice not found.");
   if ((await listWithdrawn())[pda]) throw new Error("This invoice was already withdrawn.");
   if (inv.status !== "pending" || inv.approvals.length > 0)
     throw new Error("A signer has already acted on this invoice, so it stays on the record.");
   const sha = createHash("sha256").update(withdrawRecord(inv, reason)).digest("hex");
-  const tx = await anchorAs(keys.org, memoText("withdraw", sha, pda));
+  const memo = memoText("withdraw", sha, pda);
+  const c = state.campaigns.find((x) => x.id === inv.campaign);
+  let tx: string;
+  if (c && ownRun(c)) {
+    if (!sig) return { memo };
+    await checkWalletMemo(sig, c.authority, memo);
+    tx = sig;
+  } else tx = await anchorAs(keys.org, memo);
   const w: Withdrawal = { at: Math.floor(Date.now() / 1000), reason, tx };
   await update<Record<string, Withdrawal>>(KEY, {}, (m) => void (m[pda] = w));
   await update<{ invoice: string; withdrawn?: Withdrawal }[]>("evidence", [], (l) => {

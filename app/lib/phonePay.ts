@@ -7,6 +7,7 @@ import { Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 import { archived, metaBySlug, type CampaignMeta } from "./catalog";
 import { buildDonateTx, KIND, needsOf } from "./donateTx";
 import { isUsdc } from "./chain";
+import { refreshCharityMetas } from "./charityStore";
 import { listOrgs } from "./orgs";
 import { canTakeGifts } from "./orgTypes";
 import { conn, loadRegistry } from "./server";
@@ -15,8 +16,11 @@ import { tokenBalanceOf } from "./tokenBalance";
 export const MAX_PHONE_GIFT = 5000;
 export const PRESETS = [10, 25, 50];
 
-export function findCampaign(slug: string): CampaignMeta | undefined {
-  return metaBySlug(slug) ?? loadRegistry().find((c) => c.slug === slug);
+export async function findCampaign(slug: string): Promise<CampaignMeta | undefined> {
+  const known = metaBySlug(slug);
+  if (known) return known;
+  await refreshCharityMetas(); // opened by an organization since this server instance started
+  return loadRegistry().find((c) => c.slug === slug);
 }
 
 export function parseAmount(v: unknown) {
@@ -35,7 +39,7 @@ export function parseKey(v: unknown, what = "wallet address") {
 
 /** Builds the unsigned donate transaction for a phone wallet; checks the org and the balances first. */
 export async function phoneTx(slug: string, account: PublicKey, amount: number, reference?: PublicKey) {
-  const meta = findCampaign(slug);
+  const meta = await findCampaign(slug);
   if (!meta) throw new Error("Campaign not found.");
   if (archived(meta.id)) throw new Error("This campaign is in the archive and takes no new gifts.");
   if (!canTakeGifts(await listOrgs(), meta.org)) throw new Error(`${meta.org} is not verified yet, so this campaign takes no donations.`);
