@@ -2,125 +2,147 @@
 
 # WhiteDon
 
-**Give once. See exactly where every dollar went.** Kindness deserves proof, not promises.
+**Spending control for charities: money leaves the vault only for an invoice, to a registered supplier, after an independent signer approves it.**
 
-WhiteDon is a donation platform on Solana where donors can follow every dollar to the invoice it paid. Donations wait in a vault owned by the program. Money only reaches a supplier through an invoice that an **AI Auditor** has reviewed and **independent signers** have approved. Any single signer can veto. Everything, from each receipt to each audit verdict and signature, is on chain and readable by anyone.
+Live: **[whitedon.vercel.app](https://whitedon.vercel.app)** (Solana devnet, no wallet needed to try it)
 
-**Live demo: [whitedon.vercel.app](https://whitedon.vercel.app)** (Solana devnet; set Phantom to devnet and use "Get 500 test dollars").
+## Try to cheat it first
 
-Built for the Dev3pack Global Hackathon (Solana Foundation), November 2026. Runs on **Solana devnet**.
+Open the [role sandbox](https://whitedon.vercel.app/sandbox#cheat). Your browser makes its own test keys, opens a test campaign, and plays a dishonest charity that sends an invoice to its own wallet. The program on Solana refuses it, and you get the link to the failed transaction. It takes about half a minute.
 
-**Demo video: [youtube.com/watch?v=BFYgi0y2Py4](https://www.youtube.com/watch?v=BFYgi0y2Py4)** (narrated, under 3 minutes) walks through the whole site, and **Demo mode** on the site replays the full story as six real devnet transactions.
+![The program refuses an invoice from the charity to itself](docs/screenshots/try-to-cheat-it.jpg)
 
-![Home](docs/screenshots/v2-home.jpg)
+> **Status**
+> - Runs on Solana **devnet** with **test money** that has no value.
+> - The campaigns, places, organizations and suppliers on the site are **samples**.
+> - **No users and no charity partner yet.**
+> - The charity, signers, independent signer, supplier and delivery witness of the sample campaigns are **test roles played by WhiteDon**. They show the rules, not real independence.
+> - No supplier, independent signer or witness has been verified by the real desk yet. Every active registry entry is a labelled test entry.
 
-## Why it matters
+## How a payment works
 
-After a disaster people give fast and then lose sight of the money. Reports arrive months later as PDFs, and an inflated invoice is caught only by luck. WhiteDon makes the spending side checkable, not just the giving side.
+1. **Give.** A gift goes into the campaign's vault, a token account that only the program can move. The donor gets a receipt on chain.
+2. **Invoice.** The charity posts a supplier's invoice, signed in its own wallet. The SHA-256 of the file goes on chain; the file does not.
+3. **Check.** The AI Auditor reads the invoice, scores the risk and can put it on hold.
+4. **Approve.** The campaign's signers approve or veto in their own wallets. The independent signer must be one of those who approve. One veto ends the invoice.
+5. **Pay.** The program pays the supplier directly, never through the charity.
+6. **Confirm.** A registered delivery witness confirms that the goods arrived, with the fingerprint of a photo.
 
-## How the money moves
-
-1. **Donate.** A donor gives with Phantom. Test dollars (tUSD, 6 decimals) move into the campaign vault, a token account owned by the program. A `Donation` receipt account is written for every gift.
-2. **Invoice.** The organiser submits a supplier invoice. Its account address is derived from the invoice file hash, so the same invoice can never be submitted twice.
-3. **Audit.** The AI Auditor prices the invoice against fair-market ranges and writes a 0–100 risk score on chain with its own key. A risky invoice is **held**: it then needs **all 3** signers instead of 2 of 3. The Auditor key can never approve or move money.
-4. **Decide.** Signers (field coordinator, independent accountant, community representative) approve or veto. One veto ends the invoice and the money stays in the vault.
-5. **Pay.** When the rules are met, the program pays the supplier from the vault, in the same transaction as the last approval.
-6. **Trace.** Each donor sees which invoices their gift paid, who approved them, and what was stopped.
-
-![Veto stamp](docs/screenshots/v2-veto-stamp.jpg)
-
-## Features
-
-| Area | What it does |
+| An invoice on hold | A finished payment |
 | --- | --- |
-| Campaigns | Six causes (disaster relief, library and education, mosque, animals, trees, scholarships); urgent disasters pinned to the top |
-| Donate | Phantom, one transaction, public receipt; balance and devnet checks before the wallet opens |
-| Invoice review | AI risk score and reasons, 2-of-3 approval, all-3 when held, single-signer veto |
-| Open ledger | Every donation and invoice, read straight from program accounts, with Solana Explorer links |
-| My donations | Each gift split over the invoices it paid, the approvers, and the vetoed share |
-| Badges | Soulbound badge per cause, claimed with your own donation receipt; grows Bronze → Silver → Gold |
-| Faith-based giving | Pick your tradition: Islam (zakat, 2.5%, eligible causes enforced on chain), Christianity (tithe, 10%), Judaism (tzedakah / ma'aser, 10%), Sikhism (dasvandh, 10%), Hinduism & Buddhism (dāna, voluntary). Each gift is labelled on chain |
-| Signer panel | Act as any of the three keyholders: queue and decision history |
-| Demo mode | A presenter stage: the whole story as six real devnet transactions, with a progress bar, step-by-step visuals and Explorer links |
+| ![Invoice review with a hold](docs/screenshots/invoice-review.jpg) | ![A gift followed to the delivery](docs/screenshots/payment-trail.jpg) |
 
-### Three AI agents
+## What the program enforces
 
-| Agent | Role | Limits |
-| --- | --- | --- |
-| **AI Auditor** | Scores each invoice against a fair-price table, checks the math, duplicates and vault balance; writes score and hold on chain | Cannot approve or move funds; a hold only raises the number of human signatures needed |
-| **Donation assistant** | Turns "I have $100 for kids and animals" into a split across campaigns; one wallet approval for all gifts | Suggests only; the donor edits and signs |
-| **Campaign agent** | Turns one sentence from an organiser into a campaign draft with a priced budget | A human reviews every field before it opens on chain |
+This is for campaigns on the current rules (`adopt_rules`). The site opens every new campaign on them. The program still accepts campaigns without them, and the old ones are in the site's archive.
 
-On the live site the agents run on **Google Gemini** (`GEMINI_API_KEY`, structured JSON output). Claude is also supported through `ANTHROPIC_API_KEY`. Every agent has a deterministic rule engine underneath: any model error or timeout falls back to the rules, so the app keeps working without a key.
+- Only a supplier that is active in the registry can be paid. The charity and the signers can never be paid.
+- Nothing is paid without the independent signer. The other signers cannot vote that signer out.
+- A payout needs the campaign's threshold (2 of 3 on this site). An invoice on hold needs every signer.
+- The same file cannot be invoiced twice **in one campaign**. A changed or re-saved copy has a new fingerprint, so the program cannot recognise it. The site and the AI Auditor look for such repeats, but that is a check, not a guarantee.
+- When a campaign is closed or its deadline passes, invoices stop and donors can claim back their share of what is left.
+- Test entries from the sandbox work only in test campaigns.
 
-| | |
-| --- | --- |
-| ![AI Auditor hold](docs/screenshots/v2-invoice-review.jpg) | ![Donation assistant](docs/screenshots/v2-assistant.jpg) |
-| ![Faith-based giving](docs/screenshots/v2-faith-giving.jpg) | ![Badges](docs/screenshots/v2-badges.jpg) |
-| ![My donations](docs/screenshots/v2-my-donations.jpg) | ![Signer panel](docs/screenshots/v2-signers.jpg) |
+**Two exceptions to "audited first":**
 
-![Demo mode](docs/screenshots/v2-demo-mode.jpg)
+- **Timeout.** If the AI Auditor has not answered in time (48 hours, or less if the campaign sets it), the invoice can be paid without an audit, but only if every signer approves.
+- **Disaster fast path.** If a campaign turns it on, the independent signer alone can pay a small invoice before the audit: at most $500 per invoice and $2,000 per day. The audit comes afterwards.
+
+## What still needs trust
+
+- **One desk key.** One person holds the key that verifies independent signers, suppliers and witnesses.
+- **One upgrade key.** One key can replace the program, and so its rules.
+- **People can lie together.** A charity, a signer and a supplier who agree can still pass off a false invoice. The program checks who signed, not whether the goods were real.
+- **WhiteDon's server.** It holds the AI Auditor key, the sample charity's key and the sandbox registrar. Demo mode also signs with test signer keys on the server. The desk key is not used by the server. Transactions the server signs are listed in the [server log](https://whitedon.vercel.app/audit-log).
+- **Records off chain.** Organization approvals, purchase orders and invoice details are kept in WhiteDon's database. Some of them have a fingerprint on Solana.
+- **No external security audit** has been done.
+
+## What the AI Auditor can and cannot do
+
+- It **can** raise the risk score and put an invoice on hold, so that every signer must approve.
+- It **cannot** approve, pay, or remove a hold. The program does not let it.
+- It checks prices, totals, repeats, split invoices, tax number format, and whether the file matches what was typed. The reference prices are demo data.
+- It flags risk. It **does not prove that an invoice is true**, and it can be wrong.
+- Fixed rules always run. A model (Google Gemini, or Claude) adds to them when a key is set. If the model fails, the rules decide alone.
+
+## What changed since the hackathon
+
+The first version was built for the Dev3pack Global Hackathon in November 2026. Since then:
+
+- Registries for independent signers, suppliers and delivery witnesses, and a required independent signer.
+- Refunds after a campaign closes, deadlines, signer replacement, an audit timeout and the capped fast path.
+- Program v7 (25 December 2026): a hold can no longer be removed, and test entries stay out of real campaigns. See [the upgrade notes](docs/UPGRADE-V7.md).
+- Signers use their own wallets. In the first version the server held their keys.
+- The role sandbox, so anyone can play every role and try to break the rules.
+- A verified organization can open a campaign and post its invoices from its own wallet. Purchase orders and hand-off codes still work only for the sample campaigns.
+
+Old hackathon video, which shows the **first version** and not the current rules: [youtube.com/watch?v=BFYgi0y2Py4](https://www.youtube.com/watch?v=BFYgi0y2Py4). A new one is not ready yet.
 
 ## On chain
 
-- Program: [`Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu`](https://explorer.solana.com/address/Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu?cluster=devnet) (devnet)
-- Framework: Anchor 1.2, single file [`programs/whitedon/src/lib.rs`](programs/whitedon/src/lib.rs)
+Program [`Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu`](https://explorer.solana.com/address/Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu?cluster=devnet) on devnet, written with Anchor in one file: [`programs/whitedon/src/lib.rs`](programs/whitedon/src/lib.rs). It has 25 instructions:
 
-| Instruction | Who | Rule |
+| Instruction | Who | What it does |
 | --- | --- | --- |
-| `create_campaign` | organiser | 1–5 unique signers, threshold ≤ signers, AI Auditor key |
-| `donate(amount, kind)` | donor | `kind` 0 gift, 1 zakat, 2 tithe, 3 tzedakah, 4 dasvandh, 5 dāna; zakat only for disaster relief and scholarships |
-| `submit_invoice` | organiser | PDA seeded by invoice hash: no duplicates |
-| `audit(score, hold)` | AI Auditor key only | pending invoices only |
-| `approve` / `veto` | campaign signers | one veto ends it |
-| `execute` | anyone | audited, enough approvals (all if held), vault has the funds |
-| `claim_badge(category)` | donor | proof = own donation receipt to that cause; non-transferable |
-
-Accounts: `Campaign`, `Donation`, `Invoice`, `Badge` (all PDAs). Tests: 9 passing on a local validator.
-
-**Why Solana:** fractions of a cent per transaction and sub-second finality let us record every receipt, audit verdict and signature, instead of a summary.
+| `create_campaign` | charity | Opens a campaign with 1 to 5 signers, a threshold and an auditor key |
+| `adopt_rules` | charity | Puts a new campaign on the current rules, for good; needs a threshold of 2 or more |
+| `accept_seat` | independent signer | Accepts the seat; nothing is paid before this |
+| `donate` | donor | Moves a gift into the vault and writes a receipt; zakat only to disaster relief and scholarships |
+| `submit_invoice` | charity | Posts an invoice, addressed by the fingerprint of its file |
+| `audit` | AI Auditor | Writes the risk score; can add a hold, never remove one |
+| `approve`, `veto` | signers | Approve, or stop the invoice for good |
+| `execute` | anyone | Pays the supplier once every rule is met |
+| `fast_pay` | independent signer | Pays a small invoice before the audit, within the caps |
+| `confirm_delivery` | witness | Confirms that the goods of a paid invoice arrived |
+| `init_ext` | anyone | Creates a campaign's settings account with the defaults |
+| `configure` | charity | Sets the deadline, audit timeout and fast path caps |
+| `propose`, `approve_proposal` | signers | Replace a signer or close the campaign, by threshold |
+| `close_campaign` | charity | Closes its own campaign |
+| `void_invoice` | anyone | Marks an open invoice of an ended campaign as void |
+| `claim_refund` | donor | Takes back a share after the campaign ends |
+| `apply_independent`, `apply_supplier`, `apply_witness` | applicant | Apply to a registry with your own wallet |
+| `verify_entry` | desk or sandbox registrar | Verifies, refuses or revokes an entry |
+| `init_config` | upgrade key | Sets the desk and the sandbox registrar, once |
+| `set_desk` | desk | Hands the desk role to another key |
+| `claim_badge` | donor | Claims a badge that cannot be transferred |
 
 ## Run it
 
-Requirements: Node 22+, and for the program: Rust, Solana CLI and Anchor 1.2 (we use WSL Ubuntu on Windows).
+You need Node 22 or newer.
 
 ```bash
-# web app
 cd app
 npm install
-cp .env.example .env.local   # optional: private RPC, Gemini or Claude key
+cp .env.example .env.local   # optional: your own devnet RPC, a Gemini or Claude key
 npm run dev                  # http://localhost:3000
 ```
 
-Set Phantom to devnet (Settings → Developer Settings → Testnet Mode → Solana Devnet), connect, and use **Get 500 test dollars** on the wallet card.
+The pages read the live devnet program. On the public RPC the first load is slow, so set your own RPC in `.env.local` if you can. Actions that WhiteDon's server signs (test dollars, the AI Auditor, funding a sandbox) need its devnet keys, which are not in this repository. Use the live site for those.
+
+**Tests:** 40 for the app and 33 for the program, all passing on 25 December 2026.
 
 ```bash
-# program (inside WSL / Linux)
-bash scripts/build.sh                 # anchor build + keys sync
-bash scripts/test.sh --skip-build     # 9 tests on a local validator
-bash scripts/deploy.sh                # deploy or upgrade on devnet
-node scripts/seed-devnet.mjs          # demo mint, keys, 6 campaigns, gifts, invoices
+cd app && npm test                    # app
 ```
 
-`.keys/` (demo signer, auditor, donor and supplier keys) and `app/.env.local` are git-ignored and never committed. The three signer keys are held by the server **for the demo only**, so a judge can play each role; in production each signer holds their own key.
-
-## Project layout
-
-```
-programs/whitedon/src/lib.rs   Anchor program
-tests/whitedon.ts              program tests
-scripts/                       build, test, deploy, seed, checks
-app/app/                       Next.js pages and API routes
-app/lib/auditor.ts             AI Auditor (rules + Gemini / Claude)
-app/lib/assistant.ts           donation assistant
-app/lib/campaignAgent.ts       campaign agent
-app/lib/prices.json            fair-price reference used by the Auditor
+```bash
+# program: Linux or WSL with Rust, the Solana CLI, Anchor 1.2 and nvm
+npm install
+bash scripts/build.sh                 # on a fresh clone this makes a new program id and writes it into the code
+bash scripts/test.sh --skip-build     # local validator, about 4 minutes
 ```
 
-## Limits and next steps
+## Team
 
-Devnet only, with a test stablecoin. Next: USDC on mainnet, verified organiser onboarding, invoice files on IPFS/Arweave, and signers that are real local partners with their own wallets.
+**Mehmet Ali Şinik (Mali)**, founder and developer. Computer engineering student at Çanakkale Onsekiz Mart University. [GitHub](https://github.com/mehmetali-edr). Solo for now.
+
+## Next steps
+
+1. Find a first charity partner and an independent accountant who is not part of WhiteDon.
+2. Move the desk key and the upgrade key to a multisig.
+3. Get an external security audit before any real money.
+4. Record a new demo video.
 
 ## License
 
-MIT
+[MIT](LICENSE)
