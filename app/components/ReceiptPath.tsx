@@ -3,7 +3,7 @@
 // sample campaign's newest invoice that was paid and that a witness confirmed. The invoice and the
 // photo are files this site hosts, and the visitor can hash them and compare with Solana.
 import Link from "next/link";
-import { cleanName, explorer, short, usd, type ChainState } from "@/lib/chain";
+import { cleanName, explorer, isUsdc, short, usd, type CampaignView, type ChainState } from "@/lib/chain";
 import { LEAD_ID } from "@/lib/catalog";
 import { deliveryPhoto, invoiceFile, SAMPLE_PHOTO } from "@/lib/samples";
 import { FingerprintCheck } from "./Fingerprint";
@@ -32,7 +32,32 @@ export function pickReceipt(state: ChainState | null, campaign = LEAD_ID) {
     { icon: "pen", label: "Approved by", main: ind ? cleanName(ind.name) : short(camp.rules.independent), sub: ind ? `${ind.title} · ${short(ind.wallet)}` : "independent signer", href: ind && explorer("address", ind.pda) },
     { icon: "box", label: "Received by", main: wit ? cleanName(wit.title) : short(del.witness), sub: `${del.count} ${COND[del.condition]} · photo fingerprint ${del.photo.slice(0, 10)}…`, href: explorer("address", del.pda), file: photo ? { href: photo, label: "Open the photo", hash: del.photo, photo: true } : undefined },
   ];
-  return { steps, track: gift ? `/track/${gift.pda}` : "/track" };
+  return { camp, paid: inv.amount, testRole: !!ind?.sandbox, steps, track: gift ? `/track/${gift.pda}` : "/track" };
+}
+
+/** Why the gift and the invoice differ: gifts are pooled. Every number comes from the campaign on chain. */
+function PoolLine({ c, paid }: { c: CampaignView; paid: number }) {
+  return (
+    <p className="rp-pool">
+      <b>Why don&apos;t the two amounts match?</b> Gifts are pooled in the campaign&apos;s vault: {usd(c.raised)} from {c.donationCount} test {c.donationCount === 1 ? "gift" : "gifts"}. The {usd(paid)} invoice
+      was paid from that pool. After all payouts so far, {usd(c.raised - c.spent)} stays in the vault for the next invoices.
+    </p>
+  );
+}
+
+const COUNT = ["no", "one", "two", "three", "four", "five"];
+function WhoSigns({ c, testRole }: { c: CampaignView; testRole: boolean }) {
+  return (
+    <div className="rp-who">
+      <h3>Who signs?</h3>
+      <ul>
+        <li>The charity picks the signers, {COUNT[c.signers.length]} in this campaign. {COUNT[c.threshold][0].toUpperCase() + COUNT[c.threshold].slice(1)} must approve a payout, and all of them if the AI Auditor holds it.</li>
+        <li>One must be an independent signer from the <Link className="x" href="/registry">registry</Link>, who has to approve every payout. Any signer can veto.</li>
+        <li>The vault holds {isUsdc(c.mint) ? "Circle's USDC on Solana devnet: test money with no real value." : "tUSD, WhiteDon's own test dollar on Solana devnet. It has no real value."}</li>
+      </ul>
+      {testRole && <p className="note"><b>In this demo</b> all {COUNT[c.signers.length]} signers are test roles played by WhiteDon. No licensed accountant has joined yet.</p>}
+    </div>
+  );
 }
 
 export default function ReceiptPath({ state }: { state: ChainState | null }) {
@@ -66,6 +91,8 @@ export default function ReceiptPath({ state }: { state: ChainState | null }) {
           ))}
         </ol>
       )}
+      {r && <PoolLine c={r.camp} paid={r.paid} />}
+      {r && <WhoSigns c={r.camp} testRole={r.testRole} />}
       <div className="row wrap" style={{ gap: 10 }}>
         <Link className="btn ghost sm" href={r?.track ?? "/track"}>Follow this gift step by step</Link>
         <Link className="btn ghost sm" href="/sandbox#cheat">Try to cheat it</Link>

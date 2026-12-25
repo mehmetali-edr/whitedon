@@ -1,6 +1,6 @@
 "use client";
 // Role sandbox: try every role with your own (browser-made) keys, on the new rules (v6). Your browser
-// makes a devnet key for the charity, three signers (the third is the independent accountant), the
+// makes a devnet key for the charity, three signers (the third is the independent signer), the
 // supplier, a delivery witness and a donor; they stay in localStorage. The server only sees public
 // addresses: it funds them, runs the AI Auditor, and its sandbox test registrar verifies this
 // sandbox's independent signer, supplier and witness (labelled "sandbox" on chain). Every other step
@@ -110,7 +110,7 @@ export default function Sandbox() {
       let next = b;
       if (!reg?.independents.some((x) => x.wallet === ind.publicKey.toBase58())) {
         const ix = await programFor(ind).methods.applyIndependent(`Sandbox accountant ${tag(ind)}`, "Independent signer, test role", "No firm, test data", "TEST-0001").accounts({ wallet: ind.publicKey, independent: independentPda(ind.publicKey) }).instruction();
-        next = step(next, "Independent accountant applied to the registry with their own key", await send(new Transaction().add(ix), ind));
+        next = step(next, "Independent signer applied to the registry with their own key", await send(new Transaction().add(ix), ind));
       }
       if (!reg?.suppliers.some((x) => x.wallet === sup.publicKey.toBase58())) {
         const nine = String(100000000 + Math.floor(Math.random() * 899999999));
@@ -138,9 +138,9 @@ export default function Sandbox() {
       // the new rules go on in the same transaction, before any gift can arrive
       const rules = await adoptRulesIx(connection, charity.publicKey, camp, pub(b, "signer2"));
       const sig = await send(new Transaction().add(ix, rules), charity);
-      let next = step({ ...b, campaignId: id }, `Charity opened sandbox campaign #${id} on the new rules: 2 of 3 signers, and the independent accountant must be one of them`, sig);
+      let next = step({ ...b, campaignId: id }, `Charity opened sandbox campaign #${id} on the new rules: 2 of 3 signers, and the independent signer must be one of them`, sig);
       const ind = kp(b, "signer2");
-      next = step(next, "The independent accountant accepted the seat in their own wallet", await send(new Transaction().add(await acceptSeatIx(connection, ind.publicKey, camp)), ind));
+      next = step(next, "The independent signer accepted the seat in their own wallet", await send(new Transaction().add(await acceptSeatIx(connection, ind.publicKey, camp)), ind));
       return next;
     });
 
@@ -238,9 +238,9 @@ export default function Sandbox() {
         <div>
           <h1 style={{ fontSize: 30 }}>Play every role with your own keys</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
-            Your browser makes a test key for the charity, three signers (one an independent accountant), a supplier, a delivery witness and a donor. The keys never
+            Your browser makes a test key for the charity, three signers (one the independent signer, a test accountant role), a supplier, a delivery witness and a donor. The keys never
             leave this browser. Each step below is signed by the role that acts, and the program on Solana checks it: under the new rules nothing is paid without
-            the independent accountant, only a registered supplier can be paid, and the charity cannot pay itself. WhiteDon keeps only the AI Auditor and a
+            the independent signer, only a registered supplier can be paid, and the charity cannot pay itself. WhiteDon keeps only the AI Auditor and a
             sandbox test registrar, and every transaction they sign is in the <Link className="x" href="/audit-log">server log</Link>.
           </p>
         </div>
@@ -260,7 +260,7 @@ export default function Sandbox() {
             <div className="card pad grid" style={{ gap: 12 }}>
               <h2 id="sandbox-steps" style={{ fontSize: 20 }}>The story, one signature at a time</h2>
               {cheatMode && !cheatReady && <div className="verdict wait">To try to cheat, first press steps 0, 1 and 2 below (about 30 seconds): they verify the roles, open a campaign and give it a test gift. Then press <b>Try it</b> at step 3.5.</div>}
-              <Row n={0} done={regDone} title="Independent accountant, supplier and witness get verified" who="Each applies with its own key; the sandbox test registrar verifies">
+              <Row n={0} done={regDone} title="Independent signer, supplier and witness get verified" who="Each applies with its own key; the sandbox test registrar verifies">
                 <button className="btn sm" onClick={registry} disabled={!!busy || regDone}>{busy === "registry" ? "Signing…" : "Apply and verify"}</button>
               </Row>
               {reg && regEntries.length > 0 && (
@@ -282,7 +282,7 @@ export default function Sandbox() {
               <Row id="cheat" hot={cheatMode && cheatReady} n={3.5} done={box.steps.some((s) => s.label.startsWith("Charity tried"))} title="Try to cheat: the charity invoices its own wallet" who="Charity key">
                 <button className="btn danger sm" onClick={cheat} disabled={!!busy || !camp || camp.raised === 0}>{busy === "cheat" ? "Trying…" : "Try it"}</button>
               </Row>
-              <Row n={4} done={inv?.status !== undefined && inv.status !== "pending"} title={inv?.aiHeld ? "Signers decide: held, so all three must approve" : "Signers decide: 2 of 3, and the independent accountant must be one of them"} who="Each signer's own key">
+              <Row n={4} done={inv?.status !== undefined && inv.status !== "pending"} title={inv?.aiHeld ? "Signers decide: held, so all three must approve" : "Signers decide: 2 of 3, and the independent signer must be one of them"} who="Each signer's own key">
                 <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                   {signerRoles.map((r, i) => {
                     const done = inv?.approvals.includes(i);

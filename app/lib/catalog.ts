@@ -190,4 +190,4 @@ export function campaignName(id: number) {
 }
 
 /** Human names for the demo signer keys (index = position in Campaign.signers). */
-export const SIGNER_ROLES = ["Field coordinator", "Independent accountant", "Community representative"];
+export const SIGNER_ROLES = ["Field coordinator", "Accountant (test role)", "Community representative"];

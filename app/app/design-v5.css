@@ -164,3 +164,10 @@ h1 em, h2 em { font-style: italic; color: var(--brand); }
 }
 .side .side-about { color: #f0d9c0; opacity: 0.85; }
 @media (max-width: 420px) { .top-actions .wallet-pill { min-height: 36px; } }
+
+/* receipt card: why the amounts differ, and who signs */
+.rp-pool { margin: 0; font-size: 14px; line-height: 1.55; max-width: 78ch; }
+.rp-who { padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line, rgba(140,100,70,.18)); display: grid; gap: 8px; }
+.rp-who h3 { margin: 0; font-size: 16px; }
+.rp-who ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.5; max-width: 78ch; }
+.rp-who p { margin: 0; }

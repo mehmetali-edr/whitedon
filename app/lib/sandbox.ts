@@ -14,7 +14,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   charity: "Charity",
   signer0: "Signer 1 · Field coordinator",
   signer1: "Signer 2 · Finance auditor",
-  signer2: "Signer 3 · Independent accountant",
+  signer2: "Signer 3 · Independent signer (test accountant role)",
   supplier: "Supplier",
   witness: "Delivery witness · village headman",
   donor: "Donor",
