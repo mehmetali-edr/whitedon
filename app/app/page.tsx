@@ -12,7 +12,6 @@ import DisasterAlerts from "@/components/DisasterAlerts";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { CatGlyph } from "@/components/Glyph";
 import ReceiptPath from "@/components/ReceiptPath";
-import Team from "@/components/Team";
 
 /** The home page shows the six sample campaigns only: no demo replays, sandbox runs or archive. */
 const SHOW = SHOWCASE_IDS.map((id) => metaById(id)) as CampaignMeta[];
@@ -154,7 +153,6 @@ export default function Home() {
         ))}
         {!state && <div className="note">Loading the ledger…</div>}
       </div>
-      <Team />
       </div>
       <ActivityFeed publicOnly />
     </div>
