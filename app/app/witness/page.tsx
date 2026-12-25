@@ -33,7 +33,7 @@ export default function WitnessPage() {
     setBusy(true);
     setMsg(null);
     try {
-      const tx = await confirmDelivery(connection, wallet, inv, await sha256(file), count, cond);
+      const tx = await confirmDelivery(connection, wallet, inv, await sha256(file), count, cond, state?.campaigns.find((c) => c.id === inv.campaign)?.rules?.independent);
       setMsg({ ok: true, text: "Delivery confirmed on Solana. Keep the photo: anyone can check it against the hash with “Verify a file”.", tx });
       setPick("");
       await refreshChain();

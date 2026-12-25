@@ -299,7 +299,7 @@ export async function executeIxs(campaign: CampaignView, inv: InvoiceView, payer
       })
       // v5: the campaign settings ride along (closure, deadline and auditor timeout are enforced on chain);
       // v6: so do the new-rules account and the payee's supplier entry (only read under the new rules)
-      .remainingAccounts([{ pubkey: extPda(camp), isSigner: false, isWritable: false }, ...ruleAccounts(camp, payee)])
+      .remainingAccounts([{ pubkey: extPda(camp), isSigner: false, isWritable: false }, ...ruleAccounts(camp, payee, campaign.rules?.independent)])
       .instruction(),
   ];
 }

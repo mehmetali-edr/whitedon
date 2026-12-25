@@ -60,7 +60,8 @@
       "docs": [
         "The charity puts a fresh campaign (no gifts, no invoices yet) under the new rules: a",
         "desk-verified independent signer must be one of its signers, approve every payout, and only",
-        "verified suppliers can be paid. This cannot be undone."
+        "verified suppliers can be paid. This cannot be undone. v7: the campaign also remembers whether",
+        "that independent signer came from the real desk or from the sandbox registrar."
       ],
       "discriminator": [
         47,
@@ -146,7 +147,8 @@
       "name": "apply_independent",
       "docs": [
         "Step 1 of registration: the person applies with their own wallet (so the desk never handles",
-        "anyone's key). The entry stays inactive until the desk verifies it."
+        "anyone's key). The entry stays inactive until the desk verifies it. Applying again after a",
+        "revocation keeps `registrar` and `sandbox`, so the entry's history cannot be wiped (v7)."
       ],
       "discriminator": [
         155,
@@ -449,7 +451,8 @@
       "name": "audit",
       "docs": [
         "AI Auditor verdict. `score` is a 0-100 risk score; `hold` means",
-        "\"needs every signer, not just the threshold\"."
+        "\"needs every signer, not just the threshold\". The Auditor may look again and add a hold, but",
+        "v7: a hold that was set once stays, whatever a later audit says."
       ],
       "discriminator": [
         115,
@@ -792,7 +795,9 @@
       "name": "confirm_delivery",
       "docs": [
         "A desk-verified witness confirms that the goods of a paid invoice arrived, with the hash of a",
-        "photo (the file itself stays off chain). One confirmation per witness and invoice."
+        "photo (the file itself stays off chain). One confirmation per witness and invoice.",
+        "v7: a sandbox witness only counts in a test campaign, so it must pass the campaign (and, for",
+        "campaigns adopted before v7, the Rules and Independent accounts) as remaining accounts."
       ],
       "discriminator": [
         11,
@@ -1616,7 +1621,8 @@
       "docs": [
         "Step 2: the desk verifies (active = true) or revokes (false) an entry: kind 0 independent,",
         "1 supplier, 2 witness. The sandbox registrar's entries are labelled as test entries, and it can",
-        "never touch an entry the real desk verified."
+        "never touch an entry the real desk verified, refused or revoked (v7: a \"no\" from the real desk",
+        "also leaves its key on the entry, so the sandbox registrar cannot bring it back)."
       ],
       "discriminator": [
         19,
@@ -2093,6 +2099,11 @@
       "code": 6031,
       "name": "AlreadyVerified",
       "msg": "Already verified: ask the desk to revoke it before changing the details"
+    },
+    {
+      "code": 6032,
+      "name": "SandboxEntry",
+      "msg": "A sandbox test entry cannot be used in a real campaign"
     }
   ],
   "types": [

@@ -122,9 +122,15 @@ export const supplierPda = (wallet: PublicKey) => pdaOf("supplier", wallet);
 export const witnessPda = (wallet: PublicKey) => pdaOf("witness", wallet);
 export const deliveryPda = (invoice: PublicKey, witness: PublicKey) =>
   PublicKey.findProgramAddressSync([Buffer.from("delivery"), invoice.toBuffer(), witness.toBuffer()], PROGRAM_ID)[0];
-/** Accounts every rule check may need; harmless on legacy campaigns (the program only reads them under new rules). */
-export const ruleAccounts = (campaign: PublicKey, payee?: PublicKey) =>
-  [rulesPda(campaign), ...(payee ? [supplierPda(payee)] : [])].map((pubkey) => ({ pubkey, isSigner: false, isWritable: false }));
+/** Accounts every rule check may need; harmless on legacy campaigns (the program only reads them under new rules).
+ *  Program v7 also reads the independent signer's entry of campaigns opened before it, to tell test campaigns
+ *  (sandbox entries allowed) from real ones; v6 ignores it, so this can ship before the upgrade. */
+export const ruleAccounts = (campaign: PublicKey, payee?: PublicKey, independent?: PublicKey | string) =>
+  [rulesPda(campaign), ...(payee ? [supplierPda(payee)] : []), ...(independent ? [independentPda(new PublicKey(independent))] : [])]
+    .map((pubkey) => ({ pubkey, isSigner: false, isWritable: false }));
+/** What a delivery confirmation carries, so v7 can see that a sandbox witness acts in a test campaign. */
+export const deliveryAccounts = (campaign: PublicKey, independent?: PublicKey | string) =>
+  [{ pubkey: campaign, isSigner: false, isWritable: false }, ...ruleAccounts(campaign, undefined, independent)];
 /** A checksum-valid tax number from 9 digits (sandbox test suppliers). */
 export function vknFrom(nine: string) {
   for (let c = 0; c < 10; c++) if (vknValid(nine + c)) return nine + c;

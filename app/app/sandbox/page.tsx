@@ -94,7 +94,7 @@ export default function Sandbox() {
       const ix = await programFor(charity)
         .methods.submitInvoice([...hash], toUnits(LINE.qty * LINE.unit), pub(b, "supplier"), `${LINE.qty} × ${LINE.item} @ ${LINE.unit}`, "sandbox:demo")
         .accounts({ authority: charity.publicKey, campaign: camp, invoice: pda })
-        .remainingAccounts(ruleAccounts(camp, pub(b, "supplier")))
+        .remainingAccounts(ruleAccounts(camp, pub(b, "supplier"), pub(b, "signer2")))
         .instruction();
       const sig = await send(new Transaction().add(ix), charity);
       let next = step({ ...b, invoice: pda.toBase58(), invoicePdf: btoa(String.fromCharCode(...pdf)) }, `Charity posted the supplier's sample invoice: ${LINE.qty} × ${LINE.item} = ${usd(LINE.qty * LINE.unit)}. The hash on chain is the SHA-256 of the PDF made for this run`, sig);
@@ -108,7 +108,7 @@ export default function Sandbox() {
     run("deliver", async (b) => {
       const w = kp(b, "witness");
       const h = photo ? await sha256(photo) : await sha256(await fetch(SAMPLE_PHOTO.path).then((r) => { if (!r.ok) throw new Error("The sample photo could not be loaded."); return r.blob(); }));
-      const ix = await confirmDeliveryIx(connection, w.publicKey, inv!, h, LINE.qty, "ok");
+      const ix = await confirmDeliveryIx(connection, w.publicKey, inv!, h, LINE.qty, "ok", pub(b, "signer2").toBase58());
       return step(b, `Village headman (test role) confirmed ${LINE.qty} kits arrived, with the SHA-256 of ${photo ? "your photo" : "the site's sample photo"}`, await send(new Transaction().add(ix), w));
     });
 
