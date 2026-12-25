@@ -63,8 +63,8 @@ export default function HeaderWallet() {
 
   if (!address)
     return (
-      <button className="btn sm wallet-pill" onClick={() => setVisible(true)} disabled={connecting}>
-        {connecting ? "Connecting…" : "Connect wallet"}
+      <button className="btn sm wallet-pill" aria-label="Connect wallet" onClick={() => setVisible(true)} disabled={connecting}>
+        {connecting ? "Connecting…" : <span>Connect<span className="wp-more"> wallet</span></span>}
       </button>
     );
 
