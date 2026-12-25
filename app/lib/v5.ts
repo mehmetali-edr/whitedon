@@ -104,7 +104,7 @@ export async function fastPay(conn: Connection, w: W, c: CampaignView, inv: Invo
     await program(conn, me).methods.fastPay().accounts({
       signer: me, campaign: camp, ext: extPda(camp), invoice, fast: fastPda(invoice), mint, vault: vaultPda(camp),
       payeeToken: payeeAta, tokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId,
-    }).remainingAccounts(ruleAccounts(camp, payee)).instruction(),
+    }).remainingAccounts(ruleAccounts(camp, payee, c.rules?.independent)).instruction(),
   ]);
   fetch("/api/auditor", { method: "POST" }).catch(() => {});
   return sig;

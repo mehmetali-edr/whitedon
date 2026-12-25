@@ -16,7 +16,7 @@ import fs from "node:fs";
 import { BN } from "@anchor-lang/core";
 import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { CHAIN, MINT, campaignPda, configPda, deliveryPda, donationPda, explorer, independentPda, invoicePda, ruleAccounts, rulesPda, supplierPda, toUnits, vaultPda, witnessPda, type InvoiceView } from "../lib/chain";
+import { CHAIN, MINT, campaignPda, configPda, deliveryAccounts, deliveryPda, donationPda, explorer, independentPda, invoicePda, ruleAccounts, rulesPda, supplierPda, toUnits, vaultPda, witnessPda, type InvoiceView } from "../lib/chain";
 import { SHOWCASE_IDS, metaById } from "../lib/catalog";
 import { SUPPLIERS } from "../lib/suppliers";
 import { auditInvoice } from "../lib/auditor";
@@ -125,7 +125,7 @@ async function invoice(id: number, i: Invoice) {
     plannedSol += 0.004;
     await run(`invoice ${what} (sha256 of ${i.file}.pdf)`, [
       await programAs(org).methods.submitInvoice([...hash], toUnits(i.qty * i.unit), payee, describe(i), `/samples/${i.file}.pdf`)
-        .accounts({ authority: org.publicKey, campaign: c, invoice: pda }).remainingAccounts(ruleAccounts(c, payee)).instruction(),
+        .accounts({ authority: org.publicKey, campaign: c, invoice: pda }).remainingAccounts(ruleAccounts(c, payee, independent.publicKey)).instruction(),
     ], [org]);
   }
   if (DRY) return say(`${what}: Auditor, then ${i.end}${i.photo ? `, then delivery confirmed with ${i.photo}` : ""}`);
@@ -152,7 +152,8 @@ async function invoice(id: number, i: Invoice) {
     const photo = createHash("sha256").update(fs.readFileSync(`public/samples/${i.photo}`)).digest();
     await run(`witness confirms ${what} with the photo's sha256`, [
       await programAs(witness).methods.confirmDelivery([...photo], i.qty, 0)
-        .accounts({ witness: witness.publicKey, witnessReg: witnessPda(witness.publicKey), invoice: pda, delivery: deliveryPda(pda, witness.publicKey), systemProgram: SystemProgram.programId }).instruction(),
+        .accounts({ witness: witness.publicKey, witnessReg: witnessPda(witness.publicKey), invoice: pda, delivery: deliveryPda(pda, witness.publicKey), systemProgram: SystemProgram.programId })
+        .remainingAccounts(deliveryAccounts(c, independent.publicKey)).instruction(),
     ], [witness]);
   }
 }
