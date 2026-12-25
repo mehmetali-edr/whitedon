@@ -1,8 +1,7 @@
 "use client";
-// Live disaster feed (USGS + GDACS, matched to campaign regions on the server).
+// Live disaster feed (USGS + GDACS), as information. It never asks for money: a real disaster must not
+// raise funds for a sample campaign. Only a verified charity's real campaign can be matched to an event.
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { metaById } from "@/lib/catalog";
 import type { DisasterEvent, DisasterFeed, DisasterMatch } from "@/lib/disasters";
 import { Glyph, type GlyphName } from "./Glyph";
 
@@ -24,8 +23,7 @@ const when = (ms: number) => {
   return h < 1 ? "just now" : h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
 };
 
-export function EventCard({ m, compact }: { m: DisasterMatch; compact?: boolean }) {
-  const meta = metaById(m.campaign);
+export function EventCard({ m }: { m: DisasterMatch }) {
   const e = m.event;
   return (
     <div className={`disaster-card ${e.level}`}>
@@ -40,12 +38,6 @@ export function EventCard({ m, compact }: { m: DisasterMatch; compact?: boolean 
         {m.km} km from {m.city} · {when(e.at)} · source <a className="x" href={e.url} target="_blank" rel="noreferrer">{e.source} ↗</a>
         {" · "}pre-disaster price baseline started for {m.city}
       </div>
-      {!compact && meta && (
-        <div className="row between wrap" style={{ gap: 8 }}>
-          <span>Raising in this area: <b>{meta.title}</b></span>
-          <Link className="btn sm" href={`/campaign/${meta.slug}`}>Give to this campaign →</Link>
-        </div>
-      )}
     </div>
   );
 }
@@ -60,7 +52,7 @@ export default function DisasterAlerts() {
         <h2 style={{ fontSize: 19 }}><span className="pulse" /> Live disaster feed</h2>
         <span className="note">USGS earthquakes (M5+) and GDACS alerts · updated {when(f.fetchedAt)}</span>
       </div>
-      {f.matches.length === 0 && <div className="note">No current disaster reaches a campaign region. Recent events worldwide are listed below.</div>}
+      <div className="note">Real events, shown for information only. The campaigns here are samples in made-up places, so no event is linked to one. When an event hits a region where a verified charity runs a real campaign, WhiteDon would show the event on that campaign and freeze the prices from before it, so the Auditor can spot price jumps.</div>
       {f.matches.filter((m, i, a) => a.findIndex((x) => x.event.id === m.event.id) === i).slice(0, 3).map((m) => <EventCard key={m.event.id + m.campaign} m={m} />)}
       <button className="linkish note" style={{ justifySelf: "start" }} onClick={() => setAll(!all)}>{all ? "Hide" : "Show"} the latest {Math.min(8, f.events.length)} events worldwide</button>
       {all && f.events.slice(0, 8).map((e) => (

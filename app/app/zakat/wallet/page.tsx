@@ -9,6 +9,8 @@ import { useSearchParams } from "next/navigation";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CAMPAIGNS, metaById } from "@/lib/catalog";
+import { canTakeGifts } from "@/lib/orgTypes";
+import { isPublicId } from "@/lib/publicTotals";
 import { MINT, confirmTx, explorer, isUsdc, usd } from "@/lib/chain";
 import { KIND, buildDonateTx, preflight } from "@/lib/donate";
 import { programError } from "@/lib/errors";
@@ -98,9 +100,9 @@ function ZakatWallet() {
   const left = v?.hawl ? Math.max(0, v.hawl.startedAt + v.hawlSecs - Math.floor(now / 1000)) : null;
   const complete = left === 0;
 
-  const verified = (org: string) => orgs?.orgs[org]?.status === "verified";
-  const eligible = CAMPAIGNS.filter((m) => ELIGIBLE.includes(m.category) && verified(m.org));
-  const others = CAMPAIGNS.filter((m) => !ELIGIBLE.includes(m.category) && verified(m.org));
+  const open = (m: { id: number; org: string }) => isPublicId(m.id) && canTakeGifts(orgs?.orgs, m.org);
+  const eligible = CAMPAIGNS.filter((m) => ELIGIBLE.includes(m.category) && open(m));
+  const others = CAMPAIGNS.filter((m) => !ELIGIBLE.includes(m.category) && open(m));
   // Rule-based suggestion (explained on screen, not AI): split by what each campaign still needs.
   const plan = useMemo(() => {
     const need = eligible.map((m) => {
@@ -288,7 +290,7 @@ function ZakatWallet() {
 
             <section className="card pad grid" style={{ gap: 10, opacity: complete ? 1 : 0.6 }}>
               <h2 style={{ fontSize: 19 }}>3. Pay zakat</h2>
-              <div className="note">Suggested split (a rule, not AI): your {usd(due, 2)} is shared by what each eligible, verified campaign still needs. Change any amount.</div>
+              <div className="note">Suggested split (a rule, not AI): your {usd(due, 2)} is shared by what each eligible sample campaign still needs. Change any amount.</div>
               {plan.map((p) => (
                 <label key={p.campaign} className="row between" style={{ gap: 12 }}>
                   <span>{metaById(p.campaign)?.title} <span className="chip ok">zakat-eligible</span>{isUsdc(state?.campaigns.find((c) => c.id === p.campaign)?.mint) && <span className="chip"> takes USDC</span>}</span>

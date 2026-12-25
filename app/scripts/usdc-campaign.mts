@@ -5,13 +5,13 @@ import { localKey, signInAs } from "./signin.mts";
 const BASE = process.argv[2] ?? "http://localhost:3201";
 const { cookie } = await signInAs(BASE, localKey("org"));
 const draft = {
-  title: "Winter coats for 200 children in Kars",
+  title: "Winter coats for 200 children in Quillmere",
   category: 0,
   urgent: true,
   goalUsd: 9000,
-  location: "Kars, Türkiye",
+  location: "Quillmere, fictional place",
   org: "Anatolia Relief Network",
-  blurb: "It drops to −25 °C in Kars. Warm coats, boots and gloves for 200 children of families who lost work this winter. This campaign takes Circle's USDC on Solana devnet.",
+  blurb: "It drops to −25 °C in Quillmere. Warm coats, boots and gloves for 200 children of families who lost work this winter. This campaign takes Circle's USDC on Solana devnet.",
   lines: [],
   mode: "rules",
 };

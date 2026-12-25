@@ -1,0 +1,2 @@
+# Sample invoices and photos: their SHA-256 is on Solana, so git must never change a byte.
+app/public/samples/** binary

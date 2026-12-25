@@ -5,10 +5,13 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { CAMPAIGNS, CATEGORIES } from "./catalog";
+import { CATEGORIES, SHOWCASE_IDS, metaById, type CampaignMeta } from "./catalog";
 import { usd, type ChainState } from "./chain";
 import { geminiJson, hasGemini } from "./gemini";
 import { chatKind, chatReply, detectIntent, replyLang } from "./assistantIntent";
+
+/** The assistant only suggests the showcase: never the archive, a demo replay or a test campaign. */
+const CAMPAIGNS = SHOWCASE_IDS.map((id) => metaById(id)) as CampaignMeta[];
 
 export type Allocation = { campaignId: number; amount: number; reason: string };
 export type Plan = { reply: string; budget: number; allocations: Allocation[]; mode: "claude" | "gemini" | "rules"; intent: "donate" | "chat" };
@@ -66,7 +69,7 @@ export function rulePlan(text: string, state: ChainState | null, lang: "en" | "t
       campaignId: id,
       amount: amt,
       reason: m.urgent
-        ? tr ? `Acil: sahadaki aileler için hâlâ ${usd(need(state, id))} gerekiyor.` : `Urgent: ${usd(need(state, id))} still needed for families on the ground.`
+        ? tr ? `Acil (örnek kampanya): hedefe ${usd(need(state, id))} kaldı.` : `Urgent sample campaign: ${usd(need(state, id))} left to reach the goal.`
         : tr ? `Hedefe ulaşmak için ${usd(need(state, id))} kaldı.` : `${CATEGORIES[m.category].label}: ${usd(need(state, id))} left to reach the goal.`,
     };
   });
@@ -86,7 +89,7 @@ const PlanSchema = z.object({
   allocations: z.array(z.object({ campaign_id: z.number().int(), amount_usd: z.number(), reason: z.string() })).describe("Empty when intent is chat."),
 });
 
-const SYSTEM = `You are WhiteDon's donation assistant. You help a donor split a gift across verified campaigns on WhiteDon.
+const SYSTEM = `You are WhiteDon's donation assistant. You help a donor split a gift across the sample campaigns on WhiteDon. This is a demo on Solana devnet: test money, made-up campaigns, places and organizations. Never say or imply that a campaign, organization or need is real or verified.
 Only suggest campaigns from the list you are given. Never exceed the donor's budget; whole dollars, at least $5 each. If the donor wants to give but states no budget, suggest $50.
 Not every message is a donation request. Thanks, greetings, small talk and questions about WhiteDon get intent "chat", a short answer and NO allocations. Never invent a donation the donor did not ask for.
 How WhiteDon works, for questions: a gift waits in an on-chain vault, never in the charity's account, and is paid to a registered supplier only after an independent signer approves the invoice; every step is on Track a donation.

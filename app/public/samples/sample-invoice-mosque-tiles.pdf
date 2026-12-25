@@ -1,0 +1,428 @@
+%PDF-1.3
+%ºß¬à
+3 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 419.5299999999999727 595.2799999999999727]
+/Contents 4 0 R
+>>
+endobj
+4 0 obj
+<<
+/Length 3818
+>>
+stream
+0.5670000000000001 w
+0 G
+0.99 0.94 0.85 rg
+0. 595.2799999999999727 419.5275590551181608 -85.0393700787401627 re
+f
+BT
+/F2 19 Tf
+21.8499999999999979 TL
+0.471 0.235 0.078 rg
+34.0157480314960665 555.5949606299212746 Td
+(SAMPLE INVOICE) Tj
+ET
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.471 0.235 0.078 rg
+34.0157480314960665 532.9177952755904926 Td
+(Test data, not a real purchase. Fictional supplier and buyer.) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+34.0157480314960665 479.0595275590550841 Td
+(Invoice no.) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+102.0472440944882067 479.0595275590550841 Td
+(SAMPLE-3001) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+34.0157480314960665 459.2170078740157351 Td
+(Date) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+102.0472440944882067 459.2170078740157351 Td
+(2026-12-25) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+34.0157480314960665 439.3744881889763292 Td
+(Supplier) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+102.0472440944882067 439.3744881889763292 Td
+(Test supplier A, goods \(sample role\)) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+34.0157480314960665 419.5319685039369233 Td
+(Buyer) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+102.0472440944882067 419.5319685039369233 Td
+(Orlenfell District Trust \(sample organization\)) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+34.0157480314960665 399.6894488188976311 Td
+(Campaign) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+102.0472440944882067 399.6894488188976311 Td
+(Neighborhood mosque roof repair) Tj
+ET
+0.96 0.92 0.87 rg
+34.0157480314960665 351.5004724409448045 351.496062992126042 -22.677165354330711 re
+f
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+42.5196850393700814 335.9099212598424629 Td
+(Item) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+233.6788188976377967 335.9099212598424629 Td
+(Qty) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+268.1110236220472984 335.9099212598424629 Td
+(Unit price) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+341.1928740157480888 335.9099212598424629 Td
+(Amount) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+42.5196850393700814 308.9807874015747302 Td
+(Roof tile bundle) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+244.223818897637841 308.9807874015747302 Td
+(8) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+283.0260236220472621 308.9807874015747302 Td
+($22.00) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.157 0.118 0.098 rg
+342.9978740157480956 308.9807874015747302 Td
+($176.00) Tj
+ET
+0.78 0.71 0.63 RG
+34.0157480314960665 294.8075590551180198 m
+385.5118110236221014 294.8075590551180198 l
+S
+BT
+/F2 11 Tf
+12.6499999999999986 TL
+0.157 0.118 0.098 rg
+189.2530708661417407 272.1303937007873515 Td
+(Total) Tj
+ET
+BT
+/F2 11 Tf
+12.6499999999999986 TL
+0.157 0.118 0.098 rg
+276.1378740157480252 272.1303937007873515 Td
+($176.00 test dollars) Tj
+ET
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.431 0.353 0.314 rg
+34.0157480314960665 198.4296062992125371 Td
+(Paid, if approved, in tUSD \(a Solana devnet test token with no value\) to wallet) Tj
+ET
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.431 0.353 0.314 rg
+34.0157480314960665 184.2563779527558268 Td
+(GNmYQvYVFmsEPauP6Ekr4J3uzLs68SqmbLirNw9N1Ugk) Tj
+ET
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.431 0.353 0.314 rg
+34.0157480314960665 161.5792125984251015 Td
+(The SHA-256 fingerprint of this exact file is written on Solana devnet as the invoice's hash.) Tj
+ET
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.431 0.353 0.314 rg
+34.0157480314960665 147.405984251968448 Td
+(Change one byte of the file and the fingerprint no longer matches.) Tj
+ET
+endstream
+endobj
+1 0 obj
+<</Type /Pages
+/Kids [3 0 R ]
+/Count 1
+>>
+endobj
+5 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+6 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+7 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+8 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+9 0 obj
+<<
+/Type /Font
+/BaseFont /Courier
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+10 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+11 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+12 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+13 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Roman
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+14 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+15 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Italic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+16 0 obj
+<<
+/Type /Font
+/BaseFont /Times-BoldItalic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+17 0 obj
+<<
+/Type /Font
+/BaseFont /ZapfDingbats
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+18 0 obj
+<<
+/Type /Font
+/BaseFont /Symbol
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+2 0 obj
+<<
+/ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
+/Font <<
+/F1 5 0 R
+/F2 6 0 R
+/F3 7 0 R
+/F4 8 0 R
+/F5 9 0 R
+/F6 10 0 R
+/F7 11 0 R
+/F8 12 0 R
+/F9 13 0 R
+/F10 14 0 R
+/F11 15 0 R
+/F12 16 0 R
+/F13 17 0 R
+/F14 18 0 R
+>>
+/XObject <<
+>>
+>>
+endobj
+19 0 obj
+<<
+/Producer (jsPDF 3.0.4)
+/Title (SAMPLE INVOICE SAMPLE-3001)
+/Subject (Test data, not a real purchase)
+/Creator (WhiteDon sample generator)
+/CreationDate (D:20261225120000+03'00')
+>>
+endobj
+20 0 obj
+<<
+/Type /Catalog
+/Pages 1 0 R
+/OpenAction [3 0 R /FitH null]
+/PageLayout /OneColumn
+>>
+endobj
+xref
+0 21
+0000000000 65535 f 
+0000004022 00000 n 
+0000005839 00000 n 
+0000000015 00000 n 
+0000000152 00000 n 
+0000004079 00000 n 
+0000004204 00000 n 
+0000004334 00000 n 
+0000004467 00000 n 
+0000004604 00000 n 
+0000004727 00000 n 
+0000004856 00000 n 
+0000004988 00000 n 
+0000005124 00000 n 
+0000005252 00000 n 
+0000005379 00000 n 
+0000005508 00000 n 
+0000005641 00000 n 
+0000005743 00000 n 
+0000006087 00000 n 
+0000006288 00000 n 
+trailer
+<<
+/Size 21
+/Root 20 0 R
+/Info 19 0 R
+/ID [ <00000000000000000000000000000000> <00000000000000000000000000000000> ]
+>>
+startxref
+6392
+%%EOF

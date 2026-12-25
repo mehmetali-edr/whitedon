@@ -1,10 +1,11 @@
-// Organization verification, server side. Verified records ship with the repo
-// (lib/orgs-verified.json, each pointing at its two signed devnet transactions); new
-// applications and approvals live in the store on top of them.
+// Organization verification, server side. The demo's made-up organizations ship with the repo
+// (lib/orgs-sample.json) and are marked "sample": no licence, no authority, never "verified".
+// Real applications and approvals live in the store.
 import "server-only";
 import { createHash } from "node:crypto";
-import baseline from "./orgs-verified.json";
+import sampleNames from "./orgs-sample.json";
 import { CAMPAIGNS } from "./catalog";
+import { CHAIN } from "./chain";
 import { memoText } from "./memo";
 import { anchorAs, checkWalletMemo } from "./memoServer";
 import { keys, loadRegistry } from "./server";
@@ -14,8 +15,14 @@ import { DESK, applicationRecord, approvalRecord, type OrgRecord } from "./orgTy
 const KEY = "orgs";
 const sha = (t: string) => createHash("sha256").update(t).digest("hex");
 
+/** Anything the server's own demo charity key stands for is a sample, whatever was signed for it. */
+const asSample = (name: string): OrgRecord => ({ name, wallet: CHAIN.org, licenseNo: "", authority: "", status: "sample", appliedAt: 0, applyTx: "", signedWith: "demo" });
+
 export async function listOrgs(): Promise<Record<string, OrgRecord>> {
-  return { ...(baseline as Record<string, OrgRecord>), ...((await store.get<Record<string, OrgRecord>>(KEY)) ?? {}) };
+  const out: Record<string, OrgRecord> = {};
+  for (const o of Object.values((await store.get<Record<string, OrgRecord>>(KEY)) ?? {})) out[o.name] = o.signedWith === "demo" ? asSample(o.name) : o;
+  for (const n of sampleNames) out[n] = asSample(n);
+  return out;
 }
 
 /** Organizations that run a campaign here. */
@@ -51,7 +58,9 @@ async function save(rec: OrgRecord) {
 }
 
 async function notVerified(name: string) {
-  if ((await listOrgs())[name]?.status === "verified") throw new Error("This organization is already verified.");
+  const status = (await listOrgs())[name]?.status;
+  if (status === "sample") throw new Error("This name belongs to a sample organization of the demo. Use your organization's own name.");
+  if (status === "verified") throw new Error("This organization is already verified.");
 }
 
 /** The applicant signed the memo in its own wallet; we read the transaction back from Solana. */
@@ -76,7 +85,7 @@ export async function applyDemo(b: Partial<AppIn>) {
 export async function approveMemo(name: string) {
   const o = (await listOrgs())[name];
   if (!o) throw new Error("No application from this organization.");
-  if (o.status === "verified") throw new Error("Already verified.");
+  if (o.status !== "pending") throw new Error(o.status === "sample" ? "A sample organization cannot be verified." : "Already verified.");
   return { memo: memoText("org-verified", sha(approvalRecord(o))), org: o };
 }
 

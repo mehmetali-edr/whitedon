@@ -5,10 +5,11 @@ import Link from "next/link";
 import { explorer, short } from "@/lib/chain";
 import { ago } from "@/components/Bits";
 import type { Track } from "@/lib/track";
+import { FingerprintCheck } from "@/components/Fingerprint";
 import ReceiptButton from "@/components/ReceiptButton";
 import { Glyph, type GlyphName } from "@/components/Glyph";
 
-const ICON: Record<string, GlyphName> = { donation: "heart", vault: "lock", invoice: "receipt", held: "stop", photo: "camera", approved: "pen", released: "check", vetoed: "ban", waiting: "hourglass", lastmile: "handshake" };
+const ICON: Record<string, GlyphName> = { donation: "heart", vault: "lock", invoice: "receipt", held: "stop", photo: "camera", approved: "pen", released: "check", vetoed: "ban", waiting: "hourglass", lastmile: "handshake", delivery: "box" };
 
 export default function TrackPage({ params }: { params: Promise<{ ref: string }> }) {
   const { ref } = use(params);
@@ -34,9 +35,9 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
     <>
       <div className="section-title page-hero">
         <div>
-          <h1 style={{ fontSize: 30 }}>Where your money went</h1>
+          <h1 style={{ fontSize: 30 }}>Where this gift went</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
-            From your transaction to the vault, the supplier&apos;s invoice and the AI Auditor, the signers, the payout and the delivery photo. Every step links to the Solana explorer, so you don&apos;t have to take our word for it.
+            From the gift to the vault, the supplier&apos;s invoice and the AI Auditor, the signers, the payout and who received the goods. Test dollars on Solana devnet. Every step links to the Solana explorer, so you don&apos;t have to take our word for it.
           </p>
           <div className="note mono" style={{ marginTop: 8, color: "#f3c98a" }}>
             {isSig ? "tx" : "receipt"} <a className="x" style={{ color: "#f3c98a" }} href={explorer(isSig ? "tx" : "address", ref)} target="_blank" rel="noreferrer">{ref.slice(0, 10)}…{ref.slice(-6)}</a>
@@ -48,7 +49,7 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
       {t?.parts.map((p) => (
         <div key={p.receipt} className="card pad grid" style={{ gap: 12, marginBottom: 16 }}>
           <div className="row between wrap" style={{ gap: 8 }}>
-            <h2 style={{ fontSize: 20 }}><Link className="x" href={`/campaign/${p.slug}`}>{p.title}</Link></h2>
+            <h2 style={{ fontSize: 20 }}>{p.slug ? <Link className="x" href={`/campaign/${p.slug}`}>{p.title}</Link> : p.title}</h2>
             <span className="note">{p.kind} ${p.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{p.share > 0 ? ` · ${(p.share * 100).toFixed(p.share < 0.01 ? 2 : 1)}% of everything given to this vault` : ""}</span>
           </div>
           <ol className="track">
@@ -58,8 +59,9 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
                 <div>
                   <b>{s.title}</b>
                   {s.detail && <div className="note">{s.detail}</div>}
+                  {s.file && <div className="row wrap note" style={{ gap: 10 }}><a className="x" href={s.file.href} target="_blank" rel="noreferrer">{s.file.label}</a><FingerprintCheck href={s.file.href} onChain={s.file.hash} /></div>}
                   <div className="note">
-                    {s.who && <>by {s.who.length > 30 ? <span className="mono">{short(s.who)}</span> : s.who} · </>}
+                    {s.who && <>by {/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s.who) ? <span className="mono">{short(s.who)}</span> : s.who} · </>}
                     {s.at ? ago(s.at) : ""}
                     {s.tx && <> · <a className="x" href={explorer("tx", s.tx)} target="_blank" rel="noreferrer">✓ on Solana</a></>}
                     {!s.tx && s.addr && <> · <a className="x" href={explorer("address", s.addr)} target="_blank" rel="noreferrer">✓ on Solana</a></>}

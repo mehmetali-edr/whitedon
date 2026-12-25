@@ -62,7 +62,7 @@ function StepIcon({ k }: { k: string }) {
 /** What each step looks like once it ran (amounts match lib/demo.ts). */
 function StepVisual({ k, r }: { k: string; r: Exclude<Result, { error: string }> }) {
   if (k === "campaign") {
-    const title = r.text.match(/"(.+?)"/)?.[1] ?? "Flash flood relief in Rize";
+    const title = r.text.match(/"(.+?)"/)?.[1] ?? "Flash flood relief in Fernoska";
     return (
       <div className="dv dv-campaign">
         <span className="cine-badge urgent">● Urgent</span>
@@ -191,7 +191,7 @@ export default function Demo() {
       <section className="badge-stage demo-stage">
         <div className="demo-head">
           <div>
-            <h1>The whole story in <em>six</em> real transactions</h1>
+            <h1>The whole story in <em>six</em> devnet transactions</h1>
             <div style={{ color: "#f3e3cc", fontSize: 13, marginTop: 6 }}>
               Demo mode plays every role with WhiteDon&apos;s own devnet keys, so it runs on the <b>legacy rules</b>. To see the new rules (independent signer, verified
               supplier, delivery witness, each in its own key), use the <Link href="/sandbox" style={{ color: "#f3c98a", textDecoration: "underline" }}>role sandbox</Link>.

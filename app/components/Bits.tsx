@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { CATEGORIES, metaById, type CampaignMeta } from "@/lib/catalog";
+import { CATEGORIES, type CampaignMeta } from "@/lib/catalog";
 import { explorer, usd, type CampaignView, type InvoiceView } from "@/lib/chain";
 import { CatGlyph } from "./Glyph";
 
@@ -74,7 +74,7 @@ export function AddrLink({ addr, children }: { addr: string; children: React.Rea
   );
 }
 
-export const campaignName = (id: number) => metaById(id)?.title ?? `Campaign #${id}`;
+export { campaignName } from "@/lib/catalog";
 
 export function ago(unix: number) {
   const s = Math.max(1, Math.floor(Date.now() / 1000 - unix));

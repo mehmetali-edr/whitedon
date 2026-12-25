@@ -1,7 +1,9 @@
 "use client";
-// "Verified organization" badge: licence number, and a link to the desk's signed approval.
+// Organization badge. "Verified" is only for a real organization the desk approved; the demo's own
+// organizations are labelled as fictional samples, with no licence or authority.
 import Link from "next/link";
 import { explorer } from "@/lib/chain";
+import { canTakeGifts } from "@/lib/orgTypes";
 import { useOrgs } from "@/lib/useOrgs";
 import { Glyph } from "./Glyph";
 
@@ -10,6 +12,7 @@ export function OrgBadge({ name, light = false }: { name: string; light?: boolea
   if (!data) return null;
   const o = data.orgs[name];
   const color = light ? "#f3c98a" : undefined;
+  if (o?.status === "sample") return <span className="org-badge" style={{ color }}>Sample organization (fictional)</span>;
   if (o?.status === "verified")
     return (
       <span className="org-badge ok" style={{ color }}>
@@ -24,9 +27,9 @@ export function OrgBadge({ name, light = false }: { name: string; light?: boolea
   );
 }
 
-/** True once the org's approval is known; null while loading. */
-export function useVerified(name: string | undefined) {
+/** True when its campaigns can take (test) gifts: approved, or a sample; null while loading. */
+export function useCanGive(name: string | undefined) {
   const data = useOrgs();
   if (!data || !name) return null;
-  return data.orgs[name]?.status === "verified";
+  return canTakeGifts(data.orgs, name);
 }

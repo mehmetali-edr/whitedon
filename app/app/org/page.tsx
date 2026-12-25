@@ -215,6 +215,14 @@ function Verification({ org, rec, busy, run }: {
   const [licenseNo, setLicense] = useState("");
   const [authority, setAuthority] = useState("");
   const [newName, setNewName] = useState("");
+  if (rec?.status === "sample")
+    return (
+      <div className="card pad grid" style={{ gap: 6 }}>
+        <h3 style={{ fontSize: 16 }}>Verification</h3>
+        <span className="chip warn" style={{ justifySelf: "start" }}>Sample organization (fictional)</span>
+        <div className="note">Made up for this demo and played by WhiteDon&apos;s own test key. It has no licence, and it is not verified. It can take test gifts only.</div>
+      </div>
+    );
   if (rec?.status === "verified")
     return (
       <div className="card pad grid" style={{ gap: 6 }}>
@@ -239,7 +247,7 @@ function Verification({ org, rec, busy, run }: {
         </>
       ) : (
         <>
-          <div className="note">Donations open after approval. Sign your application (licence number and issuing authority) in your own wallet. In this devnet demo licence numbers can be made up.</div>
+          <div className="note">Donations open after approval. A real organization signs its application (licence number and issuing authority) in its own wallet, and the desk checks it. Please do not enter another organization's details.</div>
           <input className="input" placeholder={`Organization (default: ${org})`} value={newName} onChange={(e) => setNewName(e.target.value)} />
           <input className="input" placeholder="Licence / registration no." value={licenseNo} onChange={(e) => setLicense(e.target.value)} />
           <input className="input" placeholder="Issuing authority" value={authority} onChange={(e) => setAuthority(e.target.value)} />
@@ -257,8 +265,8 @@ function Verification({ org, rec, busy, run }: {
           {!newName.trim() && (
             <button className="btn ghost sm" disabled={busy !== null} onClick={() => run("apply-demo", async () => {
               await orgPost({ action: "apply-demo", ...body });
-              return "Application signed with the demo charity key.";
-            })}>Or sign with the demo charity key</button>
+              return "Marked as a sample organization (fictional).";
+            })}>Or mark it as a sample organization</button>
           )}
         </>
       )}

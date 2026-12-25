@@ -3,7 +3,7 @@
 // cards with their delivery timeline and the charity-signed receipt on Solana (memo).
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { metaById } from "@/lib/catalog";
+import { campaignName, metaById } from "@/lib/catalog";
 import { usd } from "@/lib/chain";
 import { itemValue, remaining, STATUS_LABEL } from "@/lib/inkindTypes";
 import { inkindAction, setInkindAddress, useInkind, type PublicShipment } from "@/lib/useInkind";
@@ -13,7 +13,7 @@ import { TxLink, ago } from "./Bits";
 import { Glyph } from "./Glyph";
 
 const city = (campaign: number) => metaById(campaign)?.location.split(",")[0] ?? "the depot";
-const ctitle = (campaign: number) => metaById(campaign)?.title ?? `Campaign #${campaign}`;
+const ctitle = (campaign: number) => campaignName(campaign);
 
 /** The connected Solana wallet, kept in step with the in-kind poller. */
 export function useInkindWallet() {
@@ -194,7 +194,7 @@ export function ShipmentCard({ s, depot = false }: { s: PublicShipment; depot?: 
       {s.status === "pledged" && !depot && s.mine && (
         <div className="grid" style={{ gap: 8 }}>
           <div className="note">
-            Send the parcel to <b>WhiteDon partner depot, {where}</b> and write <b className="mono">{s.code}</b> on it.
+            Send the parcel to <b>sample depot, {where}</b> and write <b className="mono">{s.code}</b> on it.
           </div>
           <div className="row">
             <input className="input" placeholder="Tracking number (optional)" value={tracking} onChange={(e) => setTracking(e.target.value)} />
@@ -235,7 +235,7 @@ export function InkindSection({ campaign }: { campaign: number }) {
         <h2 style={{ fontSize: 19 }}>Give goods instead</h2>
         <Link href="/goods" className="btn ghost sm">My parcels</Link>
       </div>
-      <p className="note" style={{ margin: 0 }}>You can also send goods. The auditor warns before you send more than is needed, and surplus that arrives is moved on to a campaign that still needs it. The charity signs every receipt on Solana.</p>
+      <p className="note" style={{ margin: 0 }}>Try sending goods too (a sample need list: please do not post a real parcel). The auditor warns before you send more than is needed, and surplus that arrives is moved on to a campaign that still needs it. The charity signs every receipt on Solana.</p>
       <NeedList campaign={campaign} onPick={(i) => { setPick(i); setOpen(true); }} />
       {open ? (
         <div className="pledge">

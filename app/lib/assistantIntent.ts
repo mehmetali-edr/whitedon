@@ -30,8 +30,8 @@ const REPLIES: Record<ChatKind, Record<Lang, string>> = {
     tr: `Rica ederim! Bağış yapmak istediğinde bütçeni ve amacını yazman yeterli, örneğin "40 dolar deprem ve kütüphane için".`,
   },
   greeting: {
-    en: `Hi! I can split a gift across verified campaigns for you. Try "$50 wherever it's needed most".`,
-    tr: `Merhaba! Bağışını doğrulanmış kampanyalara bölüştürebilirim. Örneğin "50 dolar en çok ihtiyaç olan yere" yaz.`,
+    en: `Hi! I can split a test gift across the sample campaigns for you. Try "$50 wherever it's needed most".`,
+    tr: `Merhaba! Test bağışını örnek kampanyalara bölüştürebilirim. Örneğin "50 dolar en çok ihtiyaç olan yere" yaz.`,
   },
   trust: {
     en: `Your gift never reaches the charity's account. It waits in an on-chain vault and is paid straight to a registered supplier, only after an independent signer approves the invoice. You can follow every step on Track a donation.`,

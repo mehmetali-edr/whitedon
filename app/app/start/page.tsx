@@ -16,14 +16,14 @@ type Draft = {
 
 const EXAMPLES = {
   en: [
-    "Flash floods hit Rize tonight, 80 families need tents, blankets and hot meals",
-    "Our village school in Van needs a library for 150 kids",
-    "Plant 3,000 saplings on the burned hills of Antalya this spring",
+    "Flash floods hit Fernoska tonight, 80 families need tents, blankets and hot meals",
+    "Our village school in Quillmere needs a library for 150 kids",
+    "Plant 3,000 saplings on the burned hills of Vellamar this spring",
   ],
   tr: [
-    "Rize'de bu gece sel oldu, 80 aileye çadır, battaniye ve sıcak yemek lazım",
-    "Van'daki köy okulumuza 150 çocuk için kütüphane gerekiyor",
-    "Antalya'da yanan tepelere bu bahar 3.000 fidan dikelim",
+    "Fernoska'da bu gece sel oldu, 80 aileye çadır, battaniye ve sıcak yemek lazım",
+    "Quillmere'deki köy okulumuza 150 çocuk için kütüphane gerekiyor",
+    "Vellamar'da yanan tepelere bu bahar 3.000 fidan dikelim",
   ],
 };
 
@@ -89,13 +89,16 @@ function Start() {
         <div>
           <h1 style={{ fontSize: 30 }}>Start a campaign from one sentence</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
-            Describe the need. The agent drafts the title, cause, goal and a priced budget. You review every field, then it opens on Solana with three signers and the AI Auditor already attached.
+            Describe the need. The agent drafts the title, cause, goal and a priced budget. You review every field, then it opens on Solana devnet with three signers and the AI Auditor attached.
           </p>
         </div>
       </div>
 
+      <div className="verdict wait" style={{ marginBottom: 14 }}>
+        <b>A test tool, on the old rules.</b> A campaign opened here runs without the independent signer, supplier registry and delivery witness, and WhiteDon&apos;s own test keys act as the charity and as all three signers. It is not shown on the home page or in any total. To see the new rules, use the <Link className="x" href="/sandbox">role sandbox</Link>.
+      </div>
       <div className="card pad grid" style={{ gap: 12 }}>
-        <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={lang === "tr" ? "ör. Rize'de bu gece sel oldu, 80 aileye çadır ve sıcak yemek lazım" : "e.g. Flash floods hit Rize tonight, 80 families need tents and hot meals"} />
+        <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={lang === "tr" ? "ör. Fernoska'da bu gece sel oldu, 80 aileye çadır ve sıcak yemek lazım" : "e.g. Flash floods hit Fernoska tonight, 80 families need tents and hot meals"} />
         <div className="row wrap between">
           <div className="filter">
             {EXAMPLES[lang].map((e) => <button key={e} onClick={() => makeDraft(e)} disabled={busy !== null}>{e.slice(0, 42)}…</button>)}
@@ -123,7 +126,7 @@ function Start() {
             </div>
             <label className="grid" style={{ gap: 6 }}><span className="note">Organiser</span><input className="input" value={draft.org} onChange={(e) => set({ org: e.target.value })} /></label>
             <label className="grid" style={{ gap: 6 }}><span className="note">Story</span><textarea className="input" rows={2} value={draft.blurb} onChange={(e) => set({ blurb: e.target.value })} /></label>
-            <label className="row"><input type="checkbox" checked={draft.urgent} onChange={(e) => set({ urgent: e.target.checked })} /> Urgent (pinned to the top)</label>
+            <label className="row"><input type="checkbox" checked={draft.urgent} onChange={(e) => set({ urgent: e.target.checked })} /> Urgent</label>
             <div>
               <span className="note">Budget lines (the AI Auditor will check future invoices against these prices)</span>
               {draft.lines.map((l, i) => (
@@ -148,10 +151,10 @@ function Start() {
               <h3>{draft.title}</h3>
               <div className="note">{draft.location} · {draft.org}</div>
               <div className="row between"><span className="note">Goal</span><b>{usd(draft.goalUsd)}</b></div>
-              <div className="note">Signers: field coordinator, independent accountant, community representative (2 of 3). AI Auditor attached.</div>
+              <div className="note">Signers: three of WhiteDon's own test keys (2 of 3), on the old rules. AI Auditor attached.</div>
               {opened ? (
                 <div className="verdict fair">
-                  Live on Solana as campaign #{opened.meta.id}. <TxLink sig={opened.sig} />{" "}
+                  Open on Solana devnet as test campaign #{opened.meta.id}. <TxLink sig={opened.sig} />{" "}
                   <Link className="x" href={`/campaign/${opened.meta.slug}`}>Open page</Link>
                 </div>
               ) : (

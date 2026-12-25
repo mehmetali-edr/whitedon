@@ -1,5 +1,5 @@
 // Price reference end to end against a running server (default http://localhost:3201), on devnet:
-// a large order needs quotes, a non-lowest pick needs a reason, a Malatya tent priced at today's
+// a large order needs quotes, a non-lowest pick needs a reason, a Kestovar tent priced at today's
 // surge is compared with the pre-disaster baseline, and a far-too-high invoice is held.
 // Run: npx tsx scripts/price-e2e.mts [baseUrl]
 import { localKey, signInAs } from "./signin.mts";
@@ -24,9 +24,9 @@ const row = idx.rows.find((r: { item: string }) => r.item === "Family tent (4-pe
 ok(row && row.seedCount > 0 && row.baselines.length === 1, `index has tents: median $${row?.median}, baseline $${row?.baselines[0]?.baseline} → surge $${row?.baselines[0]?.surge}`);
 
 const cmp = await fetch(BASE + "/api/prices?item=tent&unit=piece&price=250&campaign=1&estimate=0").then((r) => r.json());
-ok(cmp.check.basis === "pre-disaster baseline" && cmp.check.level !== "ok", `Malatya tent at $250 judged against the baseline: ${cmp.check.level}, +${Math.round(cmp.check.overPct)}%`);
+ok(cmp.check.basis === "pre-disaster baseline" && cmp.check.level !== "ok", `Kestovar tent at $250 judged against the baseline: ${cmp.check.level}, +${Math.round(cmp.check.overPct)}%`);
 const far = await fetch(BASE + "/api/prices?item=tent&unit=piece&price=250&campaign=4&estimate=0").then((r) => r.json());
-ok(far.check.basis === "index", "Ankara campaign uses the normal index");
+ok(far.check.basis === "index", "Marrowick campaign uses the normal index");
 
 const none = await post("/api/orders", { action: "create", campaign: 1, supplier: 2, line: tent });
 ok(!none.ok && /quotes/.test(none.error), "a $5,000 order without quotes is refused");

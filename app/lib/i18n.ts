@@ -13,18 +13,19 @@ export function looksTurkish(text: string) {
   return /[çğıöşüÇĞİÖŞÜ]|\b(bağış|yardım|için|dolar|var|istiyorum|deprem|çocuk|hayvan|ağaç|cami|burs|kitap|nereye)\b/i.test(text);
 }
 
+/** Keyed by showcase campaign (SHOWCASE_IDS). */
 export const TITLE_TR: Record<number, string> = {
-  1: "Deprem acil yardım",
-  2: "300 köy çocuğu için kütüphane",
-  3: "Mahalle camisinin çatı onarımı",
-  4: "Sokak hayvanlarına kış barınağı",
-  5: "Yangın sonrası 10.000 fidan",
-  6: "40 mühendislik öğrencisine burs",
+  3000000001: "Deprem acil yardım",
+  3000000002: "300 köy çocuğu için kütüphane",
+  3000000003: "Mahalle camisinin çatı onarımı",
+  3000000004: "Sokak hayvanlarına kış barınağı",
+  3000000005: "Yangın sonrası 10.000 fidan",
+  3000000006: "40 mühendislik öğrencisine burs",
 };
 
 export const T = {
   en: {
-    hello: "Hi! Tell me what you care about and your budget. I'll suggest a split across verified campaigns, and you approve it once in your wallet.",
+    hello: "Hi! Tell me what you care about and your budget. I'll suggest a split across the sample campaigns (test money), and you approve it once in your wallet.",
     title: "Donation assistant",
     sub: "Suggests only. You approve in your wallet.",
     starters: ["I have $100. Send it where it's needed most.", "$60 for kids' education and animals", "I want to help earthquake families with $250"],
@@ -44,7 +45,7 @@ export const T = {
     fab: "Ask where to give",
   },
   tr: {
-    hello: "Merhaba! Neyi önemsediğini ve bütçeni yaz. Doğrulanmış kampanyalar arasında bir dağılım önereyim, cüzdanında tek seferde onaylarsın.",
+    hello: "Merhaba! Neyi önemsediğini ve bütçeni yaz. Örnek kampanyalar arasında (test parası) bir dağılım önereyim, cüzdanında tek seferde onaylarsın.",
     title: "Bağış asistanı",
     sub: "Sadece önerir. Onay senin cüzdanında.",
     starters: ["100 dolarım var, en çok ihtiyaç olan yere gitsin.", "Çocukların eğitimi ve hayvanlar için 60 dolar", "Depremzede ailelere 250 dolarla yardım etmek istiyorum"],

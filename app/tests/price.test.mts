@@ -8,11 +8,11 @@ const pt = (unitPrice: number, date: string, o: Partial<PricePoint> = {}): Price
 // Before the disaster tents cost ~170; after it, in the disaster city, ~250.
 const POINTS: PricePoint[] = [
   pt(160, "2026-06-01"), pt(170, "2026-07-10"), pt(175, "2026-08-20", { source: "seed" }), pt(180, "2026-09-15"), pt(165, "2026-10-30"),
-  pt(245, "2026-11-25", { city: "Malatya" }), pt(255, "2026-12-01", { city: "Malatya" }), pt(250, "2026-12-05", { city: "Malatya" }),
-  pt(250, "2026-12-07", { city: "Malatya" }), pt(260, "2026-12-09", { city: "Malatya" }), pt(248, "2026-12-11", { city: "Malatya" }),
+  pt(245, "2026-11-25", { city: "Kestovar" }), pt(255, "2026-12-01", { city: "Kestovar" }), pt(250, "2026-12-05", { city: "Kestovar" }),
+  pt(250, "2026-12-07", { city: "Kestovar" }), pt(260, "2026-12-09", { city: "Kestovar" }), pt(248, "2026-12-11", { city: "Kestovar" }),
   pt(15, "2026-12-01", { item: "Roof insulation (m²)", unit: "m2" }),
 ];
-const QUAKE: Disaster[] = [{ id: "q", name: "Test quake", start: "2026-11-20", days: 120, campaigns: [1], cities: ["Malatya"] }];
+const QUAKE: Disaster[] = [{ id: "q", name: "Test quake", start: "2026-11-20", days: 120, campaigns: [1], cities: ["Kestovar"] }];
 
 test("names and units are normalised", () => {
   assert.equal(normItem("çadır"), "Family tent (4-person)");
@@ -53,7 +53,7 @@ test("in a disaster's surge window the pre-disaster baseline is used", () => {
   assert.equal(c.level, "flag");
   assert.ok(c.current && c.current.median > 200);
   // Another campaign far from the disaster is compared with the normal index.
-  assert.equal(priceCheck(POINTS, "tent", "piece", 250, { campaign: 4, city: "Ankara", at: NOW, disasters: QUAKE }).basis, "index");
+  assert.equal(priceCheck(POINTS, "tent", "piece", 250, { campaign: 4, city: "Marrowick", at: NOW, disasters: QUAKE }).basis, "index");
   // After the window it is over.
   assert.equal(disasterFor(1, undefined, Date.parse("2027-04-01"), QUAKE), undefined);
 });

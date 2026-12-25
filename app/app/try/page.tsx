@@ -1,12 +1,13 @@
 "use client";
 // "Try it in 60 seconds": the golden path as a checklist that ticks itself as you go (it reads your
-// wallet, your donation receipts and your zakat record), plus a no-wallet tour of real devnet runs.
+// wallet, your donation receipts and your zakat record), plus a no-wallet tour of sample devnet runs.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { explorer, PROGRAM_ID } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
+import { pickReceipt } from "@/components/ReceiptPath";
 import { useTokenBalance } from "@/components/WalletCard";
 
 type Z = { hawl: { startedAt: number } | null; receipts: { tx: string }[]; secondsLeft: number | null } | null;
@@ -52,7 +53,7 @@ export default function Try() {
   const donations = s?.donations ?? [];
   const mine = donations.filter((d) => d.donor === address).sort((a, b) => b.time - a.time);
   const lastGift = mine[0];
-  const anyGift = [...donations].sort((a, b) => b.time - a.time)[0];
+  const sample = pickReceipt(s);
   const funded = (bal ?? 0) > 0 || mine.length > 0;
   const hawl = !!z?.hawl || !!z?.receipts.length;
   const paid = !!z?.receipts.length;
@@ -68,7 +69,7 @@ export default function Try() {
       action: lastGift ? <Link className="btn ghost sm" href={`/track/${lastGift.pda}`}>Track my gift →</Link> : <span className="note">Appears after you give.</span> },
     { done: hawl, title: "Start your hawl", body: <>Pick your madhhab and start the zakat year with one signature. Demo fast mode: the year lasts a couple of minutes.{z?.hawl && !paid && z.secondsLeft !== null ? <b> {z.secondsLeft > 0 ? `${z.secondsLeft}s left.` : "Complete: zakat is due."}</b> : null}</>,
       action: <Link className="btn ghost sm" href="/zakat/wallet">Open the zakat wallet →</Link> },
-    { done: paid, title: "Pay zakat with your niyyah", body: "Confirm the intention and pay: one transaction splits it across verified campaigns by need.",
+    { done: paid, title: "Pay zakat with your niyyah", body: "Confirm the intention and pay: one transaction splits it across sample campaigns by need.",
       action: <Link className="btn ghost sm" href="/zakat/wallet">Pay zakat →</Link> },
     { done: false, title: "Get your receipt and see the impact", body: "Download a PDF receipt with a QR code, and see every number on the platform with its proof.",
       action: <Link className="btn ghost sm" href="/impact">Impact & receipt →</Link> },
@@ -104,10 +105,10 @@ export default function Try() {
           {msg && <div className="note" style={{ marginTop: 8 }}>{msg}</div>}
         </div>
         <div className="card pad grid" style={{ gap: 10 }}>
-          <h2 style={{ fontSize: 18 }}>No wallet? Look at real runs</h2>
-          <div className="note">Everything below happened on Solana devnet and can be checked on the explorer.</div>
+          <h2 style={{ fontSize: 18 }}>No wallet? Look at sample runs</h2>
+          <div className="note">Test runs with test money. Every transaction is on Solana devnet and can be checked on the explorer.</div>
           <ul className="try-links">
-            {anyGift && <li><Link className="x" href={`/track/${anyGift.pda}`}>A real donation, step by step →</Link></li>}
+            {sample && <li><Link className="x" href={sample.track}>One test gift, from the vault to the delivery →</Link></li>}
             <li><Link className="x" href="/review">Invoices with the AI auditor&apos;s flags and reasons →</Link></li>
             <li><Link className="x" href="/signers">The signatures that release a payment →</Link></li>
             <li><Link className="x" href="/impact">Every number with its proof →</Link></li>

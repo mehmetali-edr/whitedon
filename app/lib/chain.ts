@@ -70,6 +70,8 @@ export const toUnits = (usd: number) => new BN(Math.round(usd * 10 ** DECIMALS))
 export const fromUnits = (v: { toString(): string } | number) => Number(v.toString()) / 10 ** DECIMALS;
 export const usd = (n: number, digits = 0) =>
   "$" + n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/** Early sandbox entries carry a wallet tag ("… Abcd…Wxyz") that was not always their own: leave it out. */
+export const cleanName = (s: string) => s.replace(/\s+[1-9A-HJ-NP-Za-km-z]{4}…[1-9A-HJ-NP-Za-km-z]{4}$/, "");
 export const short = (k: string) => k.slice(0, 4) + "…" + k.slice(-4);
 
 // ---- shapes the API sends to the browser ----

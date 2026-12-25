@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CAMPAIGNS, CATEGORIES, SUNSET_PHOTO } from "@/lib/catalog";
+import { isPublicId } from "@/lib/publicTotals";
 import { usd, confirmTx } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { buildDonateTx, preflight } from "@/lib/donate";
@@ -106,7 +107,7 @@ function FaithGiving({ t }: { t: Tradition }) {
 
   const total = t.rate ? Math.round(income * t.rate * 100) / 100 : free;
   const picks = useMemo(() => {
-    const first = t.suggested.map((c) => CAMPAIGNS.find((m) => m.category === c)).filter(Boolean) as typeof CAMPAIGNS;
+    const first = t.suggested.map((c) => CAMPAIGNS.find((m) => m.category === c && isPublicId(m.id))).filter(Boolean) as typeof CAMPAIGNS;
     return first.slice(0, 3);
   }, [t]);
   const plan = useMemo(() => {

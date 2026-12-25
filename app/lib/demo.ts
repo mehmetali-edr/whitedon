@@ -47,12 +47,12 @@ export async function runStep(step: Step) {
 
   if (step === "campaign") {
     const { meta, sig } = await openCampaign({
-      title: "Flash flood relief in Rize",
+      title: "Flash flood relief in Fernoska",
       category: 0,
       urgent: true,
       goalUsd: 20000,
-      location: "Rize, Türkiye",
-      org: "Black Sea Relief Volunteers",
+      location: "Fernoska, fictional place",
+      org: "Fernoska Relief Volunteers",
       blurb: "Overnight floods left 80 families without shelter. Tents, blankets and hot meals for the first two weeks.",
       lines: [],
       mode: "rules",

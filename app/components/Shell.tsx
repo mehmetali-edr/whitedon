@@ -103,8 +103,10 @@ export default function Shell({ children }: { children: ReactNode }) {
           )}
         </nav>
         <Manifesto />
+        <Link href="/about" className="note side-about">About WhiteDon</Link>
       </aside>
       <div className="main">
+        <div className="net-notice" role="note">Demo on Solana devnet: test money, sample campaigns and fictional organizations.</div>
         <header className="top">
           <Link href="/" className="brand-mobile">
             <span className="brand-mark" style={{ width: 30, height: 30 }}><LogoMark size={30} /></span> WhiteDon
@@ -133,6 +135,12 @@ export default function Shell({ children }: { children: ReactNode }) {
           </nav>
         )}
         <main className="page" key={path}>{children}</main>
+        <footer className="foot note">
+          <span>WhiteDon · demo on Solana devnet</span>
+          <Link className="x" href="/about">About</Link>
+          <Link className="x" href="/for-charities">For charities</Link>
+          <Link className="x" href="/archive">Archive</Link>
+        </footer>
       </div>
       <nav className="tabbar">
         {MAIN.filter((n) => n.tab).map((it) => (

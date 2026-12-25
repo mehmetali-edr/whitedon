@@ -98,7 +98,7 @@ export async function rolesOf(address: string | null): Promise<Roles> {
   if (!address) return NO_ROLES;
   loadRegistry();
   const [state, orgs] = await Promise.all([getState(), listOrgs()]);
-  const myOrgs = new Set(Object.values(orgs).filter((o) => o.status === "verified" && o.wallet === address).map((o) => o.name));
+  const myOrgs = new Set(Object.values(orgs).filter((o) => (o.status === "verified" || o.status === "sample") && o.wallet === address).map((o) => o.name));
   const charity = state.campaigns.filter((c) => c.authority === address || (metaById(c.id) && myOrgs.has(metaById(c.id)!.org))).map((c) => c.id);
   const signer = state.campaigns.filter((c) => c.signers.includes(address)).map((c) => c.id);
   // The verification desk is the on-chain Config admin: its own key, separate from the AI Auditor

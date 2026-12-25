@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 
 const STEPS = [
-  { t: "Get verified", d: "Apply with your licence number. The verification desk checks it and signs the result on chain; donors see the badge." },
-  { t: "Open a campaign", d: "Pick three independent signers (field lead, finance, community) and a threshold. The vault belongs to the program, not to you or us." },
+  { t: "Get verified", d: "Apply with your licence number. The verification desk checks it and signs the result on chain; donors see the badge. (No organization is verified yet: the ones in this demo are fictional.)" },
+  { t: "Open a campaign", d: "Pick three signers, one of them an independent professional, and a threshold. The vault belongs to the program, not to you or us." },
   { t: "Order, then invoice", d: "Place the purchase order first, the supplier confirms it, and the invoice is matched to it. The AI Auditor checks prices against the index and the pre-disaster baseline." },
   { t: "Signers release", d: "Two of three signers approve in their own wallets (all three if the Auditor holds it). One veto stops it. Small emergency invoices can go on the disaster fast path." },
   { t: "Prove delivery", d: "A delivery photo and the last-mile code at the distribution point close the loop. Every donor sees what their share paid for." },
@@ -14,7 +14,7 @@ const STEPS = [
 
 const TIERS = [
   { name: "Community", price: "Free", who: "Small and local groups", items: ["Up to 2 live campaigns", "AI Auditor and signer flow", "Public ledger and donor receipts", "Community support"] },
-  { name: "Organisation", price: "$49 / month", who: "Licensed NGOs and foundations", items: ["Unlimited campaigns", "Purchase orders, price index, depot", "Disaster fast path and live disaster feed", "CSV export for your accountant"], featured: true },
+  { name: "Organisation", price: "$49 / month", who: "Licensed NGOs and foundations", items: ["Unlimited campaigns", "Purchase orders, price index, depot", "Disaster fast path and live disaster feed", "CSV export for your accountant"] },
   { name: "CSR & networks", price: "Custom", who: "Companies and NGO networks", items: ["Many organisations under one programme", "Multisig signers (e.g. Squads)", "Impact reports for sponsors", "Onboarding and SLA"] },
 ];
 
@@ -67,12 +67,12 @@ export default function ForCharities() {
       <section className="grid" style={{ gap: 12, marginTop: 18 }}>
         <h2 style={{ fontSize: 21 }}>Business model</h2>
         <div className="note" style={{ maxWidth: 760 }}>
-          <b>0% fee to donors</b>: every dollar a donor gives reaches the vault. Charities pay a subscription for the tools around it, and can add an independent audit. Pilot pricing, open to change with our first partners.
+          <b>0% fee to donors</b>: every dollar a donor gives reaches the vault. Charities pay a subscription for the tools around it, and can add an independent audit. These are pilot prices we want to test. Nobody pays them today, and they can change.
         </div>
         <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
           {TIERS.map((t) => (
-            <div key={t.name} className="card pad grid" style={{ gap: 8, outline: t.featured ? "2px solid var(--brand)" : undefined }}>
-              <div className="row between"><b>{t.name}</b>{t.featured && <span className="chip brand">Most chosen</span>}</div>
+            <div key={t.name} className="card pad grid" style={{ gap: 8 }}>
+              <div className="row between"><b>{t.name}</b><span className="chip">Pilot price, to be tested</span></div>
               <div style={{ fontSize: 26, fontWeight: 800 }}>{t.price}</div>
               <div className="note">{t.who}</div>
               <ul style={{ margin: 0, paddingLeft: 18 }} className="note">{t.items.map((x) => <li key={x}>{x}</li>)}</ul>
@@ -80,7 +80,7 @@ export default function ForCharities() {
           ))}
         </div>
         <div className="card pad row between wrap" style={{ gap: 8 }}>
-          <span><b>Audit add-on</b> · an independent accountant reviews a campaign&apos;s invoices and signs the report on chain. From $250 per campaign.</span>
+          <span><b>Audit add-on</b> · an independent accountant reviews a campaign&apos;s invoices and signs the report on chain. Pilot price: from $250 per campaign, to be tested.</span>
           <span className="note">Network fees on Solana are fractions of a cent and are covered by the platform.</span>
         </div>
       </section>

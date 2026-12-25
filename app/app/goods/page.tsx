@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { metaById } from "@/lib/catalog";
+import { isPublicId } from "@/lib/publicTotals";
 import { remaining } from "@/lib/inkindTypes";
 import { useInkind } from "@/lib/useInkind";
 
@@ -13,7 +14,7 @@ export default function Goods() {
   const [pick, setPick] = useState<{ campaign: number; item: string } | null>(null);
   const mine = data?.shipments.filter((s) => s.mine) ?? [];
   const open = (data?.needs ?? [])
-    .filter((n) => metaById(n.campaign))
+    .filter((n) => isPublicId(n.campaign))
     .map((n) => ({ ...n, left: remaining(data!, n.campaign, n.item) }))
     .filter((n) => n.left > 0)
     .sort((a, b) => b.left / b.target - a.left / a.target);
@@ -24,7 +25,7 @@ export default function Goods() {
         <div>
           <h1 style={{ fontSize: 30 }}>Give a blanket, not just a dollar</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
-            See what each campaign still needs, pledge from your wallet, ship the parcel, and get a receipt the charity signs on Solana when it arrives.
+            Sample need lists for the sample campaigns: try the flow, but please do not post a real parcel. See what each campaign still needs, pledge from your wallet, ship the parcel, and get a receipt the charity signs on Solana when it arrives.
             The auditor warns before you send more than is needed and moves any surplus on to a campaign that still needs it.
           </p>
         </div>

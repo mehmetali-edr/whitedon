@@ -4,11 +4,11 @@
 // `reference` key rides along so the /give page can see the payment land on chain.
 import "server-only";
 import { Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
-import { metaBySlug, type CampaignMeta } from "./catalog";
+import { archived, metaBySlug, type CampaignMeta } from "./catalog";
 import { buildDonateTx, KIND, needsOf } from "./donateTx";
 import { isUsdc } from "./chain";
 import { listOrgs } from "./orgs";
-import { isVerified } from "./orgTypes";
+import { canTakeGifts } from "./orgTypes";
 import { conn, loadRegistry } from "./server";
 import { tokenBalanceOf } from "./tokenBalance";
 
@@ -37,7 +37,8 @@ export function parseKey(v: unknown, what = "wallet address") {
 export async function phoneTx(slug: string, account: PublicKey, amount: number, reference?: PublicKey) {
   const meta = findCampaign(slug);
   if (!meta) throw new Error("Campaign not found.");
-  if (!isVerified(await listOrgs(), meta.org)) throw new Error(`${meta.org} is not verified yet, so this campaign takes no donations.`);
+  if (archived(meta.id)) throw new Error("This campaign is in the archive and takes no new gifts.");
+  if (!canTakeGifts(await listOrgs(), meta.org)) throw new Error(`${meta.org} is not verified yet, so this campaign takes no donations.`);
   const ref = reference ?? Keypair.generate().publicKey;
   const tx = await buildDonateTx(conn, account, [{ campaignId: meta.id, amount }], KIND.gift, ref);
   const [mint] = [...needsOf(tx).keys()];

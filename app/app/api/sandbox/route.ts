@@ -13,7 +13,7 @@ import { validAddress } from "@/lib/auth";
 import { update } from "@/lib/store";
 import { SCHEMAS, body } from "@/lib/validate";
 
-const SANDBOX_MIN_ID = 1_000_000_000;
+const SANDBOX_MIN_ID = 1_000_000_000, SANDBOX_MAX_ID = 2_000_000_000;
 const DAILY_CAP = 30;
 // signer2 (the independent), the supplier and the witness pay rent for their registry entries
 const SOL = { charity: 0.02, signer0: 0.005, signer1: 0.005, signer2: 0.01, supplier: 0.01, witness: 0.01, donor: 0.005 } as const;
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
       if (rl) return rl;
       const state = await getState(0);
       const inv = state.invoices.find((i) => i.pda === b.invoice);
-      if (!inv || inv.campaign < SANDBOX_MIN_ID) throw new Error("Sandbox invoice not found.");
+      if (!inv || inv.campaign < SANDBOX_MIN_ID || inv.campaign >= SANDBOX_MAX_ID) throw new Error("Sandbox invoice not found.");
       if (inv.audited) return Response.json({ note: inv.note ?? null });
       return Response.json({ note: await auditInvoice(inv, state) });
     }

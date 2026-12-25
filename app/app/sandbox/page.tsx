@@ -11,11 +11,14 @@ import { AnchorProvider, BN } from "@anchor-lang/core";
 import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { CHAIN, MINT, campaignPda, confirmTx, explorer, getProgram, invoicePda, ruleAccounts, short, toUnits, usd, vknFrom } from "@/lib/chain";
+import { CHAIN, MINT, campaignPda, cleanName, confirmTx, explorer, getProgram, invoicePda, ruleAccounts, short, toUnits, usd, vknFrom } from "@/lib/chain";
 import { acceptSeatIx, adoptRulesIx, confirmDeliveryIx, sha256 } from "@/lib/v6";
 import { independentPda, supplierPda, witnessPda } from "@/lib/chain";
 import { IndependentPanel, PayeeLabel, Deliveries, RulesBadge } from "@/components/Rules";
 import { RegChip } from "@/components/Registry";
+import { sha256Hex } from "@/lib/memo";
+import { sampleInvoicePdf } from "@/lib/sampleInvoice";
+import { SAMPLE_PHOTO } from "@/lib/samples";
 import { buildDonateTx } from "@/lib/donateTx";
 import { tokenBalanceOf } from "@/lib/tokenBalance";
 import { refreshChain, useChain } from "@/lib/useChain";
@@ -101,21 +104,21 @@ export default function Sandbox() {
 
   const registry = () =>
     run("registry", async (b) => {
-      const tag = short(pub(b, "charity").toBase58());
+      const tag = (k: Keypair) => short(k.publicKey.toBase58()); // each party's own address
       const ind = kp(b, "signer2"), sup = kp(b, "supplier"), wit = kp(b, "witness");
       const reg = state?.registry;
       let next = b;
       if (!reg?.independents.some((x) => x.wallet === ind.publicKey.toBase58())) {
-        const ix = await programFor(ind).methods.applyIndependent(`Sandbox Accountant ${tag}`, "Certified public accountant (test)", "Sandbox & Co", `SMMM-${tag.slice(0, 4)}`).accounts({ wallet: ind.publicKey, independent: independentPda(ind.publicKey) }).instruction();
+        const ix = await programFor(ind).methods.applyIndependent(`Sandbox accountant ${tag(ind)}`, "Independent signer, test role", "No firm, test data", "TEST-0001").accounts({ wallet: ind.publicKey, independent: independentPda(ind.publicKey) }).instruction();
         next = step(next, "Independent accountant applied to the registry with their own key", await send(new Transaction().add(ix), ind));
       }
       if (!reg?.suppliers.some((x) => x.wallet === sup.publicKey.toBase58())) {
         const nine = String(100000000 + Math.floor(Math.random() * 899999999));
-        const ix = await programFor(sup).methods.applySupplier(`Sandbox Hijyen Ltd ${tag}`, [...new TextEncoder().encode(vknFrom(nine))], "Malatya").accounts({ wallet: sup.publicKey, supplier: supplierPda(sup.publicKey) }).instruction();
-        next = step(next, "Supplier applied with its legal name and a checksum-valid tax number (VKN)", await send(new Transaction().add(ix), sup));
+        const ix = await programFor(sup).methods.applySupplier(`Sandbox supplier ${tag(sup)}`, [...new TextEncoder().encode(vknFrom(nine))], "Kestovar (fictional)").accounts({ wallet: sup.publicKey, supplier: supplierPda(sup.publicKey) }).instruction();
+        next = step(next, "Supplier applied with a made-up name and a made-up tax number that passes the format check", await send(new Transaction().add(ix), sup));
       }
       if (!reg?.witnesses.some((x) => x.wallet === wit.publicKey.toBase58())) {
-        const ix = await programFor(wit).methods.applyWitness("Village headman (test)", "Yesilyurt Muhtarligi", "Malatya").accounts({ wallet: wit.publicKey, witness: witnessPda(wit.publicKey) }).instruction();
+        const ix = await programFor(wit).methods.applyWitness(`Sandbox headman ${tag(wit)}`, "Sample distribution point", "Kestovar (fictional)").accounts({ wallet: wit.publicKey, witness: witnessPda(wit.publicKey) }).instruction();
         next = step(next, "Delivery witness applied: a title and an institution, no ID number", await send(new Transaction().add(ix), wit));
       }
       const { sig } = await post<{ sig: string }>({ action: "verify", addresses: { signer2: ind.publicKey.toBase58(), supplier: sup.publicKey.toBase58(), witness: wit.publicKey.toBase58() } });
@@ -153,7 +156,13 @@ export default function Sandbox() {
     run("invoice", async (b) => {
       const charity = kp(b, "charity");
       const camp = campaignPda(b.campaignId!);
-      const hash = crypto.getRandomValues(new Uint8Array(32));
+      const sup = pub(b, "supplier");
+      // a real file for this run: its number, date and wallets are this run's own, so its hash is unique
+      const pdf = sampleInvoicePdf({
+        no: `SANDBOX-${b.campaignId}`, date: new Date().toISOString().slice(0, 10), supplier: "Sandbox supplier (test role)", supplierWallet: sup.toBase58(),
+        buyer: "Sandbox charity (test role)", campaign: `Sandbox campaign ${b.campaignId}`, line: LINE, run: `${charity.publicKey.toBase58().slice(0, 12)}, ${new Date().toISOString()}`,
+      });
+      const hash = await sha256(new Blob([pdf]));
       const pda = invoicePda(camp, hash);
       const ix = await programFor(charity)
         .methods.submitInvoice([...hash], toUnits(LINE.qty * LINE.unit), pub(b, "supplier"), `${LINE.qty} × ${LINE.item} @ ${LINE.unit}`, "sandbox:demo")
@@ -161,13 +170,13 @@ export default function Sandbox() {
         .remainingAccounts(ruleAccounts(camp, pub(b, "supplier")))
         .instruction();
       const sig = await send(new Transaction().add(ix), charity);
-      let next = step({ ...b, invoice: pda.toBase58() }, `Charity posted the supplier's invoice: ${LINE.qty} × ${LINE.item} = ${usd(LINE.qty * LINE.unit)}`, sig);
+      let next = step({ ...b, invoice: pda.toBase58(), invoicePdf: btoa(String.fromCharCode(...pdf)) }, `Charity posted the supplier's sample invoice: ${LINE.qty} × ${LINE.item} = ${usd(LINE.qty * LINE.unit)}. The hash on chain is the SHA-256 of the PDF made for this run`, sig);
       const { note } = await post<{ note: { score: number; hold: boolean; verdict: string; tx?: string } | null }>({ action: "audit", invoice: pda.toBase58() });
       if (note) next = step(next, `AI Auditor: ${note.verdict} (risk ${note.score}/100${note.hold ? ", held: every signer must approve" : ""})`, note.tx);
       return next;
     });
 
-  /** Shows the program refusing to pay the charity itself. */
+  /** Shows the program refusing to pay the charity itself. No file here: 32 random bytes stand in for the hash, since the attempt is refused. */
   const cheat = () =>
     run("cheat", async (b) => {
       const charity = kp(b, "charity");
@@ -190,9 +199,9 @@ export default function Sandbox() {
   const deliver = () =>
     run("deliver", async (b) => {
       const w = kp(b, "witness");
-      const h = photo ? await sha256(photo) : await sha256(new Blob([`sandbox sample photo ${b.invoice}`]));
+      const h = photo ? await sha256(photo) : await sha256(await fetch(SAMPLE_PHOTO.path).then((r) => { if (!r.ok) throw new Error("The sample photo could not be loaded."); return r.blob(); }));
       const ix = await confirmDeliveryIx(connection, w.publicKey, inv!, h, LINE.qty, "ok");
-      return step(b, `Village headman confirmed ${LINE.qty} kits arrived, with the photo's fingerprint: "independently confirmed"`, await send(new Transaction().add(ix), w));
+      return step(b, `Village headman (test role) confirmed ${LINE.qty} kits arrived, with the SHA-256 of ${photo ? "your photo" : "the site's sample photo"}`, await send(new Transaction().add(ix), w));
     });
 
   const review = (r: Role, action: "approve" | "veto") =>
@@ -231,7 +240,7 @@ export default function Sandbox() {
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
             Your browser makes a test key for the charity, three signers (one an independent accountant), a supplier, a delivery witness and a donor. The keys never
             leave this browser. Each step below is signed by the role that acts, and the program on Solana checks it: under the new rules nothing is paid without
-            the independent accountant, only a verified supplier can be paid, and the charity cannot pay itself. WhiteDon keeps only the AI Auditor and a
+            the independent accountant, only a registered supplier can be paid, and the charity cannot pay itself. WhiteDon keeps only the AI Auditor and a
             sandbox test registrar, and every transaction they sign is in the <Link className="x" href="/audit-log">server log</Link>.
           </p>
         </div>
@@ -255,7 +264,7 @@ export default function Sandbox() {
                 <button className="btn sm" onClick={registry} disabled={!!busy || regDone}>{busy === "registry" ? "Signing…" : "Apply and verify"}</button>
               </Row>
               {reg && regEntries.length > 0 && (
-                <div className="note" style={{ paddingLeft: 4 }}>{regEntries.map((e) => <span key={e.pda} style={{ marginRight: 10 }}>{"name" in e ? e.name : "legalName" in e ? e.legalName : e.title} <RegChip e={e} /></span>)}</div>
+                <div className="note" style={{ paddingLeft: 4 }}>{regEntries.map((e) => <span key={e.pda} style={{ marginRight: 10 }}>{cleanName("name" in e ? e.name : "legalName" in e ? e.legalName : e.title)} <RegChip e={e} /></span>)}</div>
               )}
               <Row n={1} done={!!box.campaignId} title="Charity opens a campaign on the new rules; the independent accepts the seat" who="Charity key, then the independent's key">
                 <button className="btn sm" onClick={createCampaign} disabled={!!busy || !!box.campaignId || !regDone}>{busy === "campaign" ? "Signing…" : "Open it"}</button>
@@ -269,6 +278,7 @@ export default function Sandbox() {
                 <button className="btn sm" onClick={invoice} disabled={!!busy || !camp || camp.raised === 0 || !!box.invoice}>{busy === "invoice" ? "Signing…" : "Post invoice"}</button>
               </Row>
               {inv && <div className="note" style={{ paddingLeft: 4 }}>Invoice to <PayeeLabel payee={inv.payee} reg={reg} /></div>}
+              {inv && box.invoicePdf && <RunInvoice pdf={box.invoicePdf} onChain={inv.hash} />}
               <Row id="cheat" hot={cheatMode && cheatReady} n={3.5} done={box.steps.some((s) => s.label.startsWith("Charity tried"))} title="Try to cheat: the charity invoices its own wallet" who="Charity key">
                 <button className="btn danger sm" onClick={cheat} disabled={!!busy || !camp || camp.raised === 0}>{busy === "cheat" ? "Trying…" : "Try it"}</button>
               </Row>
@@ -292,10 +302,11 @@ export default function Sandbox() {
                 </div>
               )}
               {inv?.status === "paid" && (
-                <Row n={5} done={!!inv.deliveries?.length} title="The village headman confirms the delivery, with a photo" who="Witness key (desk-verified)">
+                <Row n={5} done={!!inv.deliveries?.length} title="The village headman confirms the delivery, with a photo" who="Witness key (sandbox entry)">
                   <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                     <input type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} style={{ maxWidth: 200 }} aria-label="Delivery photo (optional)" />
                     <button className="btn sm" onClick={deliver} disabled={!!busy || !!inv.deliveries?.length}>{busy === "deliver" ? "Signing…" : photo ? "Confirm with this photo" : "Confirm (sample photo)"}</button>
+                    {!photo && !inv.deliveries?.length && <span className="note">No photo picked? The site&apos;s <a className="x" href={SAMPLE_PHOTO.path} target="_blank" rel="noreferrer">sample photo</a> is used. It is the same file in every run, so its fingerprint is the same too.</span>}
                   </div>
                 </Row>
               )}
@@ -352,6 +363,24 @@ export default function Sandbox() {
         </div>
       )}
     </>
+  );
+}
+
+/** This run's own sample invoice: open it, or hash it again and compare with Solana. */
+function RunInvoice({ pdf, onChain }: { pdf: string; onChain: string }) {
+  const [url, setUrl] = useState("");
+  const [sha, setSha] = useState("");
+  useEffect(() => {
+    const u = URL.createObjectURL(new Blob([Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0))], { type: "application/pdf" }));
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [pdf]);
+  return (
+    <div className="row wrap note" style={{ paddingLeft: 4, gap: 10 }}>
+      <a className="x" href={url} target="_blank" rel="noreferrer">Open the invoice</a>
+      <button type="button" className="linkish note" onClick={async () => setSha(await sha256Hex(await (await fetch(url)).arrayBuffer()))}>Check the fingerprint</button>
+      {sha && <span className="fp-result"><span className={`chip ${sha === onChain ? "ok" : "bad"}`}>{sha === onChain ? "✓ Same file as on Solana" : "Does not match"}</span><span className="mono">{sha.slice(0, 16)}…</span></span>}
+    </div>
   );
 }
 

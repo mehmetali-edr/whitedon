@@ -3,7 +3,8 @@
 import { actionsJson, ACTIONS_HEADERS } from "@/lib/actionsHeaders";
 import { findCampaign, parseAmount, parseKey, phoneTx, PRESETS, MAX_PHONE_GIFT } from "@/lib/phonePay";
 import { listOrgs } from "@/lib/orgs";
-import { isVerified } from "@/lib/orgTypes";
+import { canTakeGifts } from "@/lib/orgTypes";
+import { archived } from "@/lib/catalog";
 import { limited } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
@@ -15,14 +16,15 @@ export async function GET(req: Request, { params }: Ctx) {
   if (!meta) return actionsJson({ message: "Campaign not found." }, 404);
   const origin = new URL(req.url).origin;
   const base = `${origin}/api/actions/give/${slug}`;
-  const ok = isVerified(await listOrgs(), meta.org);
+  const old = !!archived(meta.id);
+  const ok = !old && canTakeGifts(await listOrgs(), meta.org);
   return actionsJson({
     type: "action",
     icon: meta.photo.startsWith("http") ? meta.photo : origin + meta.photo,
     title: `${meta.title} · WhiteDon`,
-    description: `${meta.blurb} Run by ${meta.org}, ${meta.location}. The gift goes into an on-chain vault and is paid to a supplier only after independent signers approve an invoice. Devnet test dollars, no real money.`,
+    description: `${meta.blurb} Sample campaign, fictional organization. The gift goes into an on-chain vault and is paid to a supplier only after independent signers approve an invoice. Devnet test dollars, no real money.`,
     label: "Give",
-    ...(ok ? {} : { disabled: true, error: { message: `${meta.org} is not verified yet.` } }),
+    ...(ok ? {} : { disabled: true, error: { message: old ? "This campaign is in the archive and takes no new gifts." : `${meta.org} is not verified yet.` } }),
     links: {
       actions: [
         ...PRESETS.map((a) => ({ type: "transaction", label: `$${a}`, href: `${base}?amount=${a}` })),

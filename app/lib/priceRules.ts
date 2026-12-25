@@ -5,6 +5,7 @@
 // > 20% above the median: flagged with an explanation. > 50%: held until every signer has seen
 // the comparison. Large orders need 2-3 supplier quotes; picking a non-lowest quote needs a
 // written reason the signers see. Pure (no server code): unit-tested in tests/unit.test.mts.
+import { LEAD_ID } from "./catalog";
 import prices from "./prices.json";
 
 export type PricePoint = { item: string; unit: string; unitPrice: number; date: string; city?: string; org?: string; source: "invoice" | "seed"; ref?: string };
@@ -35,7 +36,7 @@ export const BASELINE_DAYS = 180;
 const DAY = 86_400_000;
 
 /** Known disasters (demo). Within `days` of `start`, the listed campaigns and cities are priced against the pre-disaster baseline. */
-export const DISASTERS: Disaster[] = [{ id: "malatya-2026", name: "Malatya 6.1 aftershock", start: "2026-11-20", days: 120, campaigns: [1], cities: ["Malatya"] }];
+export const DISASTERS: Disaster[] = [{ id: "sample-quake-2026", name: "the sample earthquake (fictional)", start: "2026-11-20", days: 120, campaigns: [LEAD_ID, 1], cities: ["Kestovar"] }];
 
 /** One name per catalogue item (English or Turkish input), else the trimmed lower-case text. */
 export function normItem(name: string) {

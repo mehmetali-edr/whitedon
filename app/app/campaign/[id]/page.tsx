@@ -3,17 +3,19 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
-import { CATEGORIES, SIGNER_ROLES, metaBySlug } from "@/lib/catalog";
+import { CATEGORIES, SIGNER_ROLES, archived, metaBySlug } from "@/lib/catalog";
 import { USDC_FAUCET, ended, isUsdc, requiredApprovals, short, tokenName, usd } from "@/lib/chain";
 import { confirmTx } from "@/lib/chain";
 import { EventCard, useDisasters } from "@/components/DisasterAlerts";
+import { InvoiceProof } from "@/components/Fingerprint";
+import { isPublicId } from "@/lib/publicTotals";
 import { LastMileSection } from "@/components/LastMile";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { buildDonateTx, preflight } from "@/lib/donate";
 import { programError } from "@/lib/errors";
 import { AddrLink, Progress, StatusChip, TxLink, ago } from "@/components/Bits";
 import { useTokenBalance } from "@/components/WalletCard";
-import { OrgBadge, useVerified } from "@/components/OrgBadge";
+import { OrgBadge, useCanGive } from "@/components/OrgBadge";
 import { InkindSection } from "@/components/Inkind";
 import { Deliveries, IndependentPanel, PayeeLabel, RulesBadge } from "@/components/Rules";
 import { CatGlyph, Glyph } from "@/components/Glyph";
@@ -31,6 +33,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
   const live = feed?.matches.find((m) => m.campaign === meta.id);
   const invoices = state?.invoices.filter((i) => i.campaign === meta.id) ?? [];
   const donations = state?.donations.filter((d) => d.campaign === meta.id) ?? [];
+  const old = archived(meta.id);
   const view = c ?? { raised: 0, goal: meta.goalUsd, spent: 0 };
 
   return (
@@ -40,6 +43,8 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
         <img src={meta.photo} alt="" />
         <div className="grid" style={{ gap: 12 }}>
           <div className="row wrap">
+            {isPublicId(meta.id) && <span className="chip">Sample campaign</span>}
+            {old && <span className="chip warn">Archive: old rules</span>}
             {meta.urgent && <span className="chip urgent">Urgent</span>}
             <span className="chip"><CatGlyph k={CATEGORIES[meta.category].key} /> {CATEGORIES[meta.category].label}</span>
             <span className="chip">{meta.location}</span>
@@ -53,12 +58,13 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
 
       <div className="c-grid">
         <div className="grid">
-          {live && <EventCard m={live} compact />}
+          {old && <div className="verdict wait">This is a sample campaign from the first version of WhiteDon, on the old rules; WhiteDon&apos;s own test keys signed every step. It takes no new gifts. <Link className="x" href={`/campaign/${old.now}`}>See the campaign on the new rules →</Link></div>}
+          {live && <EventCard m={live} />}
           <div className="card pad grid" style={{ gap: 16 }}>
             <p style={{ margin: 0, fontSize: 16 }}>{meta.blurb}</p>
             <Progress c={view} />
             <div className="row wrap" style={{ gap: 28 }}>
-              <div className="stat"><b>{usd(view.raised)}</b><span>raised</span></div>
+              <div className="stat"><b>{usd(view.raised)}</b><span>test dollars raised</span></div>
               <div className="stat"><b>{usd(view.spent)}</b><span>paid to suppliers</span></div>
               <div className="stat"><b>{usd(view.raised - view.spent)}</b><span>in the vault</span></div>
               <div className="stat"><b>{donations.length}</b><span>donations</span></div>
@@ -78,7 +84,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
             )}
           </div>
 
-          <InkindSection campaign={meta.id} />
+          {!old && <InkindSection campaign={meta.id} />}
 
           <div className="card pad">
             <div className="row between" style={{ marginBottom: 6 }}>
@@ -95,6 +101,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
                     {usd(inv.amount)} · <PayeeLabel payee={inv.payee} reg={state?.registry} />
                     {inv.audited && <> · AI risk {inv.aiScore}/100</>} · {ago(inv.time)}
                   </div>
+                  <InvoiceProof inv={inv} />
                   <Deliveries inv={inv} reg={state?.registry} />
                 </div>
                 <StatusChip inv={inv} required={c ? requiredApprovals(c, inv) : undefined} />
@@ -109,6 +116,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
               <div className="note">
                 No single person can move funds. Payouts need {c.threshold} of {c.signers.length} signers, or all {c.signers.length} when the AI Auditor holds an invoice. Any signer can veto.
                 {c.rules ? " Under the new rules, the independent signer must be one of them." : " This campaign runs on the legacy rules (made before the registry)."}
+                {isPublicId(meta.id) && " In this sample WhiteDon plays all three signers itself, with separate test keys. In a real campaign they are three different people."}
               </div>
               <IndependentPanel c={c} reg={state?.registry} />
               {c.signers.map((s, i) => (
@@ -125,7 +133,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
         </div>
 
         <aside className="stack" style={{ position: "sticky", top: 90 }}>
-          <DonateBox campaignId={meta.id} title={meta.title} org={meta.org} slug={meta.slug} mint={c?.mint} over={!!c && ended(c)} />
+          {!old && <DonateBox campaignId={meta.id} title={meta.title} org={meta.org} slug={meta.slug} mint={c?.mint} over={!!c && ended(c)} />}
           <div className="card pad">
             <h3 style={{ fontSize: 16, marginBottom: 6 }}>Recent donors</h3>
             {donations.slice(0, 6).map((d) => (
@@ -134,7 +142,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
                 <b>{usd(d.amount)}</b>
               </div>
             ))}
-            {donations.length === 0 && <div className="note">Be the first.</div>}
+            {donations.length === 0 && <div className="note">{old ? "No gifts." : "Be the first."}</div>}
           </div>
         </aside>
       </div>
@@ -144,7 +152,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
 
 function DonateBox({ campaignId, title, org, slug, mint, over }: { campaignId: number; title: string; org: string; slug: string; mint?: string; over?: boolean }) {
   const usdc = isUsdc(mint);
-  const verified = useVerified(org);
+  const verified = useCanGive(org);
   const { connection } = useConnection();
   const { publicKey, sendTransaction } = useWallet();
   const { setVisible } = useWalletModal();

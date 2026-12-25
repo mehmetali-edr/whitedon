@@ -20,7 +20,7 @@ export default function RegistryPage() {
             needs the approval of an independent signer listed here. Entries are verified by the verification desk&apos;s own key{" "}
             <a className="x mono" href={explorer("address", DESK)} target="_blank" rel="noreferrer">{short(DESK)}</a>, which is not the AI Auditor and is not held by
             WhiteDon&apos;s server. Entries marked &quot;sandbox&quot; come from the test registrar{" "}
-            <a className="x mono" href={explorer("address", SANDBOX_DESK)} target="_blank" rel="noreferrer">{short(SANDBOX_DESK)}</a> used by the <Link className="x" href="/sandbox">role sandbox</Link>.
+            <a className="x mono" href={explorer("address", SANDBOX_DESK)} target="_blank" rel="noreferrer">{short(SANDBOX_DESK)}</a> used by the sample campaigns and the <Link className="x" href="/sandbox">role sandbox</Link>: made-up test roles, not real people or companies.
           </p>
         </div>
       </div>

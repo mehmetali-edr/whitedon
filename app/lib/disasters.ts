@@ -1,11 +1,13 @@
 // Live disaster feed: USGS earthquakes (M4.5+, past week) and GDACS alerts (earthquakes, floods,
-// cyclones; orange and red), both free and keyless. Events near a campaign's region pin that
-// campaign at the top with a sourced event card, and start a pre-disaster price baseline for the
-// region (the price rules then flag or hold prices that jump after the event). Cached for 30 min.
+// cyclones; orange and red), both free and keyless. When a verified charity runs
+// a real campaign in a region an event reaches, that campaign gets a sourced event card and a
+// pre-disaster price baseline. Sample campaigns are in made-up places and are never matched: a real
+// disaster must not ask for money for a made-up campaign. Cached for 30 min.
 import "server-only";
 import { CAMPAIGNS, type CampaignMeta } from "./catalog";
 import { DISASTERS } from "./priceRules";
 import { loadRegistry } from "./server";
+import { listOrgs } from "./orgs";
 import { store } from "./store";
 
 export type DisasterEvent = {
@@ -128,7 +130,7 @@ function startBaselines(matches: DisasterMatch[]) {
 let mem: DisasterFeed | null = null;
 export async function disasterFeed(force = false): Promise<DisasterFeed> {
   if (!force && mem && Date.now() - mem.fetchedAt < TTL) return mem;
-  const cached = force ? null : await store.get<DisasterFeed>("disaster-feed").catch(() => null);
+  const cached = force ? null : await store.get<DisasterFeed>("disaster-feed-v2").catch(() => null);
   if (cached && Date.now() - cached.fetchedAt < TTL) {
     mem = cached;
   } else {
@@ -141,9 +143,10 @@ export async function disasterFeed(force = false): Promise<DisasterFeed> {
     try {
       loadRegistry(); // adds campaigns started on the platform to CAMPAIGNS
     } catch {}
-    const metas: CampaignMeta[] = [...CAMPAIGNS];
+    const orgs = await listOrgs().catch(() => ({}) as Awaited<ReturnType<typeof listOrgs>>);
+    const metas: CampaignMeta[] = CAMPAIGNS.filter((m) => orgs[m.org]?.status === "verified");
     mem = { events, matches: matchEvents(events, metas), fetchedAt: Date.now(), errors };
-    if (events.length || !cached) await store.set("disaster-feed", mem).catch(() => {});
+    if (events.length || !cached) await store.set("disaster-feed-v2", mem).catch(() => {});
     else if (cached) mem = cached; // keep the last good feed if both sources failed
   }
   startBaselines(mem.matches);

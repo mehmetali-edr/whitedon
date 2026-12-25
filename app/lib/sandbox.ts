@@ -24,6 +24,8 @@ export type Box = {
   role: Role;
   campaignId?: number;
   invoice?: string;
+  /** This run's sample invoice PDF, base64: the exact bytes whose SHA-256 is on chain. */
+  invoicePdf?: string;
   steps: { label: string; tx?: string }[];
 };
 

@@ -4,8 +4,9 @@
 // plus the anchored evidence records (photos, invoice files) from lib/evidence.
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
-import { CHAIN, requiredApprovals, short, type DonationView } from "./chain";
-import { metaById, SIGNER_ROLES } from "./catalog";
+import { CHAIN, cleanName, requiredApprovals, short, type DonationView } from "./chain";
+import { campaignName, metaById, SIGNER_ROLES } from "./catalog";
+import { deliveryPhoto, invoiceFile } from "./samples";
 import { KIND_LABEL } from "./faith";
 import { conn, getState } from "./server";
 import { listEvidence } from "./evidence";
@@ -13,7 +14,7 @@ import { listOrders } from "./orders";
 import { listHandoffs } from "./lastmile";
 
 export type Step = {
-  kind: "donation" | "vault" | "invoice" | "photo" | "approved" | "released" | "vetoed" | "held" | "waiting" | "lastmile";
+  kind: "donation" | "vault" | "invoice" | "photo" | "approved" | "released" | "vetoed" | "held" | "waiting" | "lastmile" | "delivery";
   title: string;
   detail?: string;
   who?: string;
@@ -23,6 +24,8 @@ export type Step = {
   addr?: string;
   at?: number;
   tone?: "ok" | "warn" | "bad";
+  /** A file this site hosts, to hash and compare. */
+  file?: { href: string; label: string; hash: string };
 };
 export type Track = {
   ref: string;
@@ -34,10 +37,6 @@ const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigi
 const signerName = (k: string) => {
   const i = CHAIN.signers.indexOf(k);
   return i >= 0 ? SIGNER_ROLES[i].toLowerCase() : short(k);
-};
-const supplierName = (k: string) => {
-  const i = CHAIN.suppliers.indexOf(k);
-  return i >= 0 ? `supplier ${i + 1} (${short(k)})` : short(k);
 };
 
 export const isSignature = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(s);
@@ -63,6 +62,11 @@ async function donationSig(pda: string) {
 
 export async function track(ref: string): Promise<Track | null> {
   const state = await getState();
+  const reg = state.registry;
+  const supplierName = (k: string) => {
+    const s = reg?.suppliers.find((x) => x.wallet === k);
+    return s ? `${cleanName(s.legalName)}, ${short(k)}` : `supplier ${short(k)}`;
+  };
   let found: DonationView[] = [];
   let sig: string | undefined;
   if (isSignature(ref)) {
@@ -87,7 +91,7 @@ export async function track(ref: string): Promise<Track | null> {
     if (!c) continue;
     const kind = KIND_LABEL[d.kindId]?.en ?? "Gift";
     const steps: Step[] = [
-      { kind: "donation", title: `${kind} of ${usd(d.amount)} sent from your wallet`, who: d.donor, tx: sig, addr: sig ? undefined : d.pda, at: d.time, tone: "ok" },
+      { kind: "donation", title: `${kind} of ${usd(d.amount)} donated`, who: d.donor, tx: sig, addr: sig ? undefined : d.pda, at: d.time, tone: "ok" },
       {
         kind: "vault",
         title: "Held in the campaign vault on Solana",
@@ -121,6 +125,7 @@ export async function track(ref: string): Promise<Track | null> {
         detail: `sha256 ${(file?.sha256 ?? inv.hash).slice(0, 16)}… on chain${inv.audited ? ` · AI Auditor risk ${inv.aiScore}/100` : " · waiting for the AI Auditor"}${inv.note?.reasons?.length && inv.aiHeld ? ` · ${inv.note.reasons[0]}` : ""}`,
         addr: inv.pda,
         tx: file?.anchorTx ?? undefined,
+        file: invoiceFile(inv) ? { href: invoiceFile(inv)!, label: "Open the sample invoice", hash: inv.hash } : undefined,
         at: inv.time,
         tone: inv.aiHeld ? "warn" : "ok",
       });
@@ -131,15 +136,31 @@ export async function track(ref: string): Promise<Track | null> {
         steps.push({
           kind: "approved",
           title: inv.approvals.length >= requiredApprovals(c, inv) ? `${inv.approvals.length} signatures (${requiredApprovals(c, inv)} needed)` : `${inv.approvals.length} of ${requiredApprovals(c, inv)} signatures`,
-          who: inv.approvals.map((i) => SIGNER_ROLES[i]?.toLowerCase() ?? `signer ${i + 1}`).join(", "),
+          who: inv.approvals.map((i) => {
+            const ind = c.rules && c.signers[i] === c.rules.independent ? reg?.independents.find((x) => x.wallet === c.rules!.independent) : undefined;
+            return ind ? `${cleanName(ind.name)}, the independent signer` : SIGNER_ROLES[i]?.toLowerCase() ?? `signer ${i + 1}`;
+          }).join(" and "),
           addr: inv.pda,
           tone: "ok",
         });
       if (inv.status === "paid") steps.push({ kind: "released", title: `${usd(inv.amount)} paid straight to ${supplierName(inv.payee)}`, detail: "The program sent it from the vault to the supplier's wallet, not to the charity.", addr: inv.payee, tone: "ok" });
       if (inv.status === "vetoed")
-        steps.push({ kind: "vetoed", title: "Vetoed: the money stays in the vault", who: inv.vetoedBy ? signerName(inv.vetoedBy) : undefined, addr: inv.pda, tone: "bad" });
+        steps.push({ kind: "vetoed", title: "Vetoed: the money stays in the vault", who: inv.vetoedBy ? (inv.vetoedBy === c.rules?.independent ? cleanName(reg?.independents.find((x) => x.wallet === inv.vetoedBy)?.name ?? "the independent signer") : signerName(inv.vetoedBy)) : undefined, addr: inv.pda, tone: "bad" });
       for (const p of ev.filter((e) => e.kind === "delivery" && e.stage === "after"))
         steps.push({ kind: "photo", title: "Photo of the goods delivered, after payment", detail: `sha256 ${p.sha256.slice(0, 16)}… · signed by ${p.signerLabel ?? "the charity"}`, tx: p.anchorTx ?? undefined, at: p.at / 1000, tone: "ok" });
+      for (const del of [...(inv.deliveries ?? [])].sort((a, b) => a.at - b.at)) {
+        const w = reg?.witnesses.find((x) => x.wallet === del.witness);
+        steps.push({
+          kind: "delivery",
+          title: `Goods received: ${del.count} ${del.condition === "ok" ? "in good condition" : del.condition === "partial" ? "received in part" : "arrived damaged"}`,
+          detail: `Confirmed in the witness' own wallet, with the photo's sha256 ${del.photo.slice(0, 16)}… on chain.${w?.sandbox ? " A test witness: this is a sample run." : ""}`,
+          who: w ? `${cleanName(w.title)}, ${w.institution}` : `witness ${short(del.witness)}`,
+          file: deliveryPhoto(del.photo) ? { href: deliveryPhoto(del.photo)!, label: "Open the sample photo", hash: del.photo } : undefined,
+          addr: del.pda,
+          at: del.at,
+          tone: del.condition === "ok" ? "ok" : "warn",
+        });
+      }
       for (const h of handoffs.filter((x) => x.ref === inv.pda)) {
         const got = h.confirmations.reduce((a, x) => a + x.count, 0);
         const bad = h.confirmations.filter((x) => x.condition !== "ok").length;
@@ -147,12 +168,13 @@ export async function track(ref: string): Promise<Track | null> {
         steps.push({ kind: "lastmile", title: got >= h.expected ? `Received at the distribution point: ${got} of ${h.expected} confirmed` : `At the distribution point: ${got} of ${h.expected} confirmed so far`, detail: `Confirmed by recipients or volunteers with a one-time code or their wallet (${h.id}). No personal data is kept.${bad ? ` ${bad} reported damage or missing items.` : ""}`, tx: last?.tx ?? h.tx ?? undefined, at: (last?.at ?? h.createdAt) / 1000, tone: bad ? "warn" : got >= h.expected ? "ok" : undefined });
       }
     }
-    if (!invs.some((i) => i.status === "pending"))
+    // a trail that ended with the goods handed over is complete
+    if (!invs.some((i) => i.status === "pending") && steps.at(-1)?.kind !== "delivery")
       steps.push({ kind: "waiting", title: "Waiting for the next invoice", detail: "What is left in the vault waits for the next audited invoice and the signers' approval." });
     parts.push({
       campaign: c.id,
-      title: meta?.title ?? c.title,
-      slug: meta?.slug ?? String(c.id),
+      title: campaignName(c.id),
+      slug: meta?.slug ?? "",
       vault: c.vault,
       amount: d.amount,
       kind,

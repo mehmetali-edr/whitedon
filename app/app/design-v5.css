@@ -136,3 +136,29 @@ h1 em, h2 em { font-style: italic; color: var(--brand); }
 
 /* the auditor badge sits top right: keep the headline below it until the hero is wide enough */
 @media (min-width: 821px) and (max-width: 1500px) { .cine { padding-top: 128px; } }
+
+/* always visible: this is a demo with test money */
+.net-notice { margin: 0; padding: 7px 14px; text-align: center; font-size: 12.5px; line-height: 1.35; font-weight: 600; color: #5b3413; background: #fbe6c4; border-bottom: 1px solid rgba(150, 95, 35, 0.25); }
+[data-theme="dark"] .net-notice { color: #f6dcb4; background: #3a2414; border-bottom-color: rgba(246, 220, 180, 0.18); }
+.foot { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 18px 24px 26px; }
+@media (max-width: 820px) { .foot { padding-bottom: 96px; } }
+.side-about { display: block; margin-top: 12px; text-align: center; }
+
+/* files behind a receipt, and the fingerprint check */
+.rp-file { display: grid; gap: 4px; justify-items: start; margin-top: 4px; }
+.rp-file img { width: 100%; max-width: 180px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; display: block; }
+.fp-result { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+
+/* team */
+.team { margin-top: 34px; }
+.team-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.team-card { display: flex; gap: 14px; align-items: flex-start; }
+.team-avatar { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #3b210f; background: linear-gradient(135deg, #f3c98a, #d89a4e); }
+.rp-file .linkish, .fp-link { font-size: 13px; font-weight: 700; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 420px) {
+  .top .brand-mobile { font-size: 16px; gap: 6px; }
+  .top-actions { gap: 6px; }
+  .top { gap: 8px; }
+  .top-actions .icon-btn { width: 36px; height: 36px; }
+  .top-actions .wallet-adapter-button, .top-actions .btn { padding: 0 10px !important; font-size: 12.5px !important; }
+}

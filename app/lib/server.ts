@@ -30,7 +30,7 @@ import {
   type DonationView,
   type InvoiceView,
 } from "./chain";
-import { registerCampaigns, type CampaignMeta } from "./catalog";
+import { registerCampaigns, registerTitles, type CampaignMeta } from "./catalog";
 import seedCampaigns from "./seed-data/campaigns.json";
 import seedNotes from "./seed-data/notes.json";
 
@@ -254,6 +254,7 @@ async function fetchState(): Promise<ChainState> {
     for (let i = 0; i < 8; i++) if (a.approvals & (1 << i)) bits.push(i);
     return { pda: publicKey.toBase58(), campaign: idByPda.get(a.campaign.toBase58()) ?? 0, nonce: n(a.nonce), kind: a.kind === 1 ? "close" : "rotate", old: a.old.toBase58(), new: a.new.toBase58(), approvals: bits, done: a.done, time: n(a.createdAt) };
   });
+  registerTitles(campaigns);
   return { campaigns: campaigns.sort((a, b) => a.id - b.id), donations, invoices, badges, proposals, registry, extra: [], fetchedAt: Date.now() };
 }
 

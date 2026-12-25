@@ -1,5 +1,6 @@
 // Off-chain presentation data for campaigns. Money, goals, signers and
 // invoices all live on chain; this file only adds photos and copy.
+// The showcase campaigns are samples: places, organizations and stories are made up.
 // Photos: Unsplash (free license, https://unsplash.com/license).
 
 export const CATEGORIES = [
@@ -36,93 +37,117 @@ export type CampaignMeta = {
   tr?: { title: string; org: string; blurb: string };
 };
 
-export const CAMPAIGNS: CampaignMeta[] = [
+/** The six showcase campaigns, opened on the new rules (v6). Ids from 3e9 keep them clear of the
+ *  numbered campaigns (agent campaigns count on from those) and of the sandbox (1e9 to 2e9). */
+const SHOWCASE_BASE = 3_000_000_000;
+export const SHOWCASE_IDS = [1, 2, 3, 4, 5, 6].map((n) => SHOWCASE_BASE + n);
+export const LEAD_ID = SHOWCASE_IDS[0];
+
+/** Every place, organization and story here is made up for the demo. */
+const SAMPLES: Omit<CampaignMeta, "id">[] = [
   {
-    id: 1,
     slug: "earthquake-relief",
     title: "Earthquake emergency relief",
     category: 0,
     urgent: true,
-    goalUsd: 50000,
-    location: "Malatya, Türkiye",
-    org: "Anatolia Relief Network",
-    blurb: "Tents, blankets, hot meals and hygiene kits for families who lost their homes in the 6.1 aftershock.",
+    goalUsd: 5000,
+    location: "Kestovar, fictional place",
+    org: "Kestovar Relief Network",
+    blurb: "Tents, blankets, food parcels and hygiene kits for families who lost their homes. A sample campaign with a made-up story.",
     photo: u("photo-1660479644038-cceebdaa6bdf"),
     pin: { x: 62, y: 44 },
   },
   {
-    id: 2,
     slug: "village-library",
     title: "A library for 300 village kids",
     category: 1,
     urgent: false,
-    goalUsd: 12000,
-    location: "Kars, Türkiye",
-    org: "Open Shelves Foundation",
-    blurb: "Shelves, 2,500 books and a reading corner for a school that has never had a library.",
+    goalUsd: 3000,
+    location: "Quillmere, fictional place",
+    org: "Quillmere Open Shelves",
+    blurb: "Shelves, books and a reading corner for a school that has never had a library. A sample campaign with a made-up story.",
     photo: u("photo-1481627834876-b7833e8f5570"),
     pin: { x: 78, y: 30 },
   },
   {
-    id: 3,
     slug: "mosque-roof",
     title: "Neighborhood mosque roof repair",
     category: 2,
     urgent: false,
-    goalUsd: 18000,
-    location: "Konya, Türkiye",
-    org: "Mevlana District Trust",
-    blurb: "The 1960s roof leaks every winter. New insulation, tiles and gutters for a mosque used by 900 families.",
+    goalUsd: 4000,
+    location: "Orlenfell, fictional place",
+    org: "Orlenfell District Trust",
+    blurb: "The old roof leaks every winter. New insulation, tiles and gutters. A sample campaign with a made-up story.",
     photo: u("photo-1688236032467-ce8c1f6c28d6"),
     pin: { x: 44, y: 58 },
   },
   {
-    id: 4,
     slug: "animal-shelter",
     title: "Winter shelter for street animals",
     category: 3,
     urgent: false,
-    goalUsd: 8000,
-    location: "Ankara, Türkiye",
-    org: "Paws of Ankara",
-    blurb: "Insulated kennels, food and vet care for 120 dogs and cats before the first snow.",
+    goalUsd: 2000,
+    location: "Marrowick, fictional place",
+    org: "Paws of Marrowick",
+    blurb: "Insulated kennels, food and vet care for dogs and cats before the first snow. A sample campaign with a made-up story.",
     photo: u("photo-1542715234-bd0adb4249b7"),
     pin: { x: 46, y: 40 },
   },
   {
-    id: 5,
     slug: "wildfire-saplings",
     title: "10,000 saplings after the wildfire",
     category: 4,
     urgent: false,
-    goalUsd: 15000,
-    location: "Muğla, Türkiye",
-    org: "Green Coast Collective",
-    blurb: "Native pine and oak saplings, planted by volunteers on burned hillsides and tracked for three years.",
+    goalUsd: 11000,
+    location: "Vellamar, fictional place",
+    org: "Vellamar Green Collective",
+    blurb: "Native pine and oak saplings, planted by volunteers on burned hillsides. A sample campaign with a made-up story.",
     photo: u("photo-1590682680695-43b964a3ae17"),
     pin: { x: 22, y: 66 },
   },
   {
-    id: 6,
     slug: "engineering-scholarships",
     title: "Scholarships for 40 engineering students",
     category: 5,
     urgent: false,
-    goalUsd: 24000,
-    location: "Diyarbakır, Türkiye",
-    org: "Future Builders Fund",
-    blurb: "Monthly stipends for first-generation university students from earthquake-hit towns.",
+    goalUsd: 6000,
+    location: "Tolvarin, fictional place",
+    org: "Tolvarin Builders Fund",
+    blurb: "Monthly stipends for first-generation university students. A sample campaign with a made-up story.",
     photo: u("photo-1639765766830-d829d2fe4219"),
     pin: { x: 70, y: 56 },
   },
 ];
 
+/** Campaigns the site offers: the showcase, plus any opened on /start (added at run time). */
+export const CAMPAIGNS: CampaignMeta[] = SAMPLES.map((m, i) => ({ ...m, id: SHOWCASE_IDS[i] }));
+
+/** The first version's campaigns (old rules). Their on-chain titles stay as they were written; they
+ *  are listed on /archive only and take no new gifts. `now` is the campaign that replaced them. */
+const old = (id: number, now: number, slug: string, title: string, goalUsd: number): CampaignMeta & { now: string } => ({
+  ...SAMPLES[now], id, slug: "archive-" + slug, title, goalUsd, urgent: false, location: "Old sample campaign", now: SAMPLES[now].slug,
+  blurb: "Archive: a sample campaign from the first version of WhiteDon, on the old rules. It takes no new gifts.",
+});
+export const ARCHIVE = [
+  old(1, 0, "earthquake-relief", "Earthquake emergency relief", 50000),
+  old(2, 1, "village-library", "A library for 300 village kids", 12000),
+  old(3, 2, "mosque-roof", "Neighborhood mosque roof repair", 18000),
+  old(4, 3, "animal-shelter", "Winter shelter for street animals", 8000),
+  old(5, 4, "wildfire-saplings", "10,000 saplings after the wildfire", 15000),
+  old(6, 5, "engineering-scholarships", "Scholarships for 40 engineering students", 24000),
+  old(8, 0, "flood-relief-8", "Flood relief in Rize", 19800),
+  old(18, 0, "winter-coats-18", "Winter coats for 200 children in Kars", 9000),
+];
+export const archived = (id: number) => ARCHIVE.find((m) => m.id === id);
+
+const FIXED = new Set([...SHOWCASE_IDS, ...ARCHIVE.map((m) => m.id)]);
 /** Adds campaigns opened by the campaign agent (runs on server and client). */
 export function registerCampaigns(extra: CampaignMeta[]) {
-  for (const m of extra) if (!CAMPAIGNS.some((c) => c.id === m.id)) CAMPAIGNS.push(m);
+  const add = extra.filter((m) => !FIXED.has(m.id));
+  for (const m of add) if (!CAMPAIGNS.some((c) => c.id === m.id)) CAMPAIGNS.push(m);
   // drop agent campaigns that were removed (e.g. demo reset)
   for (let i = CAMPAIGNS.length - 1; i >= 0; i--)
-    if (CAMPAIGNS[i].id > 6 && !extra.some((m) => m.id === CAMPAIGNS[i].id)) CAMPAIGNS.splice(i, 1);
+    if (!FIXED.has(CAMPAIGNS[i].id) && !add.some((m) => m.id === CAMPAIGNS[i].id)) CAMPAIGNS.splice(i, 1);
 }
 
 /** Default photo per category, for agent-created campaigns. */
@@ -150,8 +175,19 @@ export const LEVELS = [
 ];
 export const levelFor = (total: number) => [...LEVELS].reverse().find((l) => total >= l.min)!;
 
-export const metaById = (id: number) => CAMPAIGNS.find((c) => c.id === id);
-export const metaBySlug = (slug: string) => CAMPAIGNS.find((c) => c.slug === slug);
+export const metaById = (id: number): CampaignMeta | undefined => CAMPAIGNS.find((c) => c.id === id) ?? archived(id);
+export const metaBySlug = (slug: string): CampaignMeta | undefined => CAMPAIGNS.find((c) => c.slug === slug) ?? ARCHIVE.find((c) => c.slug === slug);
+
+const chainTitles = new Map<number, string>();
+/** On-chain titles, for campaigns this site has no page data for (demo replays, sandbox runs). */
+export const registerTitles = (cs: { id: number; title: string }[]) => cs.forEach((c) => chainTitles.set(c.id, c.title));
+export function campaignName(id: number) {
+  if (archived(id)) return archived(id)!.title + " (archive)";
+  const t = metaById(id)?.title;
+  if (t) return t;
+  const c = chainTitles.get(id);
+  return c ? c + (/sandbox/i.test(c) ? "" : " (test run)") : "Test run";
+}
 
 /** Human names for the demo signer keys (index = position in Campaign.signers). */
 export const SIGNER_ROLES = ["Field coordinator", "Independent accountant", "Community representative"];

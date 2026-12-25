@@ -53,10 +53,10 @@ function Desk() {
         <div>
           <h1 style={{ fontSize: 30 }}>Verify charities</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>
-            Only verified organizations can take donations. A charity signs its application in its own wallet; the desk checks the licence off line and signs the approval
+            A real organization can take donations only after this desk approves it. A charity signs its application in its own wallet; the desk checks the licence off line and signs the approval
             in its own wallet (desk key <span className="mono">{short(DESK)}</span>, separate from the AI Auditor and never on WhiteDon&apos;s server). Both are memo
             transactions on Solana anyone can check. The desk also verifies independent signers, suppliers and delivery witnesses in the{" "}
-            <Link className="x" href="/registry">registry</Link>. Licence numbers in this devnet demo are made up.
+            <Link className="x" href="/registry">registry</Link>. The demo's own organizations are fictional samples and are never listed as verified.
           </p>
         </div>
         <Link className="btn white" href="/org">Charity panel</Link>
@@ -105,7 +105,7 @@ function Desk() {
         )}
         <aside className="card pad" style={{ alignSelf: "start" }}>
           <h3 style={{ fontSize: 16, marginBottom: 6 }}>Not applied yet</h3>
-          {notApplied.length === 0 && <div className="note">Every organization has applied.</div>}
+          {notApplied.length === 0 && <div className="note">Nobody is missing: the sample organizations do not apply.</div>}
           {notApplied.map((n) => <div className="li" key={n}><span>{n}</span><span className="note">donations closed</span></div>)}
         </aside>
       </div>

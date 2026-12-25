@@ -19,7 +19,7 @@ const serif = Instrument_Serif({ variable: "--font-serif", subsets: ["latin", "l
 export const metadata: Metadata = {
   metadataBase: new URL("https://whitedon.vercel.app"),
   title: "WhiteDon · Traceable donations on Solana",
-  description: "Donate to verified campaigns and follow every dollar to the invoice it paid. Multi-signer approval, AI Auditor, open ledger.",
+  description: "Follow a donation to the invoice it paid, who approved it and who received the goods. Demo on Solana devnet with test money and sample campaigns.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

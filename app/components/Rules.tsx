@@ -2,8 +2,9 @@
 // v6 rules on a campaign: the "new rules" / "legacy rules" badge, the independent signer's details
 // from the registry, supplier names on invoices, and delivery confirmations by verified witnesses.
 import Link from "next/link";
-import { explorer, short, type CampaignView, type InvoiceView, type Registry } from "@/lib/chain";
+import { cleanName, explorer, short, type CampaignView, type InvoiceView, type Registry } from "@/lib/chain";
 import { RegChip } from "./Registry";
+import { PhotoProof } from "./Fingerprint";
 import { Glyph } from "./Glyph";
 
 export function RulesBadge({ c, light }: { c: CampaignView; light?: boolean }) {
@@ -30,7 +31,7 @@ export function IndependentPanel({ c, reg }: { c: CampaignView; reg?: Registry }
       <b>Independent signer: required on every payout</b>
       {ind ? (
         <div>
-          {ind.name} · {ind.title}{ind.firm ? `, ${ind.firm}` : ""} · licence {ind.licence} <RegChip e={ind} />
+          {cleanName(ind.name)} · {ind.title}{!ind.sandbox && <>{ind.firm ? `, ${ind.firm}` : ""} · licence {ind.licence}</>} <RegChip e={ind} />
         </div>
       ) : (
         <div>Not found in the registry.</div>
@@ -42,25 +43,26 @@ export function IndependentPanel({ c, reg }: { c: CampaignView; reg?: Registry }
         {" · "}{c.rules.accepted ? "accepted the seat in their own wallet" : "has not accepted the seat yet, so nothing can be paid"}
       </div>
       <div className="note">
-        The program pays only a supplier verified by the desk (<Link className="x" href="/registry">registry</Link>), never the charity or one of its signers. The independent
+        {ind?.sandbox && <>This is a test role: {c.id >= 1e9 && c.id < 2e9 ? "the key was made in a visitor's browser" : "WhiteDon holds this key itself, apart from the web server"}, and no real accountant is involved. In a real campaign it is an outside professional the desk checks. </>}
+        The program pays only a supplier listed as active in the <Link className="x" href="/registry">registry</Link>, never the charity or one of its signers. The independent
         seat cannot be voted out by the other signers.
       </div>
     </div>
   );
 }
 
-/** "Supplier: Anadolu Tekstil A.S. · VKN …" for an invoice's payee. */
+/** The registry name of an invoice's payee. */
 export function PayeeLabel({ payee, reg }: { payee: string; reg?: Registry }) {
   const s = reg?.suppliers.find((x) => x.wallet === payee);
   if (!s) return <>supplier <span className="mono">{short(payee)}</span></>;
   return (
     <>
-      supplier <b>{s.legalName}</b> · VKN {s.vkn}{s.sandbox ? " (sandbox)" : s.active ? " ✓" : " (revoked)"}
+      <b>{cleanName(s.legalName)}</b> <span className="mono">{short(s.wallet)}</span>{s.sandbox ? " · test entry" : <> · VKN {s.vkn}{s.active ? " ✓" : " (revoked)"}</>}
     </>
   );
 }
 
-/** Delivery confirmations of a paid invoice by desk-verified witnesses. */
+/** Delivery confirmations of a paid invoice by registered witnesses. */
 export function Deliveries({ inv, reg }: { inv: InvoiceView; reg?: Registry }) {
   if (!inv.deliveries?.length) return null;
   return (
@@ -69,9 +71,10 @@ export function Deliveries({ inv, reg }: { inv: InvoiceView; reg?: Registry }) {
         const w = reg?.witnesses.find((x) => x.wallet === d.witness);
         return (
           <div key={d.pda}>
-            <span className="chip ok"><Glyph name="box" size={13} /> Independently confirmed</span> {d.count} {d.condition === "ok" ? "received in good condition" : d.condition} by{" "}
-            {w ? `${w.title}, ${w.institution}${w.sandbox ? " (sandbox)" : ""}` : short(d.witness)} · photo sha256 <span className="mono">{d.photo.slice(0, 12)}…</span> ·{" "}
+            <span className="chip ok"><Glyph name="box" size={13} /> {w?.sandbox ? "Confirmed by a test witness" : "Independently confirmed"}</span> {d.count} {d.condition === "ok" ? "received in good condition" : d.condition} by{" "}
+            {w ? `${cleanName(w.title)}, ${w.institution}` : short(d.witness)} · photo sha256 <span className="mono">{d.photo.slice(0, 12)}…</span> ·{" "}
             <a className="x" href={explorer("address", d.pda)} target="_blank" rel="noreferrer">on chain ↗</a>
+            <PhotoProof sha256={d.photo} />
           </div>
         );
       })}

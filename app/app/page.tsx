@@ -1,19 +1,22 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CAMPAIGNS, CATEGORIES, CINE_PHOTO } from "@/lib/catalog";
+import { CATEGORIES, CINE_PHOTO, LEAD_ID, SHOWCASE_IDS, metaById, type CampaignMeta } from "@/lib/catalog";
+import { publicTotals } from "@/lib/publicTotals";
 import { usd, short } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
 import { CampaignCard, ago, campaignName } from "@/components/Bits";
 import WalletCard from "@/components/WalletCard";
 import { ActivityFeed, CountUp, LiveTicker, money } from "@/components/Motion";
-import DisasterAlerts, { useDisasters } from "@/components/DisasterAlerts";
+import DisasterAlerts from "@/components/DisasterAlerts";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { CatGlyph } from "@/components/Glyph";
 import ReceiptPath from "@/components/ReceiptPath";
+import Team from "@/components/Team";
 
-/** Role-sandbox campaigns (ids from 1e9) are test runs: they stay off the public home page. */
-const isPublic = (id: number) => id < 1_000_000_000;
+/** The home page shows the six sample campaigns only: no demo replays, sandbox runs or archive. */
+const SHOW = SHOWCASE_IDS.map((id) => metaById(id)) as CampaignMeta[];
+const LEAD = metaById(LEAD_ID)!;
 
 export default function Home() {
   const { state, error } = useChain();
@@ -21,26 +24,10 @@ export default function Home() {
   const [cat, setCat] = useState<number | null>(null);
   const byId = useMemo(() => new Map(state?.campaigns.map((c) => [c.id, c]) ?? []), [state]);
 
-  const totals = useMemo(() => {
-    const cs = state?.campaigns ?? [];
-    return {
-      raised: cs.reduce((a, c) => a + c.raised, 0),
-      spent: cs.reduce((a, c) => a + c.spent, 0),
-      donors: new Set(state?.donations.map((d) => d.donor)).size,
-      held: state?.invoices.filter((i) => i.aiHeld).length ?? 0,
-    };
-  }, [state]);
-
-  const feed = useDisasters();
-  // A live disaster near a campaign pins that campaign first.
-  const hit = feed?.matches[0] ? CAMPAIGNS.find((m) => m.id === feed.matches[0].campaign) : undefined;
-  const urgent = hit ?? [...CAMPAIGNS].reverse().find((m) => m.urgent)!;
-  const urgentView = byId.get(urgent.id);
-  const pinned = new Set(feed?.matches.map((x) => x.campaign) ?? []);
-  const list = CAMPAIGNS.filter((m) => cat === null || m.category === cat).sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)) || Number(b.urgent) - Number(a.urgent));
-  const lead = hit ?? CAMPAIGNS.find((m) => m.id === 1) ?? urgent;
-  const featured = [lead, ...CAMPAIGNS.filter((m) => m.id !== lead.id).sort((a, b) => Number(b.urgent) - Number(a.urgent) || b.id - a.id).slice(0, 2)];
-  const lastAudit = state?.invoices.filter((i) => i.note && isPublic(i.campaign)).sort((a, b) => (b.note!.at - a.note!.at))[0];
+  const totals = useMemo(() => publicTotals(state), [state]);
+  const list = SHOW.filter((m) => cat === null || m.category === cat).sort((a, b) => Number(b.urgent) - Number(a.urgent));
+  const featured = [LEAD, ...SHOW.filter((m) => m.id !== LEAD.id).slice(0, 2)];
+  const lastAudit = totals.invoices.filter((i) => i.note).sort((a, b) => (b.note!.at - a.note!.at))[0];
 
   return (
     <div className="home-wrap">
@@ -62,19 +49,19 @@ export default function Home() {
           <h1>Trust, <em>with receipts.</em></h1>
           <p>See the invoice, who approved it and who received the goods.</p>
           <div className="row wrap" style={{ gap: 14 }}>
-            <Link href={`/campaign/${urgent.slug}`} className="btn gold"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden><path d="M12 20.5s-7.5-4.6-9.2-9.6C1.6 7.3 4 4 7.4 4c2 0 3.5 1.1 4.6 2.7C13.1 5.1 14.6 4 16.6 4 20 4 22.4 7.3 21.2 10.9 19.5 15.9 12 20.5 12 20.5Z" /></svg> Donate now</Link>
+            <Link href={`/campaign/${LEAD.slug}`} className="btn gold"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden><path d="M12 20.5s-7.5-4.6-9.2-9.6C1.6 7.3 4 4 7.4 4c2 0 3.5 1.1 4.6 2.7C13.1 5.1 14.6 4 16.6 4 20 4 22.4 7.3 21.2 10.9 19.5 15.9 12 20.5 12 20.5Z" /></svg> Donate now</Link>
             <Link href="/sandbox#cheat" className="btn outline"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z" /></svg> Try to cheat it</Link>
           </div>
           <div className="cine-stats">
-            <span><b>{state ? <CountUp value={totals.raised} format={money} /> : "—"}</b> raised</span>
-            <span><b>{state ? <CountUp value={totals.spent} format={money} /> : "—"}</b> paid to suppliers</span>
-            <span><b>{state ? <CountUp value={totals.donors} format={(n) => String(Math.round(n))} /> : "—"}</b> donors</span>
-            <span><b>{state ? <CountUp value={totals.held} format={(n) => String(Math.round(n))} /> : "—"}</b> invoices held for review</span>
+            <span><b>{state ? <CountUp value={totals.raised} format={money} /> : "—"}</b> test dollars raised</span>
+            <span><b>{state ? <CountUp value={totals.spent} format={money} /> : "—"}</b> test dollars paid out</span>
+            <span><b>{state ? <CountUp value={totals.donors} format={(n) => String(Math.round(n))} /> : "—"}</b> test donors</span>
+            <span><b>{state ? <CountUp value={totals.heldNow} format={(n) => String(Math.round(n))} /> : "—"}</b> {totals.heldNow === 1 ? "invoice" : "invoices"} held right now</span>
           </div>
         </div>
         <div className="cine-featured">
           <div className="row between wrap" style={{ marginBottom: 14 }}>
-            <h2 className="cine-h2">Featured <em>campaigns</em></h2>
+            <h2 className="cine-h2">Sample <em>campaigns</em></h2>
             <a href="#campaigns" className="btn outline sm">All campaigns →</a>
           </div>
           <div className="cine-cards">
@@ -113,13 +100,14 @@ export default function Home() {
         </div>
       )}
 
-      <LiveTicker hideSandbox />
+      <LiveTicker publicOnly />
 
       {error && !state && <div className="card pad" style={{ marginTop: 20 }}>Could not reach Solana devnet: {error}</div>}
 
       <div className="section-title" id="campaigns">
         <div>
-          <h2>All <em>campaigns</em></h2>
+          <h2>All sample <em>campaigns</em></h2>
+          <p className="note" style={{ margin: "4px 0 0" }}>Made-up causes, places and organizations, run with test dollars. <Link className="x" href="/archive">Archive: first version, old rules</Link></p>
         </div>
         <div className="filter">
           <button className={cat === null ? "on" : ""} onClick={() => setCat(null)}>All</button>
@@ -155,7 +143,7 @@ export default function Home() {
         <Link href="/ledger" className="btn ghost sm">Full ledger</Link>
       </div>
       <div className="card pad">
-        {(state?.donations ?? []).filter((d) => isPublic(d.campaign)).slice(0, 6).map((d) => (
+        {totals.donations.slice(0, 6).map((d) => (
           <div className="li" key={d.pda}>
             <div>
               <b>{usd(d.amount)}</b> to {campaignName(d.campaign)}
@@ -166,8 +154,9 @@ export default function Home() {
         ))}
         {!state && <div className="note">Loading the ledger…</div>}
       </div>
+      <Team />
       </div>
-      <ActivityFeed hideSandbox />
+      <ActivityFeed publicOnly />
     </div>
   );
 }
@@ -184,7 +173,7 @@ function TraceMap() {
   return (
     <svg viewBox="0 0 580 270" role="img" aria-label="Map of campaigns with funds flowing through the vault">
       {dots}
-      {CAMPAIGNS.map((m) => {
+      {SHOW.map((m) => {
         const x = 20 + (m.pin.x / 100) * 540;
         const y = 20 + (m.pin.y / 100) * 220;
         return (

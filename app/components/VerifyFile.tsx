@@ -11,6 +11,7 @@ type Result = {
   campaignTitle: string | null;
   evidence: { kind: string; name: string; stage?: string; withdrawn?: { reason: string }; anchorTx: string | null; signerLabel?: string; at: number } | null;
   invoice: { pda: string; description: string } | null;
+  delivery: { pda: string; description: string } | null;
   onChain: { memoMatches: boolean; signers: string[]; at: number } | null;
 };
 
@@ -35,8 +36,8 @@ export default function VerifyFile({ compact = false }: { compact?: boolean }) {
       setBusy(false);
     }
   };
-  const ok = r?.found && (r.invoice || r.onChain?.memoMatches);
-  const what = r?.evidence?.kind === "delivery" ? "Delivery photo" : "Invoice";
+  const ok = r?.found && (r.invoice || r.delivery || r.onChain?.memoMatches);
+  const what = r?.evidence?.kind === "delivery" || (r?.delivery && !r.invoice) ? "Delivery photo" : "Invoice";
   return (
     <section className="card pad grid" style={{ gap: 10 }}>
       <h2 style={{ fontSize: 19 }}>Verify a file</h2>
@@ -63,13 +64,14 @@ export default function VerifyFile({ compact = false }: { compact?: boolean }) {
             <>
               <span className="chip ok" style={{ justifySelf: "start" }}>Match: this is the exact file on record</span>
               <div className="note">
-                {what}{r.evidence ? ` “${r.evidence.name}”` : ""}{r.invoice ? ` for ${r.invoice.description}` : ""} · {r.campaignTitle}
+                {what}{r.evidence ? ` “${r.evidence.name}”` : ""}{r.invoice ?? r.delivery ? ` for ${(r.invoice ?? r.delivery)!.description}` : ""} · {r.campaignTitle}
                 {r.evidence?.withdrawn ? ` · later withdrawn by the charity: “${r.evidence.withdrawn.reason}”` : ""}
                 {r.onChain ? `. Signed on Solana by ${r.onChain.signers.map(short).join(", ")} on ${new Date(r.onChain.at * 1000).toISOString().slice(0, 10)}.` : "."}
               </div>
               <div className="row wrap" style={{ gap: 12 }}>
                 {r.evidence?.anchorTx && <a className="x note" href={explorer("tx", r.evidence.anchorTx)} target="_blank" rel="noreferrer">See the transaction ✓</a>}
                 {r.invoice && <a className="x note" href={explorer("address", r.invoice.pda)} target="_blank" rel="noreferrer">See the invoice account ✓</a>}
+                {r.delivery && <a className="x note" href={explorer("address", r.delivery.pda)} target="_blank" rel="noreferrer">See the delivery confirmation ✓</a>}
               </div>
             </>
           ) : r.found ? (

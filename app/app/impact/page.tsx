@@ -10,7 +10,7 @@ import { useChain, refreshChain } from "@/lib/useChain";
 import { claimRefund } from "@/lib/v5";
 import SpentBell from "@/components/SpentBell";
 import { TxLink } from "@/components/Bits";
-import { AddrLink, ago } from "@/components/Bits";
+import { AddrLink, ago, campaignName } from "@/components/Bits";
 import ReceiptButton from "@/components/ReceiptButton";
 import PublicImpact from "@/components/PublicImpact";
 
@@ -60,7 +60,7 @@ export default function Impact() {
     <>
       <div className="section-title page-hero">
         <div>
-          <h1 style={{ fontSize: 30 }}>Where your money went</h1>
+          <h1 style={{ fontSize: 30 }}>Where your gifts went</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
             Each gift is shared out over the invoices its campaign has paid, in proportion to your part of everything raised. You can see who approved each payout and what the AI Auditor stopped.
           </p>
@@ -84,7 +84,7 @@ export default function Impact() {
       {rows.length > 0 && (
         <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
           <div className="card pad stat"><b>{usd(total, 2)}</b><span>given in {rows.length} donation{rows.length > 1 ? "s" : ""}</span></div>
-          <div className="card pad stat"><b style={{ color: "var(--ok)" }}>{usd(used, 2)}</b><span>already spent on verified invoices</span></div>
+          <div className="card pad stat"><b style={{ color: "var(--ok)" }}>{usd(used, 2)}</b><span>already spent on approved invoices</span></div>
           <div className="card pad stat"><b>{usd(Math.max(0, total - used - refunded), 2)}</b><span>{refunded > 0 ? `waiting safely in vaults · ${usd(refunded, 2)} returned to you` : "waiting safely in vaults"}</span></div>
           <div className="card pad stat"><b style={{ color: "var(--bad)" }}>{usd(blocked, 2)}</b><span>your share of invoices stopped by veto</span></div>
         </div>
@@ -100,7 +100,7 @@ export default function Impact() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {meta && <img src={meta.photo} alt="" style={{ width: 52, height: 52, borderRadius: 14, objectFit: "cover" }} />}
                   <div>
-                    <b>{usd(d.amount, 2)} to {meta?.title ?? c?.title}</b>
+                    <b>{usd(d.amount, 2)} to {campaignName(d.campaign)}</b>
                     <div className="note">{ago(d.time)} · receipt <AddrLink addr={d.pda}>{short(d.pda)}</AddrLink> · {(share * 100).toFixed(2)}% of the campaign · <Link className="x" href={"/track/" + d.pda}>Track →</Link> · <ReceiptButton receipt={d.pda} /></div>
                   </div>
                 </div>
@@ -111,7 +111,7 @@ export default function Impact() {
                   <div>
                     <b>{usd(part, 2)}</b> → {inv.description}
                     <div className="note">
-                      AI risk {inv.aiScore}/100 · approved by {inv.approvals.map((i) => SIGNER_ROLES[i] ?? `signer ${i + 1}`).join(", ")} · supplier <span className="mono">{short(inv.payee)}</span>
+                      AI risk {inv.aiScore}/100 · approved by {inv.approvals.map((i) => (c?.rules && c.signers[i] === c.rules.independent ? "the independent signer" : SIGNER_ROLES[i] ?? `signer ${i + 1}`)).join(", ")} · supplier <span className="mono">{short(inv.payee)}</span>
                     </div>
                   </div>
                   <span className="chip ok">Paid</span>

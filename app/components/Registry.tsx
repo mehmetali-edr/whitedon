@@ -4,7 +4,7 @@
 // verified entry (and can revoke it). Entries made by the sandbox registrar are shown as test entries.
 import { useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { explorer, regStatus, short, vknValid, type IndependentView, type Registry, type SupplierView, type WitnessView } from "@/lib/chain";
+import { cleanName, explorer, regStatus, short, vknValid, type IndependentView, type Registry, type SupplierView, type WitnessView } from "@/lib/chain";
 import { refreshChain } from "@/lib/useChain";
 import { programError } from "@/lib/errors";
 import { applyIndependent, applySupplier, applyWitness, verifyEntry, type RegKind } from "@/lib/v6";
@@ -20,19 +20,19 @@ export function RegChip({ e }: { e: Entry }) {
   const [cls, label] = STATUS_CHIP[regStatus(e)];
   return <span className={`chip ${cls}`}>{label}</span>;
 }
-const KIND_TITLE: Record<RegKind, string> = { independent: "Independent signers", supplier: "Verified suppliers", witness: "Delivery witnesses" };
+const KIND_TITLE: Record<RegKind, string> = { independent: "Independent signers", supplier: "Suppliers", witness: "Delivery witnesses" };
 
 function describe(kind: RegKind, e: Entry) {
   if (kind === "independent") {
     const i = e as IndependentView;
-    return { title: i.name, sub: `${i.title}${i.firm ? " · " + i.firm : ""} · licence ${i.licence}` };
+    return { title: cleanName(i.name), sub: i.sandbox ? i.title : `${i.title}${i.firm ? " · " + i.firm : ""} · licence ${i.licence}` };
   }
   if (kind === "supplier") {
     const s = e as SupplierView;
-    return { title: s.legalName, sub: `VKN ${s.vkn} · ${s.city}` };
+    return { title: cleanName(s.legalName), sub: s.sandbox ? "made-up supplier with a made-up tax number" : `VKN ${s.vkn} · ${s.city}` };
   }
   const w = e as WitnessView;
-  return { title: w.title, sub: `${w.institution} · ${w.city}` };
+  return { title: cleanName(w.title), sub: w.sandbox ? "made-up witness" : `${w.institution} · ${w.city}` };
 }
 
 /** The public registry, with verify/revoke buttons when the connected wallet is the desk. */
@@ -70,7 +70,7 @@ export function RegistryList({ reg, desk }: { reg: Registry; desk?: boolean }) {
                   <div className="note">
                     {d.sub} · wallet <a className="x mono" href={explorer("address", e.wallet)} target="_blank" rel="noreferrer">{short(e.wallet)}</a> ·{" "}
                     <a className="x" href={explorer("address", e.pda)} target="_blank" rel="noreferrer">entry on chain ↗</a>
-                    {e.verifiedAt > 0 && <> · verified {new Date(e.verifiedAt * 1000).toLocaleDateString("en-GB")}</>}
+                    {e.verifiedAt > 0 && <> · {e.sandbox ? "test entry since" : "verified"} {new Date(e.verifiedAt * 1000).toLocaleDateString("en-GB")}</>}
                   </div>
                 </div>
                 {desk && !e.sandbox && (

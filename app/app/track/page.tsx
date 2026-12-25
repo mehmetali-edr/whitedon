@@ -6,6 +6,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useChain } from "@/lib/useChain";
 import { usd } from "@/lib/chain";
 import { ago, campaignName } from "@/components/Bits";
+import { pickReceipt } from "@/components/ReceiptPath";
 import VerifyFile from "@/components/VerifyFile";
 
 const OK = /^[1-9A-HJ-NP-Za-km-z]{32,90}$/;
@@ -17,6 +18,7 @@ export default function TrackSearch() {
   const { state } = useChain();
   const mine = useMemo(() => (publicKey && state ? state.donations.filter((d) => d.donor === publicKey.toBase58()).slice(0, 8) : []), [publicKey, state]);
   const v = ref.trim();
+  const sample = pickReceipt(state);
   return (
     <>
       <div className="section-title page-hero">
@@ -42,8 +44,8 @@ export default function TrackSearch() {
               ))}
             </div>
           )}
-          {state && !mine.length && state.donations[0] && (
-            <div className="note">No donation yet? See a recent one: <Link className="x" href={"/track/" + state.donations[0].pda}>{usd(state.donations[0].amount, 2)} to {campaignName(state.donations[0].campaign)} →</Link></div>
+          {state && !mine.length && sample && (
+            <div className="note">No donation yet? See the <Link className="x" href={sample.track}>sample gift, from the vault to the delivery →</Link></div>
           )}
         </div>
         <VerifyFile />

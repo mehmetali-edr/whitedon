@@ -4,37 +4,38 @@
 // receipt has the same public "Verify" proof as a cash gift: anyone can hash the record and compare.
 import "server-only";
 import { createHash } from "node:crypto";
-import { metaById } from "./catalog";
+import { SHOWCASE_IDS, campaignName, metaById } from "./catalog";
 import { anchorAs } from "./memoServer";
 import { memoText } from "./memo";
 import { keys } from "./server";
 import { store } from "./store";
 import { receiptRecord, redirectRecord, remaining, type InkindState, type Need, type Shipment } from "./inkindTypes";
 
-/** Starting need lists (item = prices.json name). Some are nearly full so the surplus check is easy to show. */
+/** Sample need lists (item = prices.json name). Nothing counts as received until a depot signs for it. */
+const [quake, library, mosque, animals, trees] = SHOWCASE_IDS;
 const SEED: Need[] = [
-  { campaign: 1, item: "Thermal blanket", target: 400, received: 372 },
-  { campaign: 1, item: "Family tent (4-person)", target: 120, received: 64 },
-  { campaign: 1, item: "Hygiene kit", target: 600, received: 210 },
-  { campaign: 1, item: "Food parcel (family, 1 week)", target: 300, received: 140 },
-  { campaign: 2, item: "Children's book", target: 2500, received: 1180 },
-  { campaign: 2, item: "Bookshelf (oak)", target: 20, received: 6 },
-  { campaign: 3, item: "Roof tile bundle", target: 400, received: 150 },
-  { campaign: 3, item: "Roof insulation (m²)", target: 600, received: 0 },
-  { campaign: 4, item: "Pet food (15 kg bag)", target: 200, received: 88 },
-  { campaign: 4, item: "Insulated kennel", target: 120, received: 41 },
-  { campaign: 4, item: "Thermal blanket", target: 150, received: 30 },
-  { campaign: 5, item: "Pine / oak sapling", target: 10000, received: 4200 },
+  { campaign: quake, item: "Thermal blanket", target: 40, received: 0 },
+  { campaign: quake, item: "Family tent (4-person)", target: 12, received: 0 },
+  { campaign: quake, item: "Hygiene kit", target: 60, received: 0 },
+  { campaign: quake, item: "Food parcel (family, 1 week)", target: 30, received: 0 },
+  { campaign: library, item: "Children's book", target: 250, received: 0 },
+  { campaign: library, item: "Bookshelf (oak)", target: 6, received: 0 },
+  { campaign: mosque, item: "Roof tile bundle", target: 40, received: 0 },
+  { campaign: mosque, item: "Roof insulation (m²)", target: 60, received: 0 },
+  { campaign: animals, item: "Pet food (15 kg bag)", target: 20, received: 0 },
+  { campaign: animals, item: "Insulated kennel", target: 12, received: 0 },
+  { campaign: animals, item: "Thermal blanket", target: 15, received: 0 },
+  { campaign: trees, item: "Pine / oak sapling", target: 1000, received: 0 },
 ];
 
-const KEY = "inkind";
+const KEY = "inkind-v6";
 export async function readInkind(): Promise<InkindState> {
   return (await store.get<InkindState>(KEY)) ?? { needs: structuredClone(SEED), shipments: [] };
 }
 const save = (s: InkindState) => store.set(KEY, s);
 
 const city = (campaign: number) => metaById(campaign)?.location.split(",")[0] ?? "the campaign depot";
-const title = (campaign: number) => metaById(campaign)?.title ?? `Campaign #${campaign}`;
+const title = (campaign: number) => campaignName(campaign);
 const place = (campaign: number) => `${title(campaign)} (${city(campaign)})`;
 
 function newCode(s: InkindState) {

@@ -6,16 +6,16 @@ import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Keypair } from "@solana/web3.js";
-import { metaBySlug } from "@/lib/catalog";
+import { archived, metaBySlug } from "@/lib/catalog";
 import { explorer } from "@/lib/chain";
-import { useVerified } from "@/components/OrgBadge";
+import { useCanGive } from "@/components/OrgBadge";
 
 type Status = { status: "waiting" | "done" | "failed"; tx?: string; error?: string };
 
 export default function Give({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const meta = metaBySlug(slug);
-  const verified = useVerified(meta?.org);
+  const verified = useCanGive(meta?.org);
   const [amount, setAmount] = useState(25);
   const [reference, setReference] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
@@ -63,10 +63,12 @@ export default function Give({ params }: { params: Promise<{ slug: string }> }) 
     <div className="grid" style={{ gap: 14, maxWidth: 620, margin: "0 auto" }}>
       <div className="card pad grid" style={{ gap: 6 }}>
         <h1 style={{ fontSize: 24 }}>{meta.title}</h1>
-        <div className="note">Run by {meta.org} · {meta.location} · devnet, no real money</div>
+        <div className="note">{meta.org} · {meta.location} · devnet, no real money</div>
       </div>
 
-      {verified === false ? (
+      {archived(meta.id) ? (
+        <div className="card pad verdict wait">This campaign is in the archive and takes no new gifts. <Link className="x" href={`/give/${archived(meta.id)!.now}`}>Give to the current one →</Link></div>
+      ) : verified === false ? (
         <div className="card pad verdict hold">This organization is not verified yet, so it can&apos;t take donations.</div>
       ) : status?.status === "done" ? (
         <div className="card pad grid" style={{ gap: 10 }}>

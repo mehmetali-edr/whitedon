@@ -39,17 +39,17 @@ async function deliveryPhoto(title: string, sub: string) {
   return sharp(Buffer.from(svg)).jpeg({ quality: 82 }).toBuffer();
 }
 
-// ---------- 1. Paid end to end: Malatya hygiene kits ----------
+// ---------- 1. Paid end to end: Kestovar hygiene kits ----------
 const kits = { item: "Hygiene kit", unit: "piece", qty: 48, unitPrice: 18.25 };
 const A = await post("/api/orders", { action: "create", campaign: 1, supplier: 0, line: kits });
-step(A.ok, `order ${A.order?.id} (hygiene kits, Malatya) on chain`, A);
+step(A.ok, `order ${A.order?.id} (hygiene kits, Kestovar) on chain`, A);
 const Ac = await post("/api/orders", { action: "confirm-code", id: A.order.id, code: A.code });
 step(Ac.ok, "supplier confirmed with the one-time code", Ac);
 const Ai = await post("/api/invoice", { campaign: 1, qty: 48, item: "Hygiene kit", unit: 18.25, invoiceNo: "KZY-2026-" + randomBytes(2).toString("hex").toUpperCase(), vkn: A.order.vkn, date: today, order: A.order.id });
 step(Ai.ok && Ai.note && !Ai.note.hold, `matching invoice passed (risk ${Ai.note?.score})`, Ai);
 const fd = new FormData();
 fd.append("invoice", Ai.invoice);
-fd.append("file", new Blob([new Uint8Array(await deliveryPhoto("48 hygiene kits · Malatya depot", "Received and counted"))], { type: "image/jpeg" }), "delivery-malatya.jpg");
+fd.append("file", new Blob([new Uint8Array(await deliveryPhoto("48 hygiene kits · Kestovar depot", "Received and counted"))], { type: "image/jpeg" }), "delivery-kestovar.jpg");
 fd.append("takenAt", String(Date.now()));
 const Ap = await post("/api/evidence", fd);
 step(Ap.ok, "delivery photo anchored", Ap);
@@ -84,7 +84,7 @@ step(D.ok, `order ${D.order?.id} (roof tiles, mosque) waiting for the supplier`,
 
 // ---------- In-kind ----------
 const p1 = await post("/api/inkind", { action: "pledge", address: addr("donor-0"), campaign: 1, item: "Thermal blanket", qty: 20 });
-step(p1.ok, `pledge ${p1.shipment?.code}: 20 blankets to Malatya`, p1);
+step(p1.ok, `pledge ${p1.shipment?.code}: 20 blankets to Kestovar`, p1);
 step((await post("/api/inkind", { action: "ship", address: addr("donor-0"), code: p1.shipment.code, tracking: "YK-" + randomBytes(3).toString("hex").toUpperCase() })).ok, "marked shipped");
 const r1 = await post("/api/inkind", { action: "receive", code: p1.shipment.code, qty: 35, condition: "ok" });
 step(r1.ok && r1.surplus > 0, `depot counted 35, surplus ${r1.surplus}`, r1);

@@ -2,7 +2,7 @@
 // and does Solana carry that same hash (invoice account hash or memo of the anchor transaction)?
 import { verifyHash } from "@/lib/evidence";
 import { getState } from "@/lib/server";
-import { metaById } from "@/lib/catalog";
+import { campaignName } from "@/lib/catalog";
 import { limited } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,9 @@ export async function GET(req: Request) {
   const state = await getState();
   const byHash = new Map(state.invoices.map((i) => [i.hash, { pda: i.pda, campaign: i.campaign, description: i.description }]));
   const r = await verifyHash(sha256, byHash);
-  const campaign = r.evidence?.campaign ?? r.invoice?.campaign;
-  return Response.json({ ...r, campaignTitle: campaign ? metaById(campaign)?.title ?? `Campaign #${campaign}` : null });
+  // Delivery photos a witness confirmed: the hash is in the delivery account itself.
+  const inv = state.invoices.find((i) => i.deliveries?.some((d) => d.photo === sha256));
+  const delivery = inv ? { pda: inv.deliveries!.find((d) => d.photo === sha256)!.pda, description: inv.description } : null;
+  const campaign = r.evidence?.campaign ?? r.invoice?.campaign ?? inv?.campaign;
+  return Response.json({ ...r, found: r.found || !!delivery, delivery, campaignTitle: campaign ? campaignName(campaign) : null });
 }

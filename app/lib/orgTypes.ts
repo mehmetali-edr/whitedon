@@ -15,7 +15,8 @@ export type OrgRecord = {
   wallet: string;
   licenseNo: string;
   authority: string;
-  status: "pending" | "verified";
+  /** "sample" = a made-up organization of the demo: it can take test gifts, and is never shown as verified. */
+  status: "pending" | "verified" | "sample";
   appliedAt: number;
   applyTx: string;
   verifiedAt?: number;
@@ -29,4 +30,5 @@ export const applicationRecord = (o: { name: string; wallet: string; licenseNo: 
 export const approvalRecord = (o: { name: string; wallet: string; licenseNo: string; applyTx: string }) =>
   `whitedon-org-verified|${o.name}|${o.wallet}|licence:${o.licenseNo}|application:${o.applyTx}`;
 
-export const isVerified = (orgs: Record<string, OrgRecord> | null | undefined, name: string) => orgs?.[name]?.status === "verified";
+/** Its campaigns can take (test) donations: approved by the desk, or one of the demo's sample organizations. */
+export const canTakeGifts = (orgs: Record<string, OrgRecord> | null | undefined, name: string) => ["verified", "sample"].includes(orgs?.[name]?.status ?? "");

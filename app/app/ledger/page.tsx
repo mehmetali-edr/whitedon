@@ -4,6 +4,7 @@ import { CHAIN, explorer, short, usd } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
 import { AddrLink, StatusChip, ago, campaignName } from "@/components/Bits";
 import { SIGNER_ROLES } from "@/lib/catalog";
+import { isPublicId, publicTotals } from "@/lib/publicTotals";
 
 const readQuery = () => new URLSearchParams(window.location.search).get("q") ?? "";
 
@@ -13,6 +14,7 @@ export default function Ledger() {
   const [q, setQ] = useState<string | null>(null);
   const query = (q ?? initialQ).trim().toLowerCase();
   const [tab, setTab] = useState<"all" | "in" | "out">("all");
+  const [showTests, setShowTests] = useState(false);
 
   const rows = useMemo(() => {
     if (!state) return [];
@@ -40,17 +42,13 @@ export default function Ledger() {
     }));
     return [...ins, ...outs]
       .filter((r) => tab === "all" || r.kind === tab)
+      // a search looks everywhere, so a receipt or an account can always be found
+      .filter((r) => showTests || query || isPublicId(r.campaign))
       .filter((r) => !query || [r.what, r.who, r.account, campaignName(r.campaign)].join(" ").toLowerCase().includes(query))
       .sort((a, b) => b.time - a.time);
-  }, [state, tab, query]);
+  }, [state, tab, query, showTests]);
 
-  const t = useMemo(() => {
-    const cs = state?.campaigns ?? [];
-    const raised = cs.reduce((a, c) => a + c.raised, 0);
-    const spent = cs.reduce((a, c) => a + c.spent, 0);
-    const vetoed = state?.invoices.filter((i) => i.status === "vetoed").reduce((a, i) => a + i.amount, 0) ?? 0;
-    return { raised, spent, vault: raised - spent, vetoed };
-  }, [state]);
+  const t = useMemo(() => publicTotals(state), [state]);
 
   return (
     <>
@@ -58,17 +56,17 @@ export default function Ledger() {
         <div>
           <h1 style={{ fontSize: 30 }}>Every dollar in, every dollar out</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 640 }}>
-            Read straight from the WhiteDon program on Solana devnet. Nothing here is typed in by hand: each row is an on-chain account you can open in the explorer.
+            Read straight from the WhiteDon program on Solana devnet. Nothing here is typed in by hand: each row is an on-chain account you can open in the explorer. The totals and the list cover the six sample campaigns; test money only.
           </p>
         </div>
         <a className="btn ghost sm" href={explorer("address", CHAIN.programId)} target="_blank" rel="noreferrer">Program on explorer ↗</a>
       </div>
 
       <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
-        <div className="card pad stat"><b>{state ? usd(t.raised) : "…"}</b><span>donated</span></div>
-        <div className="card pad stat"><b>{state ? usd(t.spent) : "…"}</b><span>paid to suppliers</span></div>
-        <div className="card pad stat"><b>{state ? usd(t.vault) : "…"}</b><span>waiting in vaults</span></div>
-        <div className="card pad stat"><b style={t.vetoed > 0 ? { color: "var(--bad)" } : undefined}>{state ? usd(t.vetoed) : "…"}</b><span>stopped by a signer veto</span></div>
+        <div className="card pad stat"><b>{state ? usd(t.raised) : "…"}</b><span>test dollars donated</span></div>
+        <div className="card pad stat"><b>{state ? usd(t.spent) : "…"}</b><span>test dollars paid to test suppliers</span></div>
+        <div className="card pad stat"><b>{state ? usd(t.vault) : "…"}</b><span>test dollars waiting in vaults</span></div>
+        <div className="card pad stat"><b style={t.vetoedUsd > 0 ? { color: "var(--bad)" } : undefined}>{state ? usd(t.vetoedUsd) : "…"}</b><span>test dollars stopped by a veto</span></div>
       </div>
 
       <div className="row between wrap" style={{ margin: "26px 0 14px" }}>
@@ -79,6 +77,7 @@ export default function Ledger() {
             </button>
           ))}
         </div>
+        <label className="row note" style={{ gap: 6 }}><input type="checkbox" checked={showTests} onChange={(e) => setShowTests(e.target.checked)} /> Also list the archive, demo replays and sandbox runs</label>
         <input className="input" style={{ maxWidth: 320 }} placeholder="Filter by wallet, campaign, item" value={q ?? initialQ} onChange={(e) => setQ(e.target.value)} />
       </div>
 
@@ -92,7 +91,7 @@ export default function Ledger() {
               <tr key={r.key}>
                 <td className="note">{ago(r.time)}</td>
                 <td>{campaignName(r.campaign)}</td>
-                <td>{r.what}{r.inv?.vetoedBy && <div className="note">Vetoed by {SIGNER_ROLES[(state?.campaigns.find((c) => c.id === r.campaign)?.signers ?? []).indexOf(r.inv.vetoedBy)] ?? short(r.inv.vetoedBy)}</div>}</td>
+                <td>{r.what}{r.inv?.vetoedBy && <div className="note">Vetoed by {state?.campaigns.find((c) => c.id === r.campaign)?.rules?.independent === r.inv.vetoedBy ? "the independent signer" : SIGNER_ROLES[(state?.campaigns.find((c) => c.id === r.campaign)?.signers ?? []).indexOf(r.inv.vetoedBy)] ?? short(r.inv.vetoedBy)}</div>}</td>
                 <td><AddrLink addr={r.who}>{short(r.who)}</AddrLink><div className="note">{r.kind === "in" ? "donor" : "supplier"}</div></td>
                 <td style={{ textAlign: "right", fontWeight: 700, color: r.kind === "in" ? "var(--ok)" : "var(--text)" }}>{r.kind === "in" ? "+" : "−"}{usd(r.amount, 2)}</td>
                 <td>{r.inv ? <StatusChip inv={r.inv} /> : <span className="chip ok">Received</span>}</td>

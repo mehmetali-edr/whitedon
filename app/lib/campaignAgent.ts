@@ -50,9 +50,9 @@ function ruleDraft(text: string, lang: "en" | "tr" = "en"): Draft {
   const people =
     Number(text.match(/(\d[\d,.]*)\s*(famil|people|kids|children|students|dogs|animals|trees|saplings|aile|kişi|çocuk|öğrenci|köpek|hayvan|ağaç|fidan)/i)?.[1]?.replace(/[,.]/g, "")) || 100;
   const place =
-    text.match(/\b(?:in|at|near|hit|hits)\s+([A-Z][\w-]+)/)?.[1] ??
+    text.match(/\b(?:in|at|near|hit|hits|of)\s+([A-Z][\w-]+)/)?.[1] ??
     text.match(/([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)['’]?(?:de|da|te|ta|deki|daki)(?![a-zçğıöşü])/)?.[1] ??
-    "Türkiye";
+    "Place not given";
   const kind = tr
     ? /flood|sel\b/i.test(text) ? "Sel yardımı" : /quake|deprem/i.test(text) ? "Deprem yardımı" : /fire|yangın/i.test(text) ? "Yangın yardımı" : KIND_TR[category]
     : /flood/i.test(text) ? "Flood relief" : /quake/i.test(text) ? "Earthquake relief" : /fire/i.test(text) ? "Wildfire relief" : CATEGORIES[category].label;
@@ -70,7 +70,7 @@ function ruleDraft(text: string, lang: "en" | "tr" = "en"): Draft {
     urgent,
     goalUsd: goal,
     location: place,
-    org: tr ? "Doğrulanmış yerel ortak" : "Verified local partner",
+    org: tr ? "Örnek yerel ortak" : "Sample local partner",
     blurb: text.slice(0, 220),
     lines,
     mode: "rules",
@@ -82,7 +82,7 @@ const DraftSchema = z.object({
   category: z.number().int().describe("0 disaster, 1 library/education, 2 mosque, 3 animals, 4 trees, 5 scholarships"),
   urgent: z.boolean(),
   location: z.string(),
-  org: z.string().describe("Organiser name if given, else 'Verified local partner'"),
+  org: z.string().describe("Organiser name if given, else 'Sample local partner'"),
   blurb: z.string().describe("One or two sentences for donors"),
   lines: z.array(z.object({ item: z.string(), qty: z.number().int(), unit_usd: z.number() })).describe("2-4 budget lines using the reference price list"),
 });
@@ -156,7 +156,7 @@ export async function openCampaign(d: Draft, mint: PublicKey = USDC_MINT): Promi
   const turkish = looksTurkish(`${d.title} ${d.org} ${d.blurb}`);
   const en = turkish ? ruleDraft(d.blurb || d.title, "en") : null;
   const enTitle = en ? en.title : d.title;
-  const enOrg = turkish && /doğrulanmış|yerel ortak/i.test(d.org) ? "Verified local partner" : d.org;
+  const enOrg = turkish && /örnek|yerel ortak/i.test(d.org) ? "Sample local partner" : d.org;
   const enBlurb = en
     ? `${en.title}: ${d.lines.map((l) => `${l.qty} × ${prices.items.find((p) => p.tr === l.item)?.name ?? l.item}`).join(", ") || "help for families in need"}.`
     : d.blurb;
