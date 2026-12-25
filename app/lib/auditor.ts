@@ -13,7 +13,7 @@ import { PublicKey, Transaction } from "@solana/web3.js";
 import prices from "./prices.json";
 import { metaById } from "./catalog";
 import { geminiJson, hasGemini } from "./gemini";
-import { usd, type AuditNote, type CampaignView, type ChainState, type InvoiceView } from "./chain";
+import { cleanName, usd, type AuditNote, type CampaignView, type ChainState, type InvoiceView } from "./chain";
 import { keys, programAs, saveAuditNote, sendTx } from "./server";
 import { crossChecks, orderChecks, type Finding, type MatchOrder } from "./auditRules";
 import { listEvidence } from "./evidence";
@@ -170,12 +170,15 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { 
   const metas = await listMetas().catch(() => ({}) as Awaited<ReturnType<typeof listMetas>>);
   await disasterFeed().catch(() => null); // registers pre-disaster baselines for regions a live disaster reaches
   const orders = Object.values(await listOrders().catch(() => ({})));
+  // The name the on-chain registry holds for the payee, so the reader does not call a registered supplier unknown.
+  const entry = state.registry?.suppliers.find((s) => s.wallet === inv.payee && s.active);
+  const registeredName = entry && cleanName(entry.legalName);
   const missing: Finding[] = !doc && (await fileMissing(inv)) ? [{ id: "no-file", points: 60, reason: "The invoice file was never shown to the AI Auditor: only its fingerprint is on Solana." }] : [];
   const rules = ruleAudit(inv, c, state, metas, orders, invoicePrice(inv, state, orders), missing);
   // The AI reader reads the invoice file itself (Gemini, when a key is set), in parallel with the verdict.
   const recent = state.invoices.filter((o) => o.campaign === c.id && o.pda !== inv.pda).slice(0, 8).map((o) => `${o.description} = ${usd(o.amount)} (${o.status})`);
   const reading = doc
-    ? readInvoice({ ...doc, typed: { description: inv.description, amount: inv.amount, payee: inv.payee, ...metas[inv.pda] }, recent, ruleReasons: rules.reasons }).catch(() => ({ status: "busy" as const, review: undefined }))
+    ? readInvoice({ ...doc, typed: { description: inv.description, amount: inv.amount, payee: inv.payee, registeredName, ...metas[inv.pda] }, recent, ruleReasons: rules.reasons }).catch(() => ({ status: "busy" as const, review: undefined }))
     : null;
   let note: AuditNote = {
     score: rules.score,

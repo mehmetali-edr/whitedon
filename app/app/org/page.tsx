@@ -180,7 +180,7 @@ function OrgPanel() {
                 <tbody>
                   {invs.slice(0, 40).map((i) => {
                     const ev = (evidence ?? []).filter((e) => e.invoice === i.pda);
-                    const canWithdraw = i.status === "pending" && !i.approvals.length && !i.withdrawn;
+                    const canWithdraw = roles.charity.includes(i.campaign) && i.status === "pending" && !i.approvals.length && !i.withdrawn;
                     return (
                       <tr key={i.pda}>
                         <td>{i.description}<div className="note">{metaById(i.campaign)?.title} · {ago(i.time)}</div>{i.withdrawn && <div className="note">Withdrawn: “{i.withdrawn.reason}” · <a className="x" href={explorer("tx", i.withdrawn.tx)} target="_blank" rel="noreferrer">signed ↗</a></div>}</td>
