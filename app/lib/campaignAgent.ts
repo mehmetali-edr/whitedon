@@ -1,6 +1,6 @@
-// Campaign agent: one sentence from an organiser becomes a campaign draft
-// (title, category, goal, budget lines). A human reviews it, then the server
-// opens it on chain with the organiser key, the 3 signers and the AI Auditor.
+// Campaign agent: one sentence from an organiser becomes a campaign draft (title, category, goal,
+// budget lines). A verified organization then opens it from its own wallet (lib/charityCampaigns.ts).
+// openCampaign below is only used by demo mode, with the server test key.
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
