@@ -8,6 +8,7 @@ import { listEvidence } from "@/lib/evidence";
 import { getState } from "@/lib/server";
 import { limited } from "@/lib/ratelimit";
 import { SCHEMAS, body } from "@/lib/validate";
+import { NOT_WIRED, ownRun } from "@/lib/ownCampaign";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,8 @@ export async function POST(req: Request) {
       if (campaign === undefined) return Response.json({ error: "Order not found" }, { status: 404 });
       const deny = await requireRole(req, { kind: "charity", campaign });
       if (deny) return deny;
+      const c = (await getState()).campaigns.find((x) => x.id === campaign);
+      if (c && ownRun(c)) return Response.json({ error: NOT_WIRED }, { status: 400 });
     }
     switch (b.action) {
       case "create": {

@@ -15,7 +15,8 @@ export async function POST(req: Request) {
   const deny = await requireRole(req, { kind: "charity", campaign: inv.campaign });
   if (deny) return deny;
   try {
-    return Response.json({ withdrawn: await withdrawInvoice(String(b.invoice ?? ""), String(b.reason ?? "")) });
+    const w = await withdrawInvoice(String(b.invoice ?? ""), String(b.reason ?? ""), b.sig);
+    return Response.json("memo" in w ? w : { withdrawn: w });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 400 });
   }

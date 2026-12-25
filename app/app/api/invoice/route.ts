@@ -38,7 +38,7 @@ export async function POST(req: Request) {
 
   // This route signs with the samples' test charity key. A campaign run from another wallet needs that wallet's own signature.
   if ((await getState()).campaigns.find((c) => c.id === Number(b.campaign))?.authority !== keys.org.publicKey.toBase58())
-    return Response.json({ error: "This campaign is run from its own wallet, so only that wallet can post its invoices. Posting them from this page is not built yet." }, { status: 400 });
+    return Response.json({ error: "This campaign is run from its own wallet, so only that wallet can sign its invoices. Post it from Invoice review with that wallet." }, { status: 400 });
 
   const qty = Math.round(Number(b.qty));
   const unit = Number(b.unit);

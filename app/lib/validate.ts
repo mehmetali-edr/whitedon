@@ -12,7 +12,8 @@ const o = <T extends z.ZodRawShape>(shape: T) => z.looseObject(shape);
 
 export const SCHEMAS = {
   sign: o({ invoice: addr, signer: addr, action: z.enum(["approve", "veto"]) }),
-  withdraw: o({ invoice: addr, reason: text(400).optional() }),
+  withdraw: o({ invoice: addr, reason: text(400).optional(), sig: sig.optional() }),
+  charityInvoice: o({ action: z.literal("build"), campaign: z.number().int(), payee: text(60), qty: num, item: text(120), unit: num, sha256: z.string().regex(/^[0-9a-f]{64}$/, "must be a SHA-256 in hex") }),
   orgs: o({
     action: z.enum(["apply-memo", "apply", "apply-demo", "approve-memo", "approve"]),
     name: text(80).optional(), wallet: addr.optional(), licenseNo: text(40).optional(), authority: text(80).optional(), sig: sig.optional(),

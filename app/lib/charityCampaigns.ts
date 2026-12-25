@@ -52,6 +52,7 @@ export async function recordOpen(authority: string, id: number, words: { locatio
   if (!c) throw new Error("The campaign is not on Solana yet. Wait a few seconds and try again.");
   if (c.authority !== authority) throw new Error("This campaign belongs to another wallet.");
   if (!c.rules) throw new Error("This campaign is not on the new rules.");
+  if (![USDC_MINT.toBase58(), CHAIN.mint].includes(c.mint)) throw new Error("This campaign holds a token WhiteDon does not know.");
   const meta: CampaignMeta = {
     id,
     slug: (c.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40) || "campaign") + "-" + id,

@@ -18,6 +18,8 @@ import { useChain, refreshChain } from "@/lib/useChain";
 import { useEvidence, refreshEvidence } from "@/lib/useEvidence";
 import { useOrgs, orgPost } from "@/lib/useOrgs";
 import { sendMemo } from "@/lib/walletMemo";
+import { ownRun } from "@/lib/ownCampaign";
+import { withdrawOwn } from "@/lib/ownInvoice";
 import { OrgBadge } from "@/components/OrgBadge";
 import type { OrgRecord } from "@/lib/orgTypes";
 import { StatusChip, ago } from "@/components/Bits";
@@ -44,6 +46,8 @@ export default function OrgPanelPage() {
 
 function OrgPanel() {
   const { state } = useChain();
+  const { connection } = useConnection();
+  const wallet = useWallet();
   const orgs = useOrgs();
   const evidence = useEvidence();
   const { roles } = useSession();
@@ -84,9 +88,14 @@ function OrgPanel() {
     const reason = prompt("Why is this invoice withdrawn? (e.g. wrong file, order cancelled)");
     if (!reason) return;
     await run(inv.pda, async () => {
-      const r = await fetch("/api/withdraw", { method: "POST", body: JSON.stringify({ invoice: inv.pda, reason }) });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error);
+      const c = state?.campaigns.find((x) => x.id === inv.campaign);
+      let j;
+      if (c && ownRun(c)) j = await withdrawOwn(connection, wallet, c.authority, inv.pda, reason);
+      else {
+        const r = await fetch("/api/withdraw", { method: "POST", body: JSON.stringify({ invoice: inv.pda, reason }) });
+        j = await r.json();
+        if (!r.ok) throw new Error(j.error);
+      }
       await Promise.all([refreshChain(), refreshEvidence()]);
       setMsg({ ok: true, text: "Withdrawn. The reason is signed on Solana and the signers can no longer approve it.", sig: j.withdrawn.tx });
     });

@@ -5,7 +5,10 @@
 import RoleGate from "@/components/RoleGate";
 import { useState } from "react";
 import Link from "next/link";
-import { CAMPAIGNS } from "@/lib/catalog";
+import { CAMPAIGNS, type CampaignMeta } from "@/lib/catalog";
+import { NOT_WIRED, ownRun } from "@/lib/ownCampaign";
+import { useChain } from "@/lib/useChain";
+import { useSession } from "@/lib/useSession";
 import { explorer, usd } from "@/lib/chain";
 import { SUPPLIERS } from "@/lib/suppliers";
 import { ITEMS } from "@/lib/inkindTypes";
@@ -29,6 +32,10 @@ export default function OrdersPage() {
 function Orders() {
   const orders = useOrders();
   const [made, setMade] = useState<{ order: OrderView; code: string } | null>(null);
+  const { roles } = useSession();
+  const { state } = useChain();
+  // Orders are signed with the samples' test key, so only the samples can place them.
+  const runs = CAMPAIGNS.filter((m) => roles.charity.includes(m.id) && !state?.campaigns.some((c) => c.id === m.id && ownRun(c)));
   const [filter, setFilter] = useState<number | 0>(0);
   const list = (orders ?? []).filter((o) => !filter || o.campaign === filter);
 
@@ -59,7 +66,12 @@ function Orders() {
           {orders && list.length === 0 && <div className="card pad note">No orders yet. Place one on the right.</div>}
           {list.map((o) => <OrderCard key={o.id} o={o} />)}
         </div>
-        <NewOrder onMade={setMade} />
+        {runs.length ? <NewOrder runs={runs} onMade={setMade} /> : (
+          <aside className="card pad grid" style={{ gap: 8, alignContent: "start" }}>
+            <h3 style={{ fontSize: 18 }}>New purchase order</h3>
+            <div className="note">{NOT_WIRED} You can post the supplier&apos;s invoice without an order: <Link className="x" href="/review">Invoice review →</Link></div>
+          </aside>
+        )}
       </div>
     </>
   );
@@ -159,8 +171,8 @@ function OrderCard({ o }: { o: OrderView }) {
   );
 }
 
-function NewOrder({ onMade }: { onMade: (m: { order: OrderView; code: string }) => void }) {
-  const [campaign, setCampaign] = useState(1);
+function NewOrder({ runs, onMade }: { runs: CampaignMeta[]; onMade: (m: { order: OrderView; code: string }) => void }) {
+  const [campaign, setCampaign] = useState(runs[0].id);
   const [supplier, setSupplier] = useState(0);
   const [item, setItem] = useState(ITEMS[3].name);
   const [qty, setQty] = useState(60);
@@ -197,7 +209,7 @@ function NewOrder({ onMade }: { onMade: (m: { order: OrderView; code: string }) 
       <div className="note">Acting as the charity. The order&apos;s hash is signed on Solana with today&apos;s date.</div>
       <label className="grid" style={{ gap: 6 }}><span className="note">Campaign</span>
         <select className="input" value={campaign} onChange={(e) => setCampaign(Number(e.target.value))}>
-          {CAMPAIGNS.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+          {runs.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
         </select></label>
       <label className="grid" style={{ gap: 6 }}><span className="note">Supplier (paid directly)</span>
         <select className="input" value={supplier} onChange={(e) => setSupplier(Number(e.target.value))}>

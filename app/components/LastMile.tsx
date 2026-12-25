@@ -3,6 +3,8 @@
 // the tracker show what recipients confirmed (count and condition only, no personal data).
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import Link from "next/link";
+import { ownRun } from "@/lib/ownCampaign";
 import { usd } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
 import { useSession } from "@/lib/useSession";
@@ -57,7 +59,9 @@ export function LastMileCreate() {
   const { state } = useChain();
   const inkind = useInkind();
   const { roles, active } = useSession();
-  const mine = new Set(active ? roles.charity : []);
+  const own = new Set((state?.campaigns ?? []).filter(ownRun).map((c) => c.id));
+  const runs = active ? roles.charity : [];
+  const mine = new Set(runs.filter((id) => !own.has(id)));
   const { list, reload } = useHandoffs("");
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<{ h: HandoffView; code: string; url: string; qr: string } | null>(null);
@@ -89,7 +93,8 @@ export function LastMileCreate() {
     <section className="card pad grid" style={{ gap: 10 }}>
       <h2 style={{ fontSize: 19 }}>Last mile: hand-off codes</h2>
       <div className="note">For goods that reach a distribution point, make a code and print its QR. Whoever receives them (or a field volunteer) scans it and confirms the count and condition, with their wallet or the code. Nothing personal is stored; each confirmation is a hash on Solana.</div>
-      {!active || !mine.size ? (
+      {active && runs.some((id) => own.has(id)) && <div className="note">Hand-off codes are signed by WhiteDon&apos;s test key, so they work for the sample campaigns only. For a campaign you run from your own wallet, a registered <Link className="x" href="/witness">delivery witness</Link> confirms that the goods arrived.</div>}
+      {!active || !runs.length ? (
         <div className="note">Sign in with the wallet that runs a campaign to make hand-off codes.</div>
       ) : (
         <>
@@ -103,7 +108,7 @@ export function LastMileCreate() {
               </div>
             </div>
           ))}
-          {!invoices.length && !shipments.length && <div className="note">No paid invoices or received shipments without a code yet.</div>}
+          {!!mine.size && !invoices.length && !shipments.length && <div className="note">No paid invoices or received shipments without a code yet.</div>}
         </>
       )}
       {err && <div className="verdict hold">{err}</div>}

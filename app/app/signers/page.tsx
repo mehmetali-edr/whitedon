@@ -6,6 +6,7 @@ import { signReview } from "@/lib/signReview";
 import { approveProposal, fastPay, propose } from "@/lib/v5";
 import { acceptSeat } from "@/lib/v6";
 import { programError } from "@/lib/errors";
+import { ownRun, seatLabel } from "@/lib/ownCampaign";
 import Stamp, { type StampData } from "@/components/Stamp";
 import { SIGNER_ROLES } from "@/lib/catalog";
 import { ended, requiredApprovals, short, timedOut, usd } from "@/lib/chain";
@@ -40,8 +41,10 @@ function Signers() {
 
   // The campaigns where the connected wallet is a signer, and its seat (0-2) on each.
   const seats = new Map((state?.campaigns ?? []).filter((c) => c.signers.includes(me)).map((c) => [c.id, c.signers.indexOf(me)]));
-  const roleIdx = [...new Set(seats.values())];
-  const who = roleIdx[0] ?? 0;
+  // the named test roles belong to the sample campaigns; a charity's own signers are just signers
+  const signs = (state?.campaigns ?? []).filter((c) => seats.has(c.id));
+  const roleIdx = [...new Set(signs.filter((c) => !ownRun(c)).map((c) => seats.get(c.id)!))];
+  const seatNames = [...new Set(signs.map((c) => seatLabel(c, seats.get(c.id)!)))];
   const key = me;
   const invs = (state?.invoices ?? []).filter((i) => seats.has(i.campaign));
   const queue = invs.filter((i) => i.status === "pending" && !i.withdrawn && !i.approvals.includes(seats.get(i.campaign)!));
@@ -98,7 +101,7 @@ function Signers() {
 
       <section className="badge-stage signer-stage">
         <MultisigFlow />
-        <div className="signer-grid" role="group" aria-label="The three signer seats">
+        {roleIdx.length > 0 && <div className="signer-grid" role="group" aria-label="The three signer seats">
           {SIGNER_ROLES.map((r, i) => (
             <div key={r} aria-current={roleIdx.includes(i) ? "true" : undefined} className={`bcard signer-card ${roleIdx.includes(i) ? "on" : ""}`} style={{ ["--tint" as string]: SIGNER_THEME[i].tint }}>
               <div className="borb small"><SignerIcon i={i} /></div>
@@ -108,7 +111,7 @@ function Signers() {
               {roleIdx.includes(i) && <span className="chip ok mine">Your seat</span>}
             </div>
           ))}
-        </div>
+        </div>}
       </section>
 
       <div className="c-grid" style={{ marginTop: 0 }}>
@@ -216,7 +219,7 @@ function Signers() {
           </div>
         </div>
         <aside className="card pad grid" style={{ gap: 12, position: "sticky", top: 90 }}>
-          <h3 style={{ fontSize: 18 }}>{roleIdx.length ? roleIdx.map((i) => SIGNER_ROLES[i]).join(" · ") : SIGNER_ROLES[who]}</h3>
+          <h3 style={{ fontSize: 18 }}>{seatNames.join(" · ") || "Signer"}</h3>
           <div className="row between"><span className="note">Key</span>{key && <AddrLink addr={key}>{short(key)}</AddrLink>}</div>
           <div className="row between"><span className="note">Approvals given</span><b>{history.length - vetoes}</b></div>
           <div className="row between"><span className="note">Vetoes</span><b>{vetoes}</b></div>

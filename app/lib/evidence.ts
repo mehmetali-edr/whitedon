@@ -4,7 +4,7 @@
 //   never be submitted twice to a campaign, and its account address is derived from it
 // - delivery photo: a memo transaction "whitedon:delivery:<sha256>:<invoice>" signed by the charity
 import "server-only";
-import { anchorAs, readMemo } from "./memoServer";
+import { anchorAs, checkWalletMemo, readMemo } from "./memoServer";
 import { memoText } from "./memo";
 import { keys } from "./server";
 import { store, update } from "./store";
@@ -44,7 +44,7 @@ export async function saveEvidence(ev: Evidence) {
 }
 
 /** The invoice file was submitted with submit_invoice (hash = file sha256). */
-export async function recordInvoiceFile(input: { campaign: number; invoice: string; name: string; mime: string; size: number; sha256: string; tx: string }) {
+export async function recordInvoiceFile(input: { campaign: number; invoice: string; name: string; mime: string; size: number; sha256: string; tx: string; signer?: string }) {
   return saveEvidence({
     id: input.sha256.slice(0, 16),
     campaign: input.campaign,
@@ -54,26 +54,30 @@ export async function recordInvoiceFile(input: { campaign: number; invoice: stri
     mime: input.mime,
     size: input.size,
     sha256: input.sha256,
-    anchorTx: input.tx,
-    signer: keys.org.publicKey.toBase58(),
+    anchorTx: input.tx || null,
+    signer: input.signer ?? keys.org.publicKey.toBase58(),
     signerLabel: "the charity (campaign authority)",
     at: Date.now(),
   });
 }
 
-/** A delivery photo: the charity's key signs a memo carrying the photo's hash. */
-export async function addDeliveryPhoto(input: { campaign: number; invoice: string; stage: "before" | "after"; name: string; mime: string; size: number; sha256: string; takenAt?: number }) {
+/** A delivery photo: the charity signs a memo carrying the photo's hash. For the samples that is the server's
+ *  test key. For a campaign run from the charity's own wallet (`own`), the first call returns the memo to
+ *  sign and the second one, with the signature, checks it on Solana. */
+export async function addDeliveryPhoto(input: { campaign: number; invoice: string; stage: "before" | "after"; name: string; mime: string; size: number; sha256: string; takenAt?: number }, own?: { authority: string; sig?: string }): Promise<Evidence | { memo: string }> {
   const dup = await findByHash(input.sha256);
   if (dup) throw new Error("This exact photo is already on record. Take a new one.");
-  const org = keys.org;
-  const tx = await anchorAs(org, memoText("delivery", input.sha256, input.invoice));
+  const memo = memoText("delivery", input.sha256, input.invoice);
+  if (own && !own.sig) return { memo };
+  if (own) await checkWalletMemo(own.sig, own.authority, memo);
+  const tx = own ? own.sig! : await anchorAs(keys.org, memo);
   return saveEvidence({
     id: input.sha256.slice(0, 16),
     ...input,
     name: input.name.slice(0, 120),
     kind: "delivery",
     anchorTx: tx,
-    signer: org.publicKey.toBase58(),
+    signer: own?.authority ?? keys.org.publicKey.toBase58(),
     signerLabel: "the charity",
     at: Date.now(),
   });

@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { addDeliveryPhoto, listEvidence } from "@/lib/evidence";
 import { getState } from "@/lib/server";
 import { limited } from "@/lib/ratelimit";
-import { requireRole } from "@/lib/auth";
+import { requireRole, sessionAddress } from "@/lib/auth";
+import { ownRun } from "@/lib/ownCampaign";
 import { listMetas } from "@/lib/invoiceMeta";
 import { getOrder } from "@/lib/orders";
 
@@ -42,7 +43,11 @@ export async function POST(req: Request) {
     const order = orderId ? await getOrder(orderId) : undefined;
     if (order && takenAt && takenAt < order.createdAt)
       return Response.json({ error: `This photo was taken ${new Date(takenAt).toISOString().slice(0, 16).replace("T", " ")} UTC, before order ${order.id} was placed. Take a photo of this delivery.` }, { status: 400 });
-    const ev = await addDeliveryPhoto({ campaign: inv.campaign, invoice, stage: inv.status === "paid" ? "after" : "before", name: file.name, mime: file.type, size: file.size, sha256, takenAt });
+    const authority = state.campaigns.find((c) => c.id === inv.campaign)!.authority;
+    const own = ownRun({ authority }) ? { authority, sig: String(fd.get("sig") ?? "") || undefined } : undefined;
+    if (own && sessionAddress(req) !== authority) return Response.json({ error: "Only the wallet that runs this campaign can sign its delivery photos." }, { status: 403 });
+    const ev = await addDeliveryPhoto({ campaign: inv.campaign, invoice, stage: inv.status === "paid" ? "after" : "before", name: file.name, mime: file.type, size: file.size, sha256, takenAt }, own);
+    if ("memo" in ev) return Response.json(ev);
     return Response.json({ evidence: ev });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 400 });

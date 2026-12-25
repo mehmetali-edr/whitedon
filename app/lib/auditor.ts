@@ -15,7 +15,10 @@ import { metaById } from "./catalog";
 import { geminiJson, hasGemini } from "./gemini";
 import { usd, type AuditNote, type CampaignView, type ChainState, type InvoiceView } from "./chain";
 import { keys, programAs, saveAuditNote, sendTx } from "./server";
-import { crossChecks, orderChecks, type MatchOrder } from "./auditRules";
+import { crossChecks, orderChecks, type Finding, type MatchOrder } from "./auditRules";
+import { listEvidence } from "./evidence";
+import { isCharityId } from "./openRules";
+import { ownRun } from "./ownCampaign";
 import { listOrders } from "./orders";
 import { buildPoints, checkPrice } from "./priceIndex";
 import { disasterFeed } from "./disasters";
@@ -46,7 +49,7 @@ export function invoicePrice(inv: InvoiceView, state: ChainState, orders: Order[
   return checkPrice(buildPoints(state, orders), line.item, po?.line.unit ?? unitOf(normItem(line.item)), line.unit, inv.campaign, inv.time * 1000);
 }
 
-export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, metas: Record<string, InvoiceMeta> = {}, orders: MatchOrder[] = [], price: PriceCheck | null = null) {
+export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, metas: Record<string, InvoiceMeta> = {}, orders: MatchOrder[] = [], price: PriceCheck | null = null, more: Finding[] = []) {
   const reasons: string[] = [];
   let score = 5;
   const line = parseLine(inv.description);
@@ -95,7 +98,9 @@ export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, 
   // Splitting, duplicate billing, reused invoice number / ETTN, tax number and date.
   const cross = crossChecks(inv, state.invoices, metas, inv.time + 60);
   // Purchase-order matching (invoices entered through the form, which carry details).
-  if (metas[inv.pda]) cross.push(...orderChecks(inv, metas[inv.pda], orders));
+  // Orders are not available yet for campaigns run from the charity's own wallet, so a missing one is no finding there.
+  if (metas[inv.pda] && !ownRun(c)) cross.push(...orderChecks(inv, metas[inv.pda], orders));
+  cross.push(...more);
   if (priceFinding) cross.push(priceFinding);
   for (const f of cross) {
     score += f.points;
@@ -155,6 +160,9 @@ ${history || "(none)"}`;
   return res.parsed_output;
 }
 
+/** An organization's own campaign: true while the file behind the invoice's hash has not been handed in. */
+export const fileMissing = async (inv: InvoiceView) => isCharityId(inv.campaign) && !(await listEvidence()).some((e) => e.invoice === inv.pda && e.kind === "invoice");
+
 /** Runs the Auditor on one invoice and writes the verdict on chain. */
 export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { mime: string; bytes: Buffer }): Promise<AuditNote> {
   const c = state.campaigns.find((x) => x.id === inv.campaign);
@@ -162,7 +170,8 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { 
   const metas = await listMetas().catch(() => ({}) as Awaited<ReturnType<typeof listMetas>>);
   await disasterFeed().catch(() => null); // registers pre-disaster baselines for regions a live disaster reaches
   const orders = Object.values(await listOrders().catch(() => ({})));
-  const rules = ruleAudit(inv, c, state, metas, orders, invoicePrice(inv, state, orders));
+  const missing: Finding[] = !doc && (await fileMissing(inv)) ? [{ id: "no-file", points: 60, reason: "The invoice file was never shown to the AI Auditor: only its fingerprint is on Solana." }] : [];
+  const rules = ruleAudit(inv, c, state, metas, orders, invoicePrice(inv, state, orders), missing);
   // The AI reader reads the invoice file itself (Gemini, when a key is set), in parallel with the verdict.
   const recent = state.invoices.filter((o) => o.campaign === c.id && o.pda !== inv.pda).slice(0, 8).map((o) => `${o.description} = ${usd(o.amount)} (${o.status})`);
   const reading = doc
@@ -206,6 +215,9 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { 
       note = { ...note, score, hold, reasons: [...note.reasons, ...extra.map((f) => f.reason)], reader: "ai", readerSummary: ai.review.summary };
     } else note = { ...note, reader: ai.status === "off" ? "off" : "busy" };
   }
+
+  // Program v7 never lifts a hold, so the note must not say otherwise.
+  if (inv.aiHeld && !note.hold) note = { ...note, hold: true, reasons: [...note.reasons, "An earlier audit put this invoice on hold, and a hold stays."] };
 
   const auditor = keys.auditor;
   const org = keys.org;

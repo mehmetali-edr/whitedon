@@ -5,7 +5,12 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useSession } from "@/lib/useSession";
 import { signReview } from "@/lib/signReview";
 import Stamp, { type StampData } from "@/components/Stamp";
-import { CAMPAIGNS, SIGNER_ROLES } from "@/lib/catalog";
+import { CAMPAIGNS, type CampaignMeta } from "@/lib/catalog";
+import { ownRun, seatLabel } from "@/lib/ownCampaign";
+import { attachFile, photoOwn } from "@/lib/ownInvoice";
+import { programError } from "@/lib/errors";
+import CharityInvoice from "@/components/CharityInvoice";
+import { PayeeLabel } from "@/components/Rules";
 import { SUPPLIERS, validVkn } from "@/lib/suppliers";
 import { requiredApprovals, short, usd, type CampaignView, type InvoiceView } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
@@ -67,6 +72,22 @@ function Review() {
     }
   }
 
+  /** Steps the charity signs in its own wallet. */
+  async function own(key: string, f: () => Promise<{ text: string; sig?: string }>) {
+    setBusy(key);
+    setToast(null);
+    try {
+      const r = await f();
+      await Promise.all([refreshChain(), refreshEvidence()]);
+      setToast({ ok: true, ...r });
+    } catch (e) {
+      setToast({ ok: false, text: programError(e) });
+      await refreshChain().catch(() => {});
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function runAuditor() {
     const j = await call("/api/auditor", {}, "auditor");
     if (j) setToast({ ok: true, text: j.reviewed ? `AI Auditor reviewed ${j.reviewed} invoice(s) (${j.mode} mode).` : "Nothing new to review." });
@@ -99,9 +120,13 @@ function Review() {
               fd.append("file", f);
               fd.append("sha256", await sha256File(f));
               fd.append("takenAt", String(f.lastModified));
+              if (ownRun(c)) return own(inv.pda + "photo", async () => ({ text: "Delivery photo fingerprinted and signed on Solana in your wallet.", sig: (await photoOwn(connection, wallet, c.authority, fd)).evidence.anchorTx }));
               const j = await call("/api/evidence", fd, inv.pda + "photo");
               if (j) setToast({ ok: true, text: "Delivery photo fingerprinted and signed on Solana by the charity.", sig: j.evidence.anchorTx });
-            }} me={wallet.publicKey?.toBase58() ?? ""} onSign={async (action) => {
+            }} onFile={(f) => own(inv.pda + "file", async () => {
+              const { note } = await attachFile(inv.pda, f);
+              return { text: note ? `File matched. AI Auditor: ${note.verdict} (risk ${note.score}/100)` : "File matched and recorded. Run the AI Auditor to have it reviewed.", sig: note?.tx };
+            })} me={wallet.publicKey?.toBase58() ?? ""} onSign={async (action) => {
               setBusy(inv.pda + action);
               setToast(null);
               try {
@@ -134,7 +159,7 @@ function Review() {
           )}
         </div>
         <div className="grid" style={{ gap: 16, alignContent: "start" }}>
-          <SubmitInvoice busy={busy} onSubmit={async (b) => {
+          <PostInvoice busy={busy} own={own} onSubmit={async (b) => {
             const j = await call("/api/invoice", b, "submit");
             if (j) setToast({ ok: !j.note?.hold, text: j.note ? `Submitted. AI Auditor: ${j.note.verdict} (risk ${j.note.score}/100)` : "Submitted.", sig: j.note?.tx ?? j.sig });
           }} />
@@ -153,7 +178,8 @@ function Review() {
   );
 }
 
-function EvidenceList({ evidence, inv, busy, onPhoto }: { evidence: Evidence[]; inv: InvoiceView; busy: string | null; onPhoto: (f: File) => void }) {
+function EvidenceList({ evidence, inv, c, me, busy, onPhoto, onFile }: { evidence: Evidence[]; inv: InvoiceView; c: CampaignView; me: string; busy: string | null; onPhoto: (f: File) => void; onFile: (f: File) => void }) {
+  const own = ownRun(c), hasFile = evidence.some((e) => e.kind === "invoice");
   return (
     <div className="row wrap note" style={{ gap: 10 }}>
       {evidence.map((e) => (
@@ -162,21 +188,29 @@ function EvidenceList({ evidence, inv, busy, onPhoto }: { evidence: Evidence[]; 
           {e.anchorTx && <> · <a className="x" href={explorer("tx", e.anchorTx)} target="_blank" rel="noreferrer">on Solana ↗</a></>}
         </span>
       ))}
-      {!evidence.some((e) => e.kind === "invoice") && <span>No invoice file attached (demo text invoice).</span>}
-      <label className="btn ghost sm" style={{ cursor: busy ? "wait" : "pointer" }}>
+      {!hasFile && <span>{own ? "The invoice file has not been handed in, only its fingerprint." : "No invoice file attached (demo text invoice)."}</span>}
+      {!hasFile && own && me === c.authority && inv.uri === "sha256:" + inv.hash && (
+        <label className="btn ghost sm" style={{ cursor: busy ? "wait" : "pointer" }}>
+          {busy === inv.pda + "file" ? "Checking…" : "＋ Attach the invoice file"}
+          <input type="file" accept="application/pdf,image/*" style={{ display: "none" }} disabled={busy !== null} onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
+        </label>
+      )}
+      {(!own || me === c.authority) && <label className="btn ghost sm" style={{ cursor: busy ? "wait" : "pointer" }}>
         {busy === inv.pda + "photo" ? "Signing…" : "＋ Delivery photo"}
         <input type="file" accept="image/*" style={{ display: "none" }} disabled={busy !== null} onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = ""; }} />
-      </label>
+      </label>}
     </div>
   );
 }
 
-function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order, me }: {
+function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, onFile, order, me }: {
+  onFile: (f: File) => void;
   me: string;
   inv: InvoiceView; c: CampaignView; busy: string | null; order?: OrderView;
   onSign: (action: "approve" | "veto") => void;
   evidence: Evidence[]; onPhoto: (f: File) => void;
 }) {
+  const reg = useChain().state?.registry;
   const need = requiredApprovals(c, inv);
   const n = inv.note;
   const m = inv.description.match(/^\s*([\d,.]+)\s*[×x]\s*(.+?)\s*@\s*\$?([\d,.]+)/i);
@@ -188,7 +222,7 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order, me }: {
         <div>
           <div className="note">{campaignName(inv.campaign)} · invoice #{inv.index + 1} · {ago(inv.time)}</div>
           <h3 style={{ fontSize: 18, marginTop: 4 }}>{inv.description}</h3>
-          <div className="note">Total <b style={{ color: "var(--text)" }}>{usd(inv.amount, 2)}</b> to supplier <span className="mono">{short(inv.payee)}</span> · file hash <span className="mono">{inv.hash.slice(0, 10)}…</span></div>
+          <div className="note">Total <b style={{ color: "var(--text)" }}>{usd(inv.amount, 2)}</b> to <PayeeLabel payee={inv.payee} reg={reg} /> · file hash <span className="mono">{inv.hash.slice(0, 10)}…</span></div>
         </div>
         <StatusChip inv={inv} required={need} />
       </div>
@@ -199,8 +233,8 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order, me }: {
           {" · pays "}<b>{order.supplierName}</b> directly
           {!evidence.some((e) => e.kind === "delivery" && !e.withdrawn) && <b style={{ color: "var(--warn)" }}> · add the delivery photo before approving</b>}
         </div>
-      ) : <div className="note">No purchase order linked.</div>}
-      <EvidenceList evidence={evidence} inv={inv} busy={busy} onPhoto={onPhoto} />
+      ) : !ownRun(c) && <div className="note">No purchase order linked.</div>}
+      <EvidenceList evidence={evidence} inv={inv} c={c} me={me} busy={busy} onPhoto={onPhoto} onFile={onFile} />
       {line && (
         <PriceCompare item={line.item} unit={order?.line.unit ?? unitOf(normItem(line.item))} unitPrice={line.unit} campaign={inv.campaign}
           quotes={order?.quotes} quoteReason={order?.quoteReason} quotesTx={order?.quotesTx} chosen={order?.supplier} />
@@ -218,7 +252,7 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order, me }: {
             {n && <div style={{ marginTop: 6 }}>{n.verdict}</div>}
             {n && n.reasons.length > 0 && <ul>{n.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>}
             <div className="note" style={{ marginTop: 6 }}>
-              {inv.aiHeld ? `Needs all ${need} signers to approve.` : `Needs ${need} of ${c.signers.length} signers.`}
+              {inv.aiHeld ? `Needs all ${need} signers to approve.` : `Needs ${need} of ${c.signers.length} signers${c.rules ? ", and the independent signer must be one of them" : ""}.`}{c.rules && !c.rules.accepted && <b> The independent signer has not accepted the seat yet, so nothing can be paid.</b>}
               {n && <> · {n.reader === "ai" ? "AI read the file + rules" : n.mode === "claude" ? "Claude + rules" : n.mode === "gemini" ? "Gemini + rules" : "Rules"} · {n.tx && <TxLink sig={n.tx} label="verdict tx" />}</>}
               {n?.readerSummary && <div style={{ marginTop: 4 }}><b>AI reading:</b> {n.readerSummary}</div>}
             </div>
@@ -231,7 +265,7 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order, me }: {
           const ok = inv.approvals.includes(i);
           return (
             <div className={`signer ${ok ? "done" : ""}`} key={s}>
-              <div><b>{SIGNER_ROLES[i]}</b><div className="mono note">{short(s)}</div></div>
+              <div><b>{seatLabel(c, i)}</b><div className="mono note">{short(s)}</div></div>
               {ok ? (
                 <span className="chip ok" style={{ justifySelf: "start" }}>Approved</span>
               ) : s === me ? (
@@ -250,11 +284,25 @@ function InvoiceCard({ inv, c, busy, onSign, evidence, onPhoto, order, me }: {
   );
 }
 
-function SubmitInvoice({ busy, onSubmit }: { busy: string | null; onSubmit: (b: object) => void }) {
-  const orders = useOrders();
+/** The samples post with the server's test key; a campaign run from the charity's own wallet posts with that wallet. */
+function PostInvoice({ busy, onSubmit, own }: { busy: string | null; onSubmit: (b: object) => void; own: (key: string, f: () => Promise<{ text: string; sig?: string }>) => void }) {
   const { roles } = useSession();
-  const runs = CAMPAIGNS.filter((m) => roles.charity.includes(m.id));
+  const { state } = useChain();
   if (!roles.charity.length) return <div className="card pad note">Invoices are posted by the charity that runs the campaign. Your wallet signs; it does not post invoices.</div>;
+  if (!state) return <div className="card pad note">Reading the chain…</div>;
+  const mine = state.campaigns.filter((c) => roles.charity.includes(c.id));
+  const wallets = mine.filter(ownRun);
+  const samples = CAMPAIGNS.filter((m) => mine.some((c) => c.id === m.id && !ownRun(c)));
+  return (
+    <>
+      {wallets.length > 0 && <CharityInvoice campaigns={wallets} busy={busy} own={own} />}
+      {samples.length > 0 && <SubmitInvoice runs={samples} busy={busy} onSubmit={onSubmit} />}
+    </>
+  );
+}
+
+function SubmitInvoice({ busy, onSubmit, runs }: { busy: string | null; onSubmit: (b: object) => void; runs: CampaignMeta[] }) {
+  const orders = useOrders();
   const [order, setOrder] = useState("");
   const [campaign, setCampaign] = useState(() => runs[0]?.id ?? 1);
   const [supplier, setSupplier] = useState(0);

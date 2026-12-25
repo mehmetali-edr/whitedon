@@ -4,7 +4,8 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
-import { SIGNER_ROLES, metaById } from "@/lib/catalog";
+import { metaById } from "@/lib/catalog";
+import { seatLabel } from "@/lib/ownCampaign";
 import { ended, refundShare, short, usd, type ChainState } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { claimRefund } from "@/lib/v5";
@@ -111,7 +112,7 @@ export default function Impact() {
                   <div>
                     <b>{usd(part, 2)}</b> → {inv.description}
                     <div className="note">
-                      AI risk {inv.aiScore}/100 · approved by {inv.approvals.map((i) => (c?.rules && c.signers[i] === c.rules.independent ? "the independent signer" : SIGNER_ROLES[i] ?? `signer ${i + 1}`)).join(", ")} · supplier <span className="mono">{short(inv.payee)}</span>
+                      AI risk {inv.aiScore}/100 · approved by {inv.approvals.map((i) => (c?.rules && c.signers[i] === c.rules.independent ? "the independent signer" : c ? seatLabel(c, i) : `signer ${i + 1}`)).join(", ")} · supplier <span className="mono">{short(inv.payee)}</span>
                     </div>
                   </div>
                   <span className="chip ok">Paid</span>
