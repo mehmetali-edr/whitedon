@@ -79,7 +79,7 @@ export async function POST(req: Request) {
     const ix = await programAs(org)
       .methods.submitInvoice([...hash], toUnits(qty * unit), payee, description, uri)
       .accounts({ authority: org.publicKey, campaign: camp, invoice: pda })
-      .remainingAccounts(ruleAccounts(camp, payee))
+      .remainingAccounts(ruleAccounts(camp, payee, (await getState()).campaigns.find((c) => c.id === Number(b.campaign))?.rules?.independent))
       .instruction();
     const sig = await sendTx(new Transaction().add(ix), [org]);
     if (meta.invoiceNo || meta.vkn || meta.date || meta.ettn || meta.order) await saveMeta(pda.toBase58(), meta);

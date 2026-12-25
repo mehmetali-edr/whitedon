@@ -125,7 +125,7 @@ pub mod whitedon {
         if rules_of(&ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)?.is_some() {
             let c = &ctx.accounts.campaign;
             require!(payee != c.authority && !c.signers.contains(&payee), WdError::PayeeNotAllowed);
-            require_supplier(&payee, ctx.remaining_accounts, ctx.program_id)?;
+            require_supplier(&payee, &ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)?;
         }
         let c = &mut ctx.accounts.campaign;
         let inv = &mut ctx.accounts.invoice;
@@ -149,7 +149,8 @@ pub mod whitedon {
     }
 
     /// AI Auditor verdict. `score` is a 0-100 risk score; `hold` means
-    /// "needs every signer, not just the threshold".
+    /// "needs every signer, not just the threshold". The Auditor may look again and add a hold, but
+    /// v7: a hold that was set once stays, whatever a later audit says.
     pub fn audit(ctx: Context<Audit>, score: u8, hold: bool) -> Result<()> {
         require!(score <= 100, WdError::BadScore);
         let inv = &mut ctx.accounts.invoice;
@@ -161,7 +162,7 @@ pub mod whitedon {
         );
         inv.audited = true;
         inv.ai_score = score;
-        inv.ai_held = hold;
+        inv.ai_held |= hold;
         Ok(())
     }
 
@@ -214,7 +215,7 @@ pub mod whitedon {
             require!(r.accepted, WdError::SeatNotAccepted);
             let i = signer_index(c, &r.independent)?;
             require!(inv.approvals & (1u8 << i) != 0, WdError::IndependentMustApprove);
-            require_supplier(&inv.payee, ctx.remaining_accounts, ctx.program_id)?;
+            require_supplier(&inv.payee, &ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)?;
         }
 
         let id_bytes = c.id.to_le_bytes();
@@ -415,7 +416,7 @@ pub mod whitedon {
         // v6 new rules: only the independent signer may use the fast path, and only to a verified supplier.
         if let Some(r) = rules_of(&ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)? {
             require!(r.accepted && r.independent == ctx.accounts.signer.key(), WdError::IndependentMustApprove);
-            require_supplier(&ctx.accounts.invoice.payee, ctx.remaining_accounts, ctx.program_id)?;
+            require_supplier(&ctx.accounts.invoice.payee, &ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)?;
         }
         {
             let e = &mut ctx.accounts.ext;
@@ -482,7 +483,8 @@ pub mod whitedon {
     }
 
     /// Step 1 of registration: the person applies with their own wallet (so the desk never handles
-    /// anyone's key). The entry stays inactive until the desk verifies it.
+    /// anyone's key). The entry stays inactive until the desk verifies it. Applying again after a
+    /// revocation keeps `registrar` and `sandbox`, so the entry's history cannot be wiped (v7).
     pub fn apply_independent(ctx: Context<ApplyIndependent>, name: String, title: String, firm: String, licence: String) -> Result<()> {
         require!(name.len() <= 48 && title.len() <= 48 && firm.len() <= 64 && licence.len() <= 32, WdError::TooLong);
         require!(!name.is_empty() && !licence.is_empty(), WdError::BadConfig);
@@ -494,8 +496,6 @@ pub mod whitedon {
         r.firm = firm;
         r.licence = licence;
         r.verified_at = 0;
-        r.sandbox = false;
-        r.registrar = Pubkey::default();
         r.bump = ctx.bumps.independent;
         Ok(())
     }
@@ -511,8 +511,6 @@ pub mod whitedon {
         s.vkn = vkn;
         s.city = city;
         s.verified_at = 0;
-        s.sandbox = false;
-        s.registrar = Pubkey::default();
         s.bump = ctx.bumps.supplier;
         Ok(())
     }
@@ -528,15 +526,14 @@ pub mod whitedon {
         w.institution = institution;
         w.city = city;
         w.verified_at = 0;
-        w.sandbox = false;
-        w.registrar = Pubkey::default();
         w.bump = ctx.bumps.witness;
         Ok(())
     }
 
     /// Step 2: the desk verifies (active = true) or revokes (false) an entry: kind 0 independent,
     /// 1 supplier, 2 witness. The sandbox registrar's entries are labelled as test entries, and it can
-    /// never touch an entry the real desk verified.
+    /// never touch an entry the real desk verified, refused or revoked (v7: a "no" from the real desk
+    /// also leaves its key on the entry, so the sandbox registrar cannot bring it back).
     pub fn verify_entry(ctx: Context<VerifyEntry>, kind: u8, active: bool) -> Result<()> {
         let desk = ctx.accounts.desk.key();
         let sandbox = registrar(&ctx.accounts.config, &desk)?;
@@ -547,11 +544,13 @@ pub mod whitedon {
         macro_rules! set {
             ($t:ty) => {{
                 let mut e = <$t>::try_deserialize(&mut &data[..])?;
-                require!(!sandbox || e.registrar == Pubkey::default() || e.sandbox, WdError::NotDesk);
+                require!(!sandbox || e.registrar == Pubkey::default() || (e.sandbox && e.registrar == desk), WdError::NotDesk);
                 e.active = active;
                 if active {
                     e.verified_at = now;
                     e.sandbox = sandbox;
+                }
+                if active || !sandbox {
                     e.registrar = desk;
                 }
                 let mut w: &mut [u8] = &mut data[..];
@@ -569,7 +568,8 @@ pub mod whitedon {
 
     /// The charity puts a fresh campaign (no gifts, no invoices yet) under the new rules: a
     /// desk-verified independent signer must be one of its signers, approve every payout, and only
-    /// verified suppliers can be paid. This cannot be undone.
+    /// verified suppliers can be paid. This cannot be undone. v7: the campaign also remembers whether
+    /// that independent signer came from the real desk or from the sandbox registrar.
     pub fn adopt_rules(ctx: Context<AdoptRules>) -> Result<()> {
         let c = &ctx.accounts.campaign;
         let ind = &ctx.accounts.independent;
@@ -586,7 +586,7 @@ pub mod whitedon {
         r.bump = ctx.bumps.rules;
         let a = &ctx.accounts;
         let t = trailer(&a.campaign.to_account_info());
-        write_trailer(&a.campaign.to_account_info(), &a.authority.to_account_info(), &a.system_program, Trailer { rules: true, ..t })
+        write_trailer(&a.campaign.to_account_info(), &a.authority.to_account_info(), &a.system_program, Trailer { rules: true, kind: if ind.sandbox { KIND_TEST } else { KIND_REAL }, ..t })
     }
 
     /// The independent signer accepts the seat with its own wallet; nothing can be paid before.
@@ -599,8 +599,14 @@ pub mod whitedon {
 
     /// A desk-verified witness confirms that the goods of a paid invoice arrived, with the hash of a
     /// photo (the file itself stays off chain). One confirmation per witness and invoice.
+    /// v7: a sandbox witness only counts in a test campaign, so it must pass the campaign (and, for
+    /// campaigns adopted before v7, the Rules and Independent accounts) as remaining accounts.
     pub fn confirm_delivery(ctx: Context<ConfirmDelivery>, photo: [u8; 32], count: u32, condition: u8) -> Result<()> {
         require!(ctx.accounts.witness_reg.active, WdError::WitnessNotVerified);
+        if ctx.accounts.witness_reg.sandbox {
+            let c = ctx.remaining_accounts.iter().find(|a| *a.key == ctx.accounts.invoice.campaign && a.owner == ctx.program_id);
+            require!(c.is_some_and(|c| test_campaign(c, ctx.remaining_accounts, ctx.program_id)), WdError::SandboxEntry);
+        }
         require!(ctx.accounts.invoice.status == InvoiceStatus::Paid, WdError::NotPending);
         require!(condition <= 2 && count > 0, WdError::BadConfig);
         let d = &mut ctx.accounts.delivery;
@@ -654,18 +660,22 @@ pub const PROPOSAL_CLOSE: u8 = 1;
 
 /// Marker appended to a Campaign account, so rules cannot be dodged by leaving a settings account out.
 /// v5: "WD" 5, closed (1 byte), deadline (i64 LE) = 12 bytes.
-/// v6: "WD" 6, closed, deadline, new-rules flag (1 byte), 3 spare = 16 bytes. It starts at the same
+/// v6: "WD" 6, closed, deadline, new-rules flag (1 byte), campaign kind (1 byte, v7), 2 spare = 16 bytes. It starts at the same
 /// offset as a v5 marker, so a v5 marker becomes a v6 one by growing the account by 4 bytes.
 const MARK5: &[u8; 3] = b"WD\x05";
 const MARK5_LEN: usize = 12;
 const MARK6: &[u8; 3] = b"WD\x06";
 const MARK6_LEN: usize = 16;
+/// Campaign kind in the marker (v7). 0 = rules adopted before v7: look at the independent's own entry.
+const KIND_REAL: u8 = 1;
+const KIND_TEST: u8 = 2;
 
 #[derive(Clone, Copy, Default)]
 struct Trailer {
     closed: bool,
     deadline: i64,
     rules: bool,
+    kind: u8,
 }
 
 /// (offset, length) of the marker, if any.
@@ -685,6 +695,7 @@ fn trailer(info: &AccountInfo) -> Trailer {
         closed: data[at + 3] == 1,
         deadline: i64::from_le_bytes(data[at + 4..at + 12].try_into().unwrap()),
         rules: len == MARK6_LEN && data[at + 12] == 1,
+        kind: if len == MARK6_LEN { data[at + 13] } else { 0 },
     }
 }
 
@@ -718,14 +729,15 @@ fn write_trailer<'a>(info: &AccountInfo<'a>, payer: &AccountInfo<'a>, system: &P
     data[at + 3] = t.closed as u8;
     data[at + 4..at + 12].copy_from_slice(&t.deadline.to_le_bytes());
     data[at + 12] = t.rules as u8;
-    data[at + 13..at + 16].fill(0);
+    data[at + 13] = t.kind;
+    data[at + 14..at + 16].fill(0);
     Ok(())
 }
 
-/// Closure / deadline marker (keeps the new-rules flag).
+/// Closure / deadline marker (keeps the new-rules flag and the campaign kind).
 fn mark<'a>(info: &AccountInfo<'a>, payer: &AccountInfo<'a>, system: &Program<'a, System>, closed: bool, deadline: i64) -> Result<()> {
     let t = trailer(info);
-    write_trailer(info, payer, system, Trailer { closed, deadline, rules: t.rules })
+    write_trailer(info, payer, system, Trailer { closed, deadline, ..t })
 }
 
 /// Reads a program account of type T at `key` from the remaining accounts.
@@ -748,11 +760,26 @@ fn rules_of(campaign: &AccountInfo, rem: &[AccountInfo], program_id: &Pubkey) ->
     Ok(Some(r))
 }
 
+/// v7: is this a test campaign, i.e. was its independent signer registered by the sandbox registrar?
+/// Campaigns that adopted the rules before v7 have no kind in their marker: then the Rules and
+/// Independent accounts must ride along to prove it. Anything unproven counts as a real campaign.
+fn test_campaign(campaign: &AccountInfo, rem: &[AccountInfo], program_id: &Pubkey) -> bool {
+    let t = trailer(campaign);
+    if !t.rules || t.kind != 0 {
+        return t.rules && t.kind == KIND_TEST;
+    }
+    let Ok(Some(r)) = rules_of(campaign, rem, program_id) else { return false };
+    let (key, _) = Pubkey::find_program_address(&[b"independent", r.independent.as_ref()], program_id);
+    find_account::<Independent>(rem, &key, program_id).is_some_and(|i| i.sandbox)
+}
+
 /// New-rules campaigns only pay a supplier the verification desk registered (and has not revoked).
-fn require_supplier(payee: &Pubkey, rem: &[AccountInfo], program_id: &Pubkey) -> Result<()> {
+/// v7: a supplier registered by the sandbox registrar is only good for test campaigns.
+fn require_supplier(payee: &Pubkey, campaign: &AccountInfo, rem: &[AccountInfo], program_id: &Pubkey) -> Result<()> {
     let (key, _) = Pubkey::find_program_address(&[b"supplier", payee.as_ref()], program_id);
     let s: Supplier = find_account(rem, &key, program_id).ok_or(error!(WdError::SupplierNotVerified))?;
     require!(s.active && s.wallet == *payee, WdError::SupplierNotVerified);
+    require!(!s.sandbox || test_campaign(campaign, rem, program_id), WdError::SandboxEntry);
     Ok(())
 }
 
@@ -1447,4 +1474,6 @@ pub enum WdError {
     WitnessNotVerified,
     #[msg("Already verified: ask the desk to revoke it before changing the details")]
     AlreadyVerified,
+    #[msg("A sandbox test entry cannot be used in a real campaign")]
+    SandboxEntry,
 }

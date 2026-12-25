@@ -6,7 +6,7 @@ import { AnchorProvider } from "@anchor-lang/core";
 import { Connection, PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import type { WalletContextState } from "@solana/wallet-adapter-react";
 import {
-  configPda, confirmTx, deliveryPda, getProgram, independentPda, rulesPda, supplierPda, vknValid, witnessPda,
+  campaignPda, configPda, confirmTx, deliveryAccounts, deliveryPda, getProgram, independentPda, rulesPda, supplierPda, vknValid, witnessPda,
   type CampaignView, type InvoiceView,
 } from "./chain";
 
@@ -65,13 +65,14 @@ export async function acceptSeat(conn: Connection, w: W, c: CampaignView) {
 }
 export const CONDITIONS = ["ok", "partial", "damaged"] as const;
 /** A desk-verified witness confirms that goods arrived, with the sha256 of their photo. */
-export async function confirmDeliveryIx(conn: Connection, me: PublicKey, inv: InvoiceView, photo: Uint8Array, count: number, condition: (typeof CONDITIONS)[number]) {
+export async function confirmDeliveryIx(conn: Connection, me: PublicKey, inv: InvoiceView, photo: Uint8Array, count: number, condition: (typeof CONDITIONS)[number], independent?: string) {
   const invoice = new PublicKey(inv.pda);
   return program(conn, me).methods.confirmDelivery([...photo], Math.max(1, Math.round(count)), CONDITIONS.indexOf(condition))
-    .accounts({ witness: me, witnessReg: witnessPda(me), invoice, delivery: deliveryPda(invoice, me), systemProgram: SystemProgram.programId }).instruction();
+    .accounts({ witness: me, witnessReg: witnessPda(me), invoice, delivery: deliveryPda(invoice, me), systemProgram: SystemProgram.programId })
+    .remainingAccounts(deliveryAccounts(campaignPda(inv.campaign), independent)).instruction();
 }
-export async function confirmDelivery(conn: Connection, w: W, inv: InvoiceView, photo: Uint8Array, count: number, condition: (typeof CONDITIONS)[number]) {
-  return send(conn, w, [await confirmDeliveryIx(conn, w.publicKey!, inv, photo, count, condition)]);
+export async function confirmDelivery(conn: Connection, w: W, inv: InvoiceView, photo: Uint8Array, count: number, condition: (typeof CONDITIONS)[number], independent?: string) {
+  return send(conn, w, [await confirmDeliveryIx(conn, w.publicKey!, inv, photo, count, condition, independent)]);
 }
 export async function sha256(file: Blob) {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));

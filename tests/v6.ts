@@ -92,7 +92,7 @@ describe("whitedon v6 (new rules)", () => {
     program.methods.donate(new BN(amount), 0).accounts({ donor: donor.publicKey, campaign: c.campaign, mint, vault: c.vault, donorToken: donorAta, tokenProgram: TOKEN_PROGRAM_ID }).signers([donor]).rpc();
   const submit = (c: Camp, x: Buffer, amount: number, payee: PublicKey, rem: PublicKey[]) =>
     program.methods.submitInvoice([...x], new BN(amount), payee, "test", "").accounts({ authority: payer.publicKey, campaign: c.campaign }).remainingAccounts(rem.map(ro)).rpc();
-  const audit = (c: Camp, x: Buffer) => program.methods.audit(10, false).accounts({ auditor: auditor.publicKey, campaign: c.campaign, invoice: inv(c, x) }).signers([auditor]).rpc();
+  const audit = (c: Camp, x: Buffer, score = 10, hold = false) => program.methods.audit(score, hold).accounts({ auditor: auditor.publicKey, campaign: c.campaign, invoice: inv(c, x) }).signers([auditor]).rpc();
   const approve = (c: Camp, x: Buffer, s: Keypair) => program.methods.approve().accounts({ signer: s.publicKey, campaign: c.campaign, invoice: inv(c, x) }).signers([s]).rpc();
   const execute = (c: Camp, x: Buffer, payeeToken: PublicKey, rem: PublicKey[]) =>
     program.methods.execute().accounts({ payer: payer.publicKey, campaign: c.campaign, invoice: inv(c, x), mint, vault: c.vault, payeeToken, tokenProgram: TOKEN_PROGRAM_ID }).remainingAccounts(rem.map(ro)).rpc();
@@ -235,6 +235,134 @@ describe("whitedon v6 (new rules)", () => {
     expect(d.count).to.eq(200);
     await setActive(desk, 2, reg("witness", witness.publicKey), false);
     await expectErr(confirm(witness, h("v6-invoice-2")), "WitnessNotVerified");
+  });
+
+  // ------------------------------------------------------------ v7
+  const sbSupplier = Keypair.generate(), sbWitness = Keypair.generate();
+  const confirmBy = (who: Keypair, c: Camp, x: Buffer, rem: PublicKey[] = []) =>
+    program.methods.confirmDelivery([...h("photo")], 5, 0).accounts({ witness: who.publicKey, witnessReg: reg("witness", who.publicKey), invoice: inv(c, x), delivery: pda(Buffer.from("delivery"), inv(c, x).toBuffer(), who.publicKey.toBuffer()) })
+      .remainingAccounts(rem.map(ro)).signers([who]).rpc();
+  const applyWitness = (w: Keypair) =>
+    program.methods.applyWitness("Village headman", "Test office", "Testville").accounts({ wallet: w.publicKey, witness: reg("witness", w.publicKey) }).signers([w]).rpc();
+
+  it("v7: a hold can be added by a later audit, but never lowered", async () => {
+    const sup = reg("supplier", supplier.publicKey);
+    const k = await campaign(70, [s0.publicKey, s1.publicKey, indep.publicKey]);
+    await adopt(k, indep.publicKey);
+    await accept(k, indep);
+    await give(k, 500e6);
+    const x = h("v7-hold");
+    await submit(k, x, 20e6, supplier.publicKey, [k.rules, sup]);
+    await audit(k, x, 10, false);
+    expect((await program.account.invoice.fetch(inv(k, x))).aiHeld).to.eq(false);
+    await audit(k, x, 80, true);
+    await audit(k, x, 5, false); // tries to lower it
+    const i: any = await program.account.invoice.fetch(inv(k, x));
+    expect(i.aiHeld).to.eq(true);
+    expect(i.aiScore).to.eq(5);
+    await approve(k, x, s0);
+    await approve(k, x, indep);
+    await expectErr(execute(k, x, supplierAta, [k.rules, sup]), "NotEnoughApprovals"); // 2 of 3 is not enough for a held one
+    await approve(k, x, s1);
+    await execute(k, x, supplierAta, [k.rules, sup]);
+  });
+
+  it("v7: sandbox suppliers and witnesses are refused in a campaign with a real-desk independent", async () => {
+    for (const k of [sbSupplier, sbWitness]) await conn.confirmTransaction(await conn.requestAirdrop(k.publicKey, 2e9));
+    await regSupplier(sandboxDesk, sbSupplier, "Sandbox Supplier", vkn("987654321"));
+    await applyWitness(sbWitness);
+    await setActive(sandboxDesk, 2, reg("witness", sbWitness.publicKey), true);
+    const sb = reg("supplier", sbSupplier.publicKey);
+    const all = [c.rules, sb, reg("independent", indep.publicKey), reg("independent", indep2.publicKey)];
+    await expectErr(submit(c, h("v7-sb"), 5e6, sbSupplier.publicKey, all), "SandboxEntry");
+    await expectErr(confirmBy(sbWitness, c, x1), "SandboxEntry");
+    await expectErr(confirmBy(sbWitness, c, x1, [c.campaign, ...all]), "SandboxEntry");
+    // passing somebody else's (test) campaign does not help either
+    const t = await campaign(71, [s0.publicKey, s1.publicKey, indep2.publicKey]);
+    await adopt(t, indep2.publicKey);
+    await expectErr(confirmBy(sbWitness, c, x1, [t.campaign, t.rules]), "SandboxEntry");
+  });
+
+  it("v7: an approved invoice stays unpayable when its revoked supplier applies again", async () => {
+    const w = Keypair.generate();
+    await conn.confirmTransaction(await conn.requestAirdrop(w.publicKey, 2e9));
+    const ata = (await getOrCreateAssociatedTokenAccount(conn, payer, mint, w.publicKey)).address;
+    await regSupplier(desk, w, "Real Then Revoked", vkn("111111111"));
+    const e = reg("supplier", w.publicKey), x = h("v7-turn");
+    await submit(c, x, 5e6, w.publicKey, [c.rules, e]);
+    await audit(c, x);
+    await approve(c, x, s0);
+    await approve(c, x, indep);
+    await setActive(desk, 1, e, false);
+    await applySupplier(w, "Back again", vkn("111111111"));
+    await expectErr(setActive(sandboxDesk, 1, e, true), "NotDesk");
+    await expectErr(execute(c, x, ata, [c.rules, e]), "SupplierNotVerified");
+  });
+
+  it("v7: a test campaign works end to end with sandbox entries, also after its settings change", async () => {
+    const t = C(71), sb = reg("supplier", sbSupplier.publicKey), x = h("v7-test-run"), xf = h("v7-test-fast");
+    const ata = (await getOrCreateAssociatedTokenAccount(conn, payer, mint, sbSupplier.publicKey)).address;
+    await accept(t, indep2);
+    await give(t, 100e6);
+    await program.methods.initExt().accounts({ payer: payer.publicKey, campaign: t.campaign }).rpc();
+    await program.methods.configure(new BN(0), new BN(3600), new BN(50e6), new BN(50e6)).accounts({ authority: payer.publicKey, campaign: t.campaign, mint, ext: t.ext }).rpc();
+    await submit(t, x, 10e6, sbSupplier.publicKey, [t.rules, sb]);
+    await audit(t, x);
+    await approve(t, x, s0);
+    await approve(t, x, indep2);
+    await execute(t, x, ata, [t.rules, sb]);
+    await confirmBy(sbWitness, t, x, [t.campaign]);
+    // fast path, then the late audit may still set a hold on the paid invoice
+    await submit(t, xf, 10e6, sbSupplier.publicKey, [t.rules, sb]);
+    const invoice = inv(t, xf);
+    await program.methods.fastPay().accounts({ signer: indep2.publicKey, campaign: t.campaign, ext: t.ext, invoice, fast: pda(Buffer.from("fast"), invoice.toBuffer()), mint, vault: t.vault, payeeToken: ata, tokenProgram: TOKEN_PROGRAM_ID })
+      .remainingAccounts([ro(t.rules), ro(sb)]).signers([indep2]).rpc();
+    await audit(t, xf, 90, true);
+    const i: any = await program.account.invoice.fetch(invoice);
+    expect(i.audited && i.aiHeld).to.eq(true);
+    expect(await bal(ata)).to.eq(20e6);
+  });
+
+  it("v7: what the real desk revoked or refused cannot come back through the sandbox registrar", async () => {
+    const kinds: [number, string, (w: Keypair) => Promise<any>][] = [
+      [0, "independent", (w) => applyIndep(w, "Again")],
+      [1, "supplier", (w) => applySupplier(w, "Again Ltd", vkn("222222222"))],
+      [2, "witness", (w) => applyWitness(w)],
+    ];
+    for (const [kind, name, apply] of kinds) {
+      const acct = (program.account as any)[name];
+      // verified by the real desk, revoked, applied again
+      const a = Keypair.generate(), b = Keypair.generate(), d = Keypair.generate();
+      for (const k of [a, b, d]) await conn.confirmTransaction(await conn.requestAirdrop(k.publicKey, 1e9));
+      const ea = reg(name, a.publicKey);
+      await apply(a);
+      await setActive(desk, kind, ea, true);
+      await setActive(desk, kind, ea, false);
+      await expectErr(setActive(sandboxDesk, kind, ea, true), "NotDesk");
+      await apply(a);
+      expect((await acct.fetch(ea)).registrar.toBase58()).to.eq(desk.publicKey.toBase58());
+      await expectErr(setActive(sandboxDesk, kind, ea, true), "NotDesk");
+      await setActive(desk, kind, ea, true); // the real desk itself may take it back
+      expect((await acct.fetch(ea)).active).to.eq(true);
+      // refused by the real desk before it was ever verified
+      const eb = reg(name, b.publicKey);
+      await apply(b);
+      await setActive(desk, kind, eb, false);
+      await apply(b);
+      await expectErr(setActive(sandboxDesk, kind, eb, true), "NotDesk");
+      // a sandbox entry the real desk revoked keeps its label and stays out
+      const ed = reg(name, d.publicKey);
+      await apply(d);
+      await setActive(sandboxDesk, kind, ed, true);
+      await setActive(sandboxDesk, kind, ed, false);
+      await apply(d);
+      await setActive(sandboxDesk, kind, ed, true); // its own registrar may bring it back
+      await setActive(desk, kind, ed, false);
+      await apply(d);
+      const e: any = await acct.fetch(ed);
+      expect(e.sandbox).to.eq(true);
+      await expectErr(setActive(sandboxDesk, kind, ed, true), "NotDesk");
+    }
   });
 
   it("legacy campaigns keep the old rules", async () => {
