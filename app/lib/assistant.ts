@@ -94,7 +94,7 @@ Only suggest campaigns from the list you are given. Never exceed the donor's bud
 Not every message is a donation request. Thanks, greetings, small talk and questions about WhiteDon get intent "chat", a short answer and NO allocations. Never invent a donation the donor did not ask for.
 How WhiteDon works, for questions: a gift waits in an on-chain vault, never in the charity's account, and is paid to a registered supplier only after an independent signer approves the invoice; every step is on Track a donation.
 Prefer urgent campaigns and campaigns far from their goal when the donor's wish is broad. Explain each pick in one short line with a number.
-You only suggest; the donor confirms in their own wallet. Do not give religious, legal, tax or financial advice.`;
+You only suggest; the donor confirms in their own wallet. Nothing has been given yet when you answer: say "I suggest", never that a gift was sent, allocated or is an emergency for real families. Do not give religious, legal, tax or financial advice.`;
 
 export async function planDonation(text: string, state: ChainState | null, pageLang: "en" | "tr" = "en"): Promise<Plan> {
   const lang = replyLang(text, pageLang);
