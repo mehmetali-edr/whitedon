@@ -25,6 +25,7 @@ export default function Zakat() {
         </div>
         <div className="row wrap" style={{ gap: 8 }}>
           <Link className="btn white" href="/zakat/calculator">Calculate my zakat</Link>
+          <Link className="btn white" href="/zakat/calculator#wallets">+ Add my wallets</Link>
           <Link className="btn" href="/zakat/wallet">Zakat wallet →</Link>
         </div>
       </div>

@@ -22,6 +22,7 @@ import { useTokenBalance } from "@/components/WalletCard";
 import { GOLD_NISAB_G, SILVER_NISAB_G, priceSource, useMetals } from "@/components/ZakatCalculator";
 import type { Madhhab, Split, ZakatState } from "@/lib/hawl";
 import { Glyph } from "@/components/Glyph";
+import ZakatWallets, { type WalletSum } from "@/components/ZakatWallets";
 
 /** Mirrors the program's rule: zakat only reaches these categories (disaster relief, scholarships). */
 const ELIGIBLE = [0, 5];
@@ -57,6 +58,7 @@ function ZakatWallet() {
   const { state } = useChain();
   const orgs = useOrgs();
   const prices = useMetals();
+  const [wallets, setWallets] = useState<WalletSum>({ real: 0, test: 0, counted: 0, includeTest: true, entries: [] });
   const [outside, setOutside] = useState(Number(q.get("outside") ?? 0) || 0);
   const [debts, setDebts] = useState(Number(q.get("debts") ?? 0) || 0);
   const [basis, setBasis] = useState<"gold" | "silver">(q.get("basis") === "silver" ? "silver" : "gold");
@@ -95,7 +97,11 @@ function ZakatWallet() {
 
   const g = prices?.gold.usdPerGram ?? 0, s = prices?.silver.usdPerGram ?? 0;
   const nisab = Math.round((basis === "gold" ? GOLD_NISAB_G * g : SILVER_NISAB_G * s) * 100) / 100;
-  const balance = Math.max(0, Math.round(((bal ?? 0) + outside - debts) * 100) / 100);
+  // The connected wallet pays (test dollars on devnet). It counts toward nisab once: not again when
+  // its address is also in "My wallets", and only while test money is counted.
+  const connectedListed = !!publicKey && wallets.entries.includes("devnet:" + publicKey.toBase58());
+  const connectedPart = wallets.includeTest && !connectedListed ? bal ?? 0 : 0;
+  const balance = Math.max(0, Math.round((connectedPart + wallets.counted + outside - debts) * 100) / 100);
   const due = balance >= nisab && nisab > 0 ? Math.floor(balance * 0.025 * 100) / 100 : 0;
   const left = v?.hawl ? Math.max(0, v.hawl.startedAt + v.hawlSecs - Math.floor(now / 1000)) : null;
   const complete = left === 0;
@@ -213,15 +219,22 @@ function ZakatWallet() {
       </div>
       {v && v.hawlSecs < 86400 && <div className="testnet-banner"><Glyph name="forward" size={13} /> Demo fast mode: a lunar year (hawl) lasts {v.hawlSecs} seconds here so you can try the whole cycle. In production it is 354 days.</div>}
 
+      <ZakatWallets onChange={setWallets} />
+
       {!publicKey ? (
         <div className="card pad row between wrap"><span>Connect your wallet to start your hawl. The calculator works without one.</span><button className="btn" onClick={() => setVisible(true)}>Connect wallet</button></div>
       ) : (
         <div className="c-grid" style={{ marginTop: 0 }}>
           <div className="grid" style={{ gap: 16 }}>
             <section className="card pad grid" style={{ gap: 10 }}>
-              <h2 style={{ fontSize: 19 }}>1. Your wealth and nisab</h2>
-              <div className="row between"><span>Test dollars in this wallet</span><b>{usd(bal ?? 0, 2)}</b></div>
-              <label className="row between" style={{ gap: 16 }}><span>Assets outside this wallet ($)</span><input className="input" style={{ maxWidth: 150 }} type="number" min={0} value={outside} onChange={(e) => setOutside(Math.max(0, Number(e.target.value)))} /></label>
+              <h2 style={{ fontSize: 19 }}>2. Your wealth and nisab</h2>
+              <div className="row between"><span>My wallets (real money, step 1)</span><b>{usd(wallets.real, 2)}</b></div>
+              {wallets.includeTest && wallets.test > 0 && <div className="row between"><span>My wallets on devnet (test money)</span><b>{usd(wallets.test, 2)}</b></div>}
+              <div className="row between">
+                <span>Test dollars in this connected wallet <span className="note">(pays the zakat){connectedListed ? " · already counted in step 1" : wallets.includeTest ? "" : " · not counted: test money is off"}</span></span>
+                <b>{usd(bal ?? 0, 2)}</b>
+              </div>
+              <label className="row between" style={{ gap: 16 }}><span>Other assets: cash, gold, exchanges, Bitcoin ($)</span><input className="input" style={{ maxWidth: 150 }} type="number" min={0} value={outside} onChange={(e) => setOutside(Math.max(0, Number(e.target.value)))} /></label>
               <label className="row between" style={{ gap: 16 }}><span>Debts due now ($)</span><input className="input" style={{ maxWidth: 150 }} type="number" min={0} value={debts} onChange={(e) => setDebts(Math.max(0, Number(e.target.value)))} /></label>
               <div className="row wrap" style={{ gap: 8 }}>
                 <button className={"btn sm " + (basis === "gold" ? "" : "ghost")} onClick={() => setBasis("gold")}>Gold nisab ({GOLD_NISAB_G} g)</button>
@@ -242,7 +255,7 @@ function ZakatWallet() {
             </section>
 
             <section className="card pad grid" style={{ gap: 10 }}>
-              <h2 style={{ fontSize: 19 }}>2. Madhhab and hawl</h2>
+              <h2 style={{ fontSize: 19 }}>3. Madhhab and hawl</h2>
               <div className="madhhab-rules">
                 {MADHHAB.map((m) => (
                   <div key={m.key} className={(madhhab === m.key ? "on" : "") + (v?.hawl ? " locked" : "")} role="radio" aria-checked={madhhab === m.key} tabIndex={0} style={{ cursor: v?.hawl ? "not-allowed" : "pointer" }}
@@ -289,7 +302,7 @@ function ZakatWallet() {
             </section>
 
             <section className="card pad grid" style={{ gap: 10, opacity: complete ? 1 : 0.6 }}>
-              <h2 style={{ fontSize: 19 }}>3. Pay zakat</h2>
+              <h2 style={{ fontSize: 19 }}>4. Pay zakat</h2>
               <div className="note">Suggested split (a rule, not AI): your {usd(due, 2)} is shared by what each eligible sample campaign still needs. Change any amount.</div>
               {plan.map((p) => (
                 <label key={p.campaign} className="row between" style={{ gap: 12 }}>

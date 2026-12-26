@@ -20,7 +20,7 @@ const FIELDS: { key: keyof Assets; label: string; unit: "g" | "$" }[] = [
   { key: "goldG", label: "Gold (jewellery, coins, bars)", unit: "g" },
   { key: "silverG", label: "Silver", unit: "g" },
   { key: "cash", label: "Cash and bank balances", unit: "$" },
-  { key: "invest", label: "Investments, shares, crypto", unit: "$" },
+  { key: "invest", label: "Investments, shares, crypto not in a wallet above (Bitcoin, exchanges)", unit: "$" },
   { key: "business", label: "Business stock for sale", unit: "$" },
   { key: "owed", label: "Money owed to you (likely to be repaid)", unit: "$" },
 ];
@@ -41,7 +41,7 @@ export default function ZakatCalculator() {
   const [basis, setBasis] = useState<"gold" | "silver">("gold");
   const prices = useMetals();
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [wallets, setWallets] = useState<WalletSum>({ real: 0, test: 0, counted: 0, includeTest: true });
+  const [wallets, setWallets] = useState<WalletSum>({ real: 0, test: 0, counted: 0, includeTest: true, entries: [] });
 
   useEffect(() => {
     try {
@@ -63,7 +63,8 @@ export default function ZakatCalculator() {
 
   const g = prices?.gold.usdPerGram ?? 0;
   const s = prices?.silver.usdPerGram ?? 0;
-  const onChain = publicKey && bal ? bal : 0;
+  // the connected wallet once: not again when its address is in "My wallets", and only while test money counts
+  const onChain = publicKey && bal && wallets.includeTest && !wallets.entries.includes("devnet:" + publicKey.toBase58()) ? bal : 0;
   const rows = [
     { label: "Gold", value: v.goldG * g, note: `${v.goldG} g × ${$(g)}` },
     { label: "Silver", value: v.silverG * s, note: `${v.silverG} g × ${$(s)}` },
@@ -88,10 +89,11 @@ export default function ZakatCalculator() {
       <div className="note" style={{ margin: "0 0 12px" }}>
         <b>An estimate, not a fatwa.</b> No wallet needed. Your list is saved only in this browser. Rules differ between schools (gold or silver nisab, jewellery, debts); ask a qualified scholar about your situation.
       </div>
-      <div className="c-grid" style={{ marginTop: 0 }}>
+      <ZakatWallets onChange={setWallets} />
+      <div className="c-grid">
         <section id="assets" className="card pad grid" style={{ gap: 14, scrollMarginTop: 90 }}>
           <div className="row between">
-            <h2 style={{ fontSize: 19 }}>1. My assets</h2>
+            <h2 style={{ fontSize: 19 }}>2. Cash, gold and other assets</h2>
             {savedAt && <span className="note">Saved in this browser · {savedAt}</span>}
           </div>
           {FIELDS.map((f) => (
@@ -106,13 +108,12 @@ export default function ZakatCalculator() {
             <input className="input" style={{ maxWidth: 160 }} type="number" min={0} step={100} value={v.debts} onChange={(e) => setV({ ...v, debts: Math.max(0, Number(e.target.value)) })} />
           </label>
           <div className="note">{onChain ? `Your connected wallet is included: ${$(onChain)} test dollars on Solana devnet.` : "Connect a wallet (top right) to add its test dollars on Solana automatically."}</div>
-          <ZakatWallets onChange={setWallets} />
           <div className="row wrap" style={{ gap: 8 }}>
             <button className="btn ghost sm" onClick={() => setV(EMPTY)}>Clear my list</button>
             <button className="btn ghost sm" onClick={() => setV({ goldG: 40, silverG: 0, cash: 9000, invest: 2500, business: 0, owed: 0, debts: 1000 })}>Try an example</button>
           </div>
 
-          <h2 style={{ fontSize: 19, marginTop: 6 }}>2. Nisab</h2>
+          <h2 style={{ fontSize: 19, marginTop: 6 }}>3. Nisab</h2>
           <div className="row wrap" style={{ gap: 8 }}>
             <button className={"btn sm " + (basis === "gold" ? "" : "ghost")} onClick={() => setBasis("gold")}>Gold ({GOLD_NISAB_G} g)</button>
             <button className={"btn sm " + (basis === "silver" ? "" : "ghost")} onClick={() => setBasis("silver")}>Silver ({SILVER_NISAB_G} g)</button>
@@ -124,7 +125,7 @@ export default function ZakatCalculator() {
 
         <aside className="grid" style={{ gap: 16, alignContent: "start" }}>
           <section className="card pad grid" style={{ gap: 12 }}>
-            <h2 style={{ fontSize: 19 }}>3. Result</h2>
+            <h2 style={{ fontSize: 19 }}>4. Result</h2>
             <div className="grid" style={{ gap: 10 }}>
               <div className="card pad stat" style={{ boxShadow: "none" }}><b>{$(net)}</b><span>net wealth</span></div>
               <div className="card pad stat" style={{ boxShadow: "none" }}><b>{$(nisab)}</b><span>nisab ({basis})</span></div>
