@@ -343,6 +343,18 @@
       "mode": "rules",
       "at": 1798156643700,
       "tx": "2xy7uUpNPvDzEagwZNum8q2Y8heKLomo5JgD9kAMA2vD6tVp9dHQ2yFxiFeVYjpTpkgsUHHsYJWJ9HCuNjyK1K7A"
+    },
+    "FqgCwZki33qcUAkn43LdnoP5w1MsHwAwuPneS4QZhbCB": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $36.00 is within the fair range for Food parcel (family, 1 week) ($30.00–$55.00).",
+        "Price index: $36.00 per piece is 0% above the pre-disaster median ($35.95, 4 purchases before the sample earthquake (fictional)). Demo seed data only."
+      ],
+      "mode": "rules",
+      "at": 1798298555498,
+      "tx": "5bPgEVQQwoKcz6hJEEdanzLM9nEn4WGTqhoby6j8rzzwqUKWGM93c85eJsFRN5JNZQy4fUJBQrxdQXb147k6bYPw"
     }
   }
 }

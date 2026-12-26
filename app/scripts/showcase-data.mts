@@ -25,6 +25,10 @@ export const STORY: Record<number, Step[]> = {
     { wait: 65 },
     { gift: { usd: 120, donor: 3 } },
     { invoice: { file: "sample-invoice-quake-food-parcels", no: "SAMPLE-1002", date, supplier: 1, qty: 3, item: "Food parcel (family, 1 week)", unit: 36, end: "paid", photo: "sample-photo-food-parcels.jpg" } },
+    // a zakat gift (niyyah on chain) and the payout after it: the home page card follows this one
+    { wait: 65 },
+    { gift: { usd: 150, donor: 4, zakat: true } },
+    { invoice: { file: "sample-invoice-quake-food-parcels-2", no: "SAMPLE-1003", date: "2026-12-26", supplier: 1, qty: 4, item: "Food parcel (family, 1 week)", unit: 36, end: "paid", photo: "sample-photo-food-parcels.jpg" } },
   ],
   [library]: [
     { gift: { usd: 300, donor: 1 } }, { gift: { usd: 150, donor: 4 } }, { gift: { usd: 100, donor: 0 } },

@@ -72,7 +72,7 @@ export default function ReceiptPath({ state }: { state: ChainState | null }) {
     <section className="card pad receipt-path" aria-label="One gift, with its receipts">
       <div className="row between wrap" style={{ gap: 8 }}>
         <h2 style={{ fontSize: 20 }}>{r?.zakat ? "One zakat, with its receipts" : "One gift, with its receipts"}</h2>
-        <span className="chip">Sample run on Solana devnet · test roles</span>
+        <span className="chip">Run on Solana devnet · sandbox test roles</span>
       </div>
       {!r && <div className="note">{state ? "The sample run could not be read from Solana right now." : "Reading Solana…"}</div>}
       {r && (
