@@ -1,10 +1,11 @@
 "use client";
-// "My wallets" for the zakat estimate: money can sit in several wallets. The donor pastes addresses
-// (read-only, kept only in this browser); we read every coin in them and price it. Coins we cannot
-// price, possible spam, dust and NFTs are listed apart and counted only when the donor ticks them.
-// Mainnet counts as real money; devnet is test money, shown apart.
+// "Add your wallets", step 1 of the zakat calculator and the zakat wallet: money can sit in several
+// wallets. The donor pastes addresses (read-only, kept only in this browser; both pages share the
+// list); we read every coin and price it. Coins we cannot price, possible spam, dust and NFTs are
+// listed apart and counted only when the donor ticks them. Solana addresses are checked on mainnet
+// and devnet to tell real from test money; EVM addresses are read on five chains.
 import { useEffect, useState } from "react";
-import { addWallet, addressKind, classify, coinKey, coinUsd, looksLikeAddress, walletTotals, type Coin, type Net, type WalletEntry, type WalletRead } from "@/lib/walletZakat";
+import { addWallet, addressKind, classify, coinKey, coinUsd, walletTotals, type Coin, type Net, type WalletEntry, type WalletRead } from "@/lib/walletZakat";
 
 const KEY = "whitedon-zakat-wallets";
 const $ = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -14,17 +15,29 @@ const amt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n 
 const coinName = (c: Coin) => (c.symbol || c.name || short(c.mint.split(":").pop()!)) + (c.chain ? " · " + c.chain : "");
 const WHY = { unpriced: "no price found", spam: "possible spam: not verified or very little trading", dust: "worth less than $1", nft: "NFT" } as const;
 
-export type WalletSum = { real: number; test: number; counted: number; includeTest: boolean };
+export type WalletSum = { real: number; test: number; counted: number; includeTest: boolean; entries: string[] };
+type Pick = "auto" | Net;
 
-export default function ZakatWallets({ onChange }: { onChange: (s: WalletSum) => void }) {
+async function read(w: WalletEntry): Promise<WalletRead> {
+  try {
+    const j = await (await fetch(`/api/balances?net=${w.net}&address=${encodeURIComponent(w.address)}`)).json();
+    return { ...w, ok: !!j.ok, coins: j.coins, failed: j.failed, error: j.ok ? undefined : j.error ?? "Could not read this wallet" };
+  } catch {
+    return { ...w, ok: false, error: "Could not read this wallet right now" };
+  }
+}
+
+export default function ZakatWallets({ onChange, step = 1 }: { onChange: (s: WalletSum) => void; step?: number }) {
   const [list, setList] = useState<WalletEntry[]>([]);
   const [reads, setReads] = useState<Record<string, WalletRead>>({});
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [addr, setAddr] = useState("");
-  const [net, setNet] = useState<Net>("mainnet");
+  const [net, setNet] = useState<Pick>("auto");
   const [includeTest, setIncludeTest] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [adding, setAdding] = useState(false);
+  const [note, setNote] = useState("");
 
   useEffect(() => {
     try {
@@ -42,49 +55,101 @@ export default function ZakatWallets({ onChange }: { onChange: (s: WalletSum) =>
     for (const w of list) {
       if (reads[id(w)]) continue;
       setReads((r) => ({ ...r, [id(w)]: { ...w, ok: false } }));
-      fetch(`/api/balances?net=${w.net}&address=${encodeURIComponent(w.address)}`)
-        .then((r) => r.json())
-        .then((j) => setReads((r) => ({ ...r, [id(w)]: { ...w, ok: !!j.ok, coins: j.coins, failed: j.failed, error: j.ok ? undefined : j.error ?? "Could not read" } })))
-        .catch(() => setReads((r) => ({ ...r, [id(w)]: { ...w, ok: false, error: "Could not read" } })));
+      read(w).then((x) => setReads((r) => ({ ...r, [id(w)]: x })));
     }
   }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = list.map((w) => reads[id(w)] ?? { ...w, ok: false });
   const t = walletTotals(shown, picked, includeTest);
-  useEffect(() => { onChange({ real: t.real, test: t.test, counted: t.counted, includeTest }); }, [t.real, t.test, t.counted, includeTest]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onChange({ real: t.real, test: t.test, counted: t.counted, includeTest, entries: list.map(id) }); }, [t.real, t.test, t.counted, includeTest, list.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const kind = addressKind(addr);
-  const add = () => {
-    const next = addWallet(list, { address: addr.trim(), net: kind === "evm" ? "evm" : net });
-    if (next !== list) { setList(next); setAddr(""); }
+  const add = async () => {
+    const a = addr.trim();
+    if (!kind) return;
+    setNote("");
+    let entry: WalletEntry;
+    if (kind === "evm") entry = { address: a, net: "evm" };
+    else if (net !== "auto") entry = { address: a, net };
+    else {
+      // Solana: real money on mainnet, or test money on devnet? Look at both.
+      setAdding(true);
+      const [m, d] = await Promise.all([read({ address: a, net: "mainnet" }), read({ address: a, net: "devnet" })]);
+      setAdding(false);
+      const has = (r: WalletRead) => !!r.coins?.length;
+      const r = has(m) || !has(d) ? m : d;
+      if (has(m) && has(d)) setNote("This address holds coins on mainnet and on devnet; added as mainnet (real money). Choose Devnet to add the test side too.");
+      entry = { address: a, net: r.net };
+      setReads((x) => ({ ...x, [id(entry)]: r }));
+    }
+    const next = addWallet(list, entry);
+    if (next === list) return setNote("That wallet is already in the list.");
+    setList(next);
+    setAddr("");
   };
   const toggle = (k: string, on: boolean) => setPicked({ ...picked, [k]: on });
 
+  /** What one wallet adds, and a status line that is never empty. */
+  const status = (r: WalletRead) => {
+    if (!r.coins) return { value: null as number | null, text: r.error ?? "Reading every coin…" };
+    if (r.coins.length === 0) return { value: 0, text: "This wallet is empty." };
+    let value = 0, left = 0;
+    for (const c of r.coins) {
+      const cls = classify(c), k = coinKey(r.net, c.mint), usd = coinUsd(c);
+      const on = cls === "counted" ? picked[k] !== false : picked[k] === true && usd > 0;
+      if (on) value += usd;
+      if (cls !== "counted") left++;
+    }
+    const counted = r.coins.length - left;
+    const text = counted === 0 ? `Only uncounted coins (${left}): check below.` : `${counted} coin${counted === 1 ? "" : "s"} counted${left ? ` · ${left} to check below` : ""}`;
+    return { value: Math.round(value * 100) / 100, text };
+  };
+
   return (
-    <div className="grid" style={{ gap: 10 }}>
-      <h2 style={{ fontSize: 19, marginTop: 6 }}>My wallets</h2>
-      <div className="note">Money can sit in several wallets. Paste a Solana address (Phantom, Solflare…) or an EVM one (MetaMask, Trust…: Ethereum, BNB Chain, Base, Polygon, Arbitrum) and we read the coins in it at today&apos;s price. Bitcoin and exchange balances: type them in above. Read-only: nothing is signed, and the list stays in this browser.</div>
-      <div className="row wrap" style={{ gap: 8 }}>
-        <input className="input mono" style={{ flex: "1 1 260px" }} placeholder="Wallet address: Solana or 0x…" aria-label="Wallet address" value={addr} onChange={(e) => setAddr(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
-        {kind !== "evm" && <select className="input" style={{ maxWidth: 170 }} value={net} onChange={(e) => setNet(e.target.value as Net)} aria-label="Network">
-          <option value="mainnet">Mainnet (real)</option>
-          <option value="devnet">Devnet (test)</option>
-        </select>}
-        {kind === "evm" && <span className="chip ok" style={{ alignSelf: "center" }}>EVM: Ethereum, BNB, Base, Polygon, Arbitrum</span>}
-        <button className="btn sm" onClick={add} disabled={!looksLikeAddress(addr)}>Add</button>
+    <section id="wallets" className="card pad grid wallets-step" style={{ gap: 12, scrollMarginTop: 90 }}>
+      <div className="row between wrap" style={{ gap: 12, alignItems: "flex-end" }}>
+        <div>
+          <h2 style={{ fontSize: 21 }}>{step}. Add your wallets</h2>
+          <div className="note" style={{ maxWidth: 560 }}>Your money may sit in several wallets. Paste a Solana address (Phantom, Solflare…) or an EVM one (MetaMask, Trust…: Ethereum, BNB Chain, Base, Polygon, Arbitrum). Read-only: nothing is signed, and the list stays in this browser.</div>
+        </div>
+        <div className="wallets-total">
+          <span className="note">Real money in your wallets</span>
+          <b>{$(t.real)}</b>
+          {t.test > 0 && <span className="note">+ {$(t.test)} test money (devnet)</span>}
+        </div>
       </div>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <input className="input mono" style={{ flex: "1 1 300px", fontSize: 15 }} placeholder="Paste a wallet address: Solana or 0x…" aria-label="Wallet address" value={addr} onChange={(e) => setAddr(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+        {kind !== "evm" && (
+          <select className="input" style={{ maxWidth: 150 }} value={net} onChange={(e) => setNet(e.target.value as Pick)} aria-label="Network">
+            <option value="auto">Network: auto</option>
+            <option value="mainnet">Mainnet (real)</option>
+            <option value="devnet">Devnet (test)</option>
+          </select>
+        )}
+        <button className="btn" onClick={add} disabled={!kind || adding}>{adding ? "Checking…" : "+ Add wallet"}</button>
+      </div>
+      {addr.trim() && !kind && <div className="note">That does not look like a Solana or EVM (0x…) address.</div>}
+      {kind === "evm" && <div className="note">EVM address: we read Ethereum, BNB Chain, Base, Polygon and Arbitrum.</div>}
+      {note && <div className="note">{note}</div>}
 
       {shown.map((r) => {
+        const st = status(r);
         const coins = (r.coins ?? []).filter((c) => classify(c) === "counted");
         return (
           <div key={id(r)} className="wallet-box">
             <div className="row between wrap" style={{ gap: 8 }}>
-              <span><span className="mono">{short(r.address)}</span> <span className="note">{r.net === "evm" ? "EVM" : "Solana"}</span> <span className={`chip ${r.net !== "devnet" ? "ok" : ""}`}>{r.net !== "devnet" ? "real" : "test"}</span></span>
-              <button className="linkish note" onClick={() => setList(list.filter((x) => id(x) !== id(r)))}>Remove</button>
+              <span>
+                <span className="mono">{short(r.address)}</span> <span className="note">{r.net === "evm" ? "EVM" : "Solana"}</span>{" "}
+                <span className={`chip ${r.net !== "devnet" ? "ok" : ""}`}>{r.net !== "devnet" ? "real" : "test"}</span>
+              </span>
+              <span className="row" style={{ gap: 12 }}>
+                {st.value !== null && <b>{$(st.value)}</b>}
+                <button className="linkish note" onClick={() => setList(list.filter((x) => id(x) !== id(r)))}>Remove</button>
+              </span>
             </div>
-            {!r.coins && <div className="note">{r.error ?? "Reading every coin…"}</div>}
-            {r.failed && r.failed.length > 0 && <div className="note">Could not read {r.failed.join(", ")} right now; try again later.</div>}
-            {r.coins && r.coins.length === 0 && <div className="note">This wallet is empty.</div>}
+            <div className="note">{st.text}</div>
+            {r.failed && r.failed.length > 0 && <div className="note">Couldn&apos;t read {r.failed.join(", ")} right now; try again later.</div>}
             {coins.length > 0 && (
               <table className="table" style={{ fontSize: 13 }}>
                 <tbody>
@@ -128,7 +193,7 @@ export default function ZakatWallets({ onChange }: { onChange: (s: WalletSum) =>
 
       {shown.length > 0 && (
         <div className="note">
-          Counted: real money <b>{$(t.real)}</b> · test money (Solana devnet) <b>{$(t.test)}</b>. Prices from Jupiter, DefiLlama and CoinGecko; an estimate. On EVM chains we read well-known tokens; a rare token may be missing. Short-term debts are usually deducted (enter them above); details vary by madhhab.
+          Prices from Jupiter, DefiLlama and CoinGecko; an estimate. On EVM chains we read well-known tokens; a rare token may be missing. Bitcoin and exchange balances go in the next step.
         </div>
       )}
       {t.test > 0 && (
@@ -137,6 +202,6 @@ export default function ZakatWallets({ onChange }: { onChange: (s: WalletSum) =>
           <span className="note">Count test money too (for the demo; test money has no real value)</span>
         </label>
       )}
-    </div>
+    </section>
   );
 }
