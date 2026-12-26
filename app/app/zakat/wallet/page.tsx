@@ -312,6 +312,7 @@ function ZakatWallet() {
               <button className="btn" disabled={!complete || !niyyah || busy !== null || zakatTotal <= 0} onClick={pay}>
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(zakatTotal + (sadaqah.amount || 0), 2)} in one signature`}
               </button>
+              <div className="note">Devnet demo: you pay in test dollars on Solana devnet, which have no real value.</div>
               {!complete && <div className="note">Available when your hawl is complete{v?.hawl?.demo ? " (or fast-forward the demo year above)" : ""}.</div>}
               {complete && short > 0 && (
                 <div className="row between wrap" style={{ gap: 8 }}>

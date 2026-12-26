@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import DemoPill, { DEMO_NOTE } from "./DemoPill";
+import { DEMO_NOTE } from "./DemoPill";
 import DonationAssistant from "./DonationAssistant";
 import { Aurora, Manifesto } from "./Motion";
 import { setLang, useLang } from "@/lib/lang";
@@ -118,7 +118,6 @@ export default function Shell({ children }: { children: ReactNode }) {
             }} />
           </label>
           <div className="top-actions">
-            <DemoPill />
             <button className="icon-btn" onClick={toggle} aria-label="Toggle theme">
               {theme === "light" ? <IconMoon /> : <IconSun />}
             </button>

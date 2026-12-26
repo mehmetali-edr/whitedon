@@ -72,8 +72,8 @@ export default function ZakatCalculator() {
     { label: "Business stock", value: v.business },
     { label: "Money owed to you", value: v.owed },
     ...(onChain ? [{ label: "Connected wallet: test dollars (tUSD)", value: onChain }] : []),
-    ...(wallets.real ? [{ label: "My wallets on mainnet (real)", value: wallets.real }] : []),
-    ...(wallets.test && wallets.includeTest ? [{ label: "My wallets on devnet (test money)", value: wallets.test }] : []),
+    ...(wallets.real ? [{ label: "My wallets (real money)", value: wallets.real }] : []),
+    ...(wallets.test && wallets.includeTest ? [{ label: "My wallets on Solana devnet (test money)", value: wallets.test }] : []),
   ];
   const assets = rows.reduce((t, r) => t + r.value, 0);
   const net = Math.max(0, assets - v.debts);
