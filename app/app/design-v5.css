@@ -214,3 +214,15 @@ h1 em, h2 em { font-style: italic; color: var(--brand); }
 .wallet-box{border:1px solid var(--line,rgba(0,0,0,.08));border-radius:14px;padding:10px 12px;display:grid;gap:6px;background:color-mix(in srgb,var(--card,#fff) 85%,transparent)}
 .wallet-box summary{cursor:pointer}
 @media (max-width:600px){.wallets-total{justify-items:start;text-align:left}}
+
+/* zakat: people switcher, statement print (Save as PDF) */
+.people-bar{border:1px dashed color-mix(in srgb,var(--brand) 45%,transparent)}
+.print-only{display:none}
+@media print{
+  .side,.top,.section-tabs,.foot,.assist-fab,.no-print,.aurora,.testnet-banner{display:none!important}
+  .shell,.main,.page{display:block!important;margin:0!important;padding:0!important;background:#fff!important}
+  .statement{box-shadow:none!important;border:none!important;background:#fff!important;color:#000!important}
+  .statement a{color:#000!important;text-decoration:none}
+  .print-only{display:block}
+  body{background:#fff!important}
+}

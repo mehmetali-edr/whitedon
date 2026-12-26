@@ -5,6 +5,8 @@
 // listed apart and counted only when the donor ticks them. Solana addresses are checked on mainnet
 // and devnet to tell real from test money; EVM addresses are read on five chains.
 import { useEffect, useState } from "react";
+import { allLists, usePeople } from "./People";
+import { ME, overAllocated, ownedValue, personKey, personName } from "@/lib/people";
 import { addWallet, addressKind, classify, coinKey, coinUsd, walletTotals, type Coin, type Net, type WalletEntry, type WalletRead } from "@/lib/walletZakat";
 
 const KEY = "whitedon-zakat-wallets";
@@ -27,7 +29,9 @@ async function read(w: WalletEntry): Promise<WalletRead> {
   }
 }
 
-export default function ZakatWallets({ onChange, step = 1 }: { onChange: (s: WalletSum) => void; step?: number }) {
+export default function ZakatWallets({ onChange, step = 1, person = ME }: { onChange: (s: WalletSum) => void; step?: number; person?: string }) {
+  const [people] = usePeople();
+  const KEYP = personKey(KEY, person);
   const [list, setList] = useState<WalletEntry[]>([]);
   const [reads, setReads] = useState<Record<string, WalletRead>>({});
   const [picked, setPicked] = useState<Record<string, boolean>>({});
@@ -41,14 +45,14 @@ export default function ZakatWallets({ onChange, step = 1 }: { onChange: (s: Wal
 
   useEffect(() => {
     try {
-      const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
+      const s = JSON.parse(localStorage.getItem(KEYP) ?? "null");
       if (Array.isArray(s?.list)) setList(s.list);
       if (s?.picked && typeof s.picked === "object") setPicked(s.picked);
       if (s?.includeTest === false) setIncludeTest(false);
     } catch {}
     setLoaded(true);
   }, []);
-  useEffect(() => { if (loaded) localStorage.setItem(KEY, JSON.stringify({ list, picked, includeTest })); }, [list, picked, includeTest, loaded]);
+  useEffect(() => { if (loaded) localStorage.setItem(KEYP, JSON.stringify({ list, picked, includeTest })); }, [list, picked, includeTest, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const id = (w: WalletEntry) => w.net + ":" + w.address;
   useEffect(() => {
@@ -60,7 +64,15 @@ export default function ZakatWallets({ onChange, step = 1 }: { onChange: (s: Wal
   }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = list.map((w) => reads[id(w)] ?? { ...w, ok: false });
-  const t = walletTotals(shown, picked, includeTest);
+  // Shared wallets: the same address in other people's lists, with the part given to them.
+  const others = loaded ? allLists(people, KEY).filter((x) => x.person !== person) : [];
+  const sharesElsewhere = (w: WalletEntry) => others.flatMap((o) => o.list.filter((e) => e.net === w.net && e.address === w.address).map((e) => ({ person: o.person, share: e.share })));
+  const own = (r: WalletRead, value: number) => {
+    const away = sharesElsewhere(r).reduce((t, e) => t + (e.share ?? 0), 0);
+    return ownedValue(value, list.find((x) => id(x) === id(r))?.share, away);
+  };
+  const t = walletTotals(shown, picked, includeTest, own);
+  const setShare = (w: WalletEntry, share: number | undefined) => setList(list.map((x) => (id(x) === id(w) ? { ...x, share } : x)));
   useEffect(() => { onChange({ real: t.real, test: t.test, counted: t.counted, includeTest, entries: list.map(id) }); }, [t.real, t.test, t.counted, includeTest, list.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const kind = addressKind(addr);
@@ -91,8 +103,8 @@ export default function ZakatWallets({ onChange, step = 1 }: { onChange: (s: Wal
 
   /** What one wallet adds, and a status line that is never empty. */
   const status = (r: WalletRead) => {
-    if (!r.coins) return { value: null as number | null, text: r.error ?? "Reading every coin…" };
-    if (r.coins.length === 0) return { value: 0, text: "This wallet is empty." };
+    if (!r.coins) return { value: null as number | null, text: r.error ?? "Reading every coin…", full: 0 };
+    if (r.coins.length === 0) return { value: 0, text: "This wallet is empty.", full: 0 };
     let value = 0, left = 0;
     for (const c of r.coins) {
       const cls = classify(c), k = coinKey(r.net, c.mint), usd = coinUsd(c);
@@ -102,7 +114,8 @@ export default function ZakatWallets({ onChange, step = 1 }: { onChange: (s: Wal
     }
     const counted = r.coins.length - left;
     const text = counted === 0 ? `Only uncounted coins (${left}): check below.` : `${counted} coin${counted === 1 ? "" : "s"} counted${left ? ` · ${left} to check below` : ""}`;
-    return { value: Math.round(value * 100) / 100, text };
+    const full = Math.round(value * 100) / 100;
+    return { value: own(r, full), text, full };
   };
 
   return (
@@ -149,6 +162,27 @@ export default function ZakatWallets({ onChange, step = 1 }: { onChange: (s: Wal
               </span>
             </div>
             <div className="note">{st.text}</div>
+            {(() => {
+              const elsewhere = sharesElsewhere(r);
+              const mine = list.find((x) => id(x) === id(r));
+              const shares = [...elsewhere.map((e) => e.share ?? 0), mine?.share ?? 0];
+              const whose = person === ME ? "mine" : personName(people, person) + "'s";
+              return (
+                <>
+                  {elsewhere.length > 0 && (
+                    <div className="note">Shared with {elsewhere.map((e) => `${personName(people, e.person)} (${e.share !== undefined ? $(e.share) : "the rest"})`).join(", ")}. {st.full ? `Wallet total ${$(st.full)}; counted here ${$(st.value ?? 0)}.` : ""}</div>
+                  )}
+                  {elsewhere.some((e) => e.share === undefined) && mine?.share === undefined && <div className="verdict hold">Two people count the rest of this wallet. Give one of them a fixed part, so the money is counted once.</div>}
+                  {st.full > 0 && overAllocated(st.full, shares) && <div className="verdict hold">The parts of this wallet add up to more than it holds ({$(st.full)}). Lower one of them.</div>}
+                  {(person !== ME || elsewhere.length > 0) && (
+                    <label className="row wrap" style={{ gap: 8 }}>
+                      <span className="note">Only part of it is {whose}: $</span>
+                      <input className="input" style={{ maxWidth: 120 }} type="number" min={0} placeholder="all" value={mine?.share ?? ""} onChange={(e) => setShare(r, e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)))} aria-label="Part of this wallet" />
+                    </label>
+                  )}
+                </>
+              );
+            })()}
             {r.failed && r.failed.length > 0 && <div className="note">Couldn&apos;t read {r.failed.join(", ")} right now; try again later.</div>}
             {coins.length > 0 && (
               <table className="table" style={{ fontSize: 13 }}>

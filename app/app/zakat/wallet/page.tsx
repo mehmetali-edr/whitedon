@@ -23,6 +23,8 @@ import { GOLD_NISAB_G, SILVER_NISAB_G, priceSource, useMetals } from "@/componen
 import type { Madhhab, Split, ZakatState } from "@/lib/hawl";
 import { Glyph } from "@/components/Glyph";
 import ZakatWallets, { type WalletSum } from "@/components/ZakatWallets";
+import PeopleBar, { usePeople } from "@/components/People";
+import { ME, WAKALAH_NOTE, personHash, personName } from "@/lib/people";
 
 /** Mirrors the program's rule: zakat only reaches these categories (disaster relief, scholarships). */
 const ELIGIBLE = [0, 5];
@@ -48,7 +50,27 @@ export default function ZakatWalletPage() {
   );
 }
 
+/** One person at a time: Me, or someone the donor pays zakat for (wakalah, lib/people). */
 function ZakatWallet() {
+  const [people] = usePeople();
+  const person = people?.active ?? ME;
+  const [hash, setHash] = useState<string | undefined | null>(null);
+  useEffect(() => {
+    if (!people) return;
+    setHash(null);
+    personHash(people.salt, person).then(setHash);
+  }, [people, person]);
+  return (
+    <>
+      <PeopleBar />
+      {people && hash !== null && <PersonWallet key={person} person={person} personHash={hash} name={personName(people, person)} />}
+    </>
+  );
+}
+
+function PersonWallet({ person, personHash: ph, name }: { person: string; personHash?: string; name: string }) {
+  const forOther = person !== ME;
+  const [onBehalf, setOnBehalf] = useState(false);
   const q = useSearchParams();
   const { connection } = useConnection();
   const wallet = useWallet();
@@ -85,9 +107,9 @@ function ZakatWallet() {
   const w = publicKey?.toBase58() ?? "";
   const load = useCallback(async () => {
     if (!w) return setV(null);
-    const r = await fetch("/api/zakat?wallet=" + w, { cache: "no-store" });
+    const r = await fetch("/api/zakat?wallet=" + w + (ph ? "&person=" + ph : ""), { cache: "no-store" });
     if (r.ok) setV(await r.json());
-  }, [w]);
+  }, [w, ph]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -100,7 +122,8 @@ function ZakatWallet() {
   // The connected wallet pays (test dollars on devnet). It counts toward nisab once: not again when
   // its address is also in "My wallets", and only while test money is counted.
   const connectedListed = !!publicKey && wallets.entries.includes("devnet:" + publicKey.toBase58());
-  const connectedPart = wallets.includeTest && !connectedListed ? bal ?? 0 : 0;
+  // Someone else's zakat: their money is in their own wallets (step 1), not in the payer's.
+  const connectedPart = !forOther && wallets.includeTest && !connectedListed ? bal ?? 0 : 0;
   const balance = Math.max(0, Math.round((connectedPart + wallets.counted + outside - debts) * 100) / 100);
   const due = balance >= nisab && nisab > 0 ? Math.floor(balance * 0.025 * 100) / 100 : 0;
   const left = v?.hawl ? Math.max(0, v.hawl.startedAt + v.hawlSecs - Math.floor(now / 1000)) : null;
@@ -140,7 +163,7 @@ function ZakatWallet() {
   }
 
   const signRecord = (kind: "start" | "check") => run(kind, async () => {
-    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind, wallet: w, madhhab, balance, nisab, demo: kind === "start" && demo });
+    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind, wallet: w, madhhab, balance, nisab, demo: kind === "start" && demo, person: ph });
     const sig = await sendMemo(connection, wallet, memo);
     const nv = await api<View>({ action: "commit", record, sig });
     setV(nv);
@@ -150,7 +173,7 @@ function ZakatWallet() {
   const pay = () => run("pay", async () => {
     if (!publicKey) return setVisible(true);
     const splits: Split[] = [...plan.filter((p) => p.amount > 0).map((p) => ({ ...p, kind: "zakat" as const })), ...(sadaqah.amount > 0 && sadaqah.campaign ? [{ ...sadaqah, kind: "sadaqah" as const }] : [])];
-    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "pay", wallet: w, balance, nisab, splits, niyyah });
+    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "pay", wallet: w, balance, nisab, splits, niyyah, person: ph, onBehalf: forOther ? onBehalf : undefined });
     const tx = await buildDonateTx(connection, publicKey, plan.filter((p) => p.amount > 0).map((p) => ({ campaignId: p.campaign, amount: p.amount })), KIND.zakat);
     if (sadaqah.amount > 0 && sadaqah.campaign) {
       const t2 = await buildDonateTx(connection, publicKey, [{ campaignId: sadaqah.campaign, amount: sadaqah.amount }], KIND.gift);
@@ -184,7 +207,7 @@ function ZakatWallet() {
     setBasis("gold");
   };
   const fastForward = () => run("ff", async () => {
-    setV(await api<View>({ action: "demo-forward", wallet: w }));
+    setV(await api<View>({ action: "demo-forward", wallet: w, person: ph }));
     setMsg({ ok: true, text: "Demo: the year was fast-forwarded. Zakat is now due; pay it below." });
   });
   const topUp = async () => {
@@ -219,7 +242,7 @@ function ZakatWallet() {
       </div>
       {v && v.hawlSecs < 86400 && <div className="testnet-banner"><Glyph name="forward" size={13} /> Demo fast mode: a lunar year (hawl) lasts {v.hawlSecs} seconds here so you can try the whole cycle. In production it is 354 days.</div>}
 
-      <ZakatWallets onChange={setWallets} />
+      <ZakatWallets onChange={setWallets} person={person} />
 
       {!publicKey ? (
         <div className="card pad row between wrap"><span>Connect your wallet to start your hawl. The calculator works without one.</span><button className="btn" onClick={() => setVisible(true)}>Connect wallet</button></div>
@@ -319,10 +342,16 @@ function ZakatWallet() {
                 <input className="input" style={{ maxWidth: 110 }} type="number" min={0} value={sadaqah.amount} onChange={(e) => setSadaqah({ ...sadaqah, amount: Math.max(0, Number(e.target.value)) })} />
               </div>
               <label className={"niyyah " + (niyyah ? "on" : "")}>
-                <span className="row" style={{ gap: 8 }}><input type="checkbox" checked={niyyah} onChange={(e) => setNiyyah(e.target.checked)} /> <b>Niyyah: I intend this payment as my zakat</b></span>
+                <span className="row" style={{ gap: 8 }}><input type="checkbox" checked={niyyah} onChange={(e) => setNiyyah(e.target.checked)} /> <b>{forOther ? `Niyyah: I intend this payment as ${name}'s zakat` : "Niyyah: I intend this payment as my zakat"}</b></span>
                 <span className="note">Zakat needs the intention. WhiteDon passes it to the campaigns as your agent (wakalah); the receipt records that you confirmed it.</span>
               </label>
-              <button className="btn" disabled={!complete || !niyyah || busy !== null || zakatTotal <= 0} onClick={pay}>
+              {forOther && (
+                <label className={"niyyah " + (onBehalf ? "on" : "")}>
+                  <span className="row" style={{ gap: 8 }}><input type="checkbox" checked={onBehalf} onChange={(e) => setOnBehalf(e.target.checked)} /> <b>On behalf of {name}: I give this with their permission and intention (niyyah)</b></span>
+                  <span className="note">{WAKALAH_NOTE} The receipt holds only an anonymous code for {name}; the name stays in this browser.</span>
+                </label>
+              )}
+              <button className="btn" disabled={!complete || !niyyah || (forOther && !onBehalf) || busy !== null || zakatTotal <= 0} onClick={pay}>
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(zakatTotal + (sadaqah.amount || 0), 2)} in one signature`}
               </button>
               <div className="note">Devnet demo: you pay in test dollars on Solana devnet, which have no real value.</div>

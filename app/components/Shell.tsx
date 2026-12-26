@@ -42,7 +42,7 @@ const PRO: Item[] = [
 ];
 /** Tab strips shown above pages that share a sidebar entry. */
 const SECTIONS: { tabs: { href: string; label: string; icon: Item["icon"] }[] }[] = [
-  { tabs: [{ href: "/zakat", label: "Zakat", icon: IconMoonStar }, { href: "/zakat/calculator", label: "Zakat calculator", icon: IconCalc }, { href: "/zakat/wallet", label: "Zakat wallet", icon: IconWallet }] },
+  { tabs: [{ href: "/zakat", label: "Zakat", icon: IconMoonStar }, { href: "/zakat/calculator", label: "Zakat calculator", icon: IconCalc }, { href: "/zakat/wallet", label: "Zakat wallet", icon: IconWallet }, { href: "/zakat/statement", label: "Statement", icon: IconFileCheck }] },
   { tabs: [{ href: "/impact", label: "My donations", icon: IconWallet }, { href: "/track", label: "Track a donation", icon: IconRoute }, { href: "/badges", label: "Badges", icon: IconMedal }] },
   { tabs: [{ href: "/ledger", label: "Open ledger", icon: IconLedger }, { href: "/verify", label: "Verify a file", icon: IconFileCheck }, { href: "/prices", label: "Price index", icon: IconCart }, { href: "/registry", label: "Registry", icon: IconShield }, { href: "/audit-log", label: "Server log", icon: IconLedger }] },
 ];

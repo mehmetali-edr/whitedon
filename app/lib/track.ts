@@ -13,7 +13,7 @@ import { conn, getState } from "./server";
 import { listEvidence } from "./evidence";
 import { listOrders } from "./orders";
 import { listHandoffs } from "./lastmile";
-import { ELIGIBILITY_NOTE, asnafLong, asnafOf } from "./zakat";
+import { ASNAF, ELIGIBILITY_NOTE, asnafLong, asnafOf } from "./zakat";
 
 export type Step = {
   kind: "donation" | "vault" | "invoice" | "photo" | "approved" | "released" | "vetoed" | "held" | "waiting" | "lastmile" | "delivery";
@@ -145,7 +145,7 @@ export async function track(ref: string): Promise<Track | null> {
           addr: inv.pda,
           tone: "ok",
         });
-      if (inv.status === "paid") steps.push({ kind: "released", title: `${usd(inv.amount)} paid straight to ${supplierName(inv.payee)}`, detail: "The program sent it from the vault to the supplier's wallet, not to the charity.", addr: inv.payee, tone: "ok" });
+      if (inv.status === "paid") steps.push({ kind: "released", title: `${usd(inv.amount)} paid straight to ${supplierName(inv.payee)}`, detail: "The program sent it from the vault to the supplier's wallet, not to the charity." + (inv.asnaf ? ` Tagged for zakat: ${ASNAF[inv.asnaf - 1]?.name} (${ASNAF[inv.asnaf - 1]?.en}), so the campaign's zakat could pay it; untagged invoices may only use the other gifts.` : ""), addr: inv.payee, tone: "ok" });
       if (inv.status === "vetoed")
         steps.push({ kind: "vetoed", title: "Vetoed: the money stays in the vault", who: inv.vetoedBy ? (inv.vetoedBy === c.rules?.independent ? cleanName(reg?.independents.find((x) => x.wallet === inv.vetoedBy)?.name ?? "the independent signer") : signerName(inv.vetoedBy)) : undefined, addr: inv.pda, tone: "bad" });
       for (const p of ev.filter((e) => e.kind === "delivery" && e.stage === "after"))
@@ -163,6 +163,15 @@ export async function track(ref: string): Promise<Track | null> {
           tone: del.condition === "ok" ? "ok" : "warn",
         });
       }
+      for (const r of [...(inv.receipts ?? [])].filter((x) => x.confirmed).sort((a, b) => a.at - b.at))
+        steps.push({
+          kind: "delivery",
+          title: "The recipient confirmed: “I received it”",
+          detail: `${r.byCode ? "With a one-time code from the witness" : "With the recipient's own wallet"}. Only a fingerprint${r.asnaf ? ` and the class of recipient (${ASNAF[r.asnaf - 1]?.name}, ${ASNAF[r.asnaf - 1]?.en})` : ""} are on chain, never a name. ${r.asnaf ? ELIGIBILITY_NOTE : ""}`.trim(),
+          addr: r.pda,
+          at: r.at,
+          tone: "ok",
+        });
       for (const h of handoffs.filter((x) => x.ref === inv.pda)) {
         const got = h.confirmations.reduce((a, x) => a + x.count, 0);
         const bad = h.confirmations.filter((x) => x.condition !== "ok").length;

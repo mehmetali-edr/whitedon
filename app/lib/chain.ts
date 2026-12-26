@@ -107,6 +107,8 @@ type RegBase = { pda: string; wallet: string; verifiedAt: number; active: boolea
 export type IndependentView = RegBase & { name: string; title: string; firm: string; licence: string };
 export type SupplierView = RegBase & { legalName: string; vkn: string; city: string };
 export type WitnessView = RegBase & { title: string; institution: string; city: string };
+/** v8: a recipient's "I received it": only a hash and the asnaf class (1-8) are on chain. */
+export type ReceiptView = { pda: string; invoice: string; asnaf: number; byCode: boolean; confirmed: boolean; issuer: string; at: number };
 export type DeliveryView = { pda: string; invoice: string; witness: string; photo: string; count: number; condition: "ok" | "partial" | "damaged"; at: number };
 export type Registry = { desk: string | null; sandboxDesk: string | null; independents: IndependentView[]; suppliers: SupplierView[]; witnesses: WitnessView[] };
 /** "verified" (by the real desk), "sandbox" (test registrar), "pending" (applied), "revoked". */
@@ -128,6 +130,16 @@ export const deliveryPda = (invoice: PublicKey, witness: PublicKey) =>
 export const ruleAccounts = (campaign: PublicKey, payee?: PublicKey, independent?: PublicKey | string) =>
   [rulesPda(campaign), ...(payee ? [supplierPda(payee)] : []), ...(independent ? [independentPda(new PublicKey(independent))] : [])]
     .map((pubkey) => ({ pubkey, isSigner: false, isWritable: false }));
+/** v8 zakat: the campaign zakat ledger, an invoice asnaf tag, a recipient receipt. */
+export const zakatLedgerPda = (campaign: PublicKey) => PublicKey.findProgramAddressSync([Buffer.from("zakat"), campaign.toBuffer()], PROGRAM_ID)[0];
+export const asnafTagPda = (invoice: PublicKey) => PublicKey.findProgramAddressSync([Buffer.from("asnaf"), invoice.toBuffer()], PROGRAM_ID)[0];
+export const receiptPda = (invoice: PublicKey, proof: Uint8Array) => PublicKey.findProgramAddressSync([Buffer.from("receipt"), invoice.toBuffer(), Buffer.from(proof)], PROGRAM_ID)[0];
+/** What a payout carries for the v8 zakat rule: the invoice asnaf tag (read) and the zakat ledger (written).
+ *  Harmless where they do not exist, and ignored by programs before v8. */
+export const zakatAccounts = (campaign: PublicKey, invoice: PublicKey) => [
+  { pubkey: asnafTagPda(invoice), isSigner: false, isWritable: false },
+  { pubkey: zakatLedgerPda(campaign), isSigner: false, isWritable: true },
+];
 /** What a delivery confirmation carries, so v7 can see that a sandbox witness acts in a test campaign. */
 export const deliveryAccounts = (campaign: PublicKey, independent?: PublicKey | string) =>
   [{ pubkey: campaign, isSigner: false, isWritable: false }, ...ruleAccounts(campaign, undefined, independent)];
@@ -219,6 +231,9 @@ export type InvoiceView = {
   withdrawn?: { at: number; reason: string; tx: string };
   /** v6: delivery confirmations by desk-verified witnesses (on chain). */
   deliveries?: DeliveryView[];
+  /** v8: the asnaf class the charity tagged it with (zakat may pay it), and recipients' receipts. */
+  asnaf?: number;
+  receipts?: ReceiptView[];
 };
 export type AuditNote = {
   score: number; hold: boolean; verdict: string; reasons: string[]; mode: "claude" | "gemini" | "rules"; at: number; tx?: string;

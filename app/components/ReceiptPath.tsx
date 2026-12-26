@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { cleanName, explorer, isUsdc, short, usd, type CampaignView, type ChainState } from "@/lib/chain";
 import { LEAD_ID, metaById } from "@/lib/catalog";
-import { ELIGIBILITY_NOTE, asnafLong, asnafOf } from "@/lib/zakat";
+import { ASNAF, ELIGIBILITY_NOTE, asnafLong, asnafOf } from "@/lib/zakat";
 import { deliveryPhoto, invoiceFile, SAMPLE_PHOTO } from "@/lib/samples";
 import { FingerprintCheck } from "./Fingerprint";
 import { Glyph, type GlyphName } from "./Glyph";
@@ -32,11 +32,14 @@ export function pickReceipt(state: ChainState | null, campaign = LEAD_ID) {
   const del = inv.deliveries![0];
   const wit = reg?.witnesses.find((w) => w.wallet === del.witness);
   const pdf = invoiceFile(inv), photo = deliveryPhoto(del.photo);
+  // v8: the recipient's own "I received it" (wallet or one-time code), with the asnaf class
+  const got = inv.receipts?.find((r) => r.confirmed);
+  const tagged = inv.asnaf ? ASNAF[inv.asnaf - 1] : undefined;
   const steps: Step[] = [
     { icon: "heart", label: zakat ? "Zakat given" : "Given", main: gift ? `${usd(gift.amount)} ${zakat ? "zakat" : "gift"}` : "A gift", sub: gift ? (zakat ? `niyyah recorded on Solana as zakat · test dollars from ${short(gift.donor)}` : `test dollars from ${short(gift.donor)}; a zakat gift is tagged as zakat and takes this same path`) : "held in the campaign vault", href: gift && explorer("address", gift.pda) },
-    { icon: "receipt", label: "Invoice", main: `${usd(inv.amount)} to ${supplier ? cleanName(supplier.legalName) : short(inv.payee)}`, sub: `${inv.description} · file fingerprint ${inv.hash.slice(0, 10)}…`, href: explorer("address", inv.pda), file: pdf ? { href: pdf, label: "Open the invoice", hash: inv.hash } : undefined },
+    { icon: "receipt", label: "Invoice", main: `${usd(inv.amount)} to ${supplier ? cleanName(supplier.legalName) : short(inv.payee)}`, sub: `${inv.description} · file fingerprint ${inv.hash.slice(0, 10)}…${tagged ? ` · tagged for zakat: ${tagged.name}` : ""}`, href: explorer("address", inv.pda), file: pdf ? { href: pdf, label: "Open the invoice", hash: inv.hash } : undefined },
     { icon: "pen", label: "Approved by", main: ind ? cleanName(ind.name) : short(camp.rules.independent), sub: ind ? `${ind.title} · ${short(ind.wallet)}` : "independent signer", href: ind && explorer("address", ind.pda) },
-    { icon: "box", label: "Reached", main: wit ? cleanName(wit.title) : short(del.witness), sub: `${del.count} ${COND[del.condition]} · photo fingerprint ${del.photo.slice(0, 10)}…`, href: explorer("address", del.pda), file: photo ? { href: photo, label: "Open the photo", hash: del.photo, photo: true } : undefined },
+    { icon: "box", label: "Reached", main: wit ? cleanName(wit.title) : short(del.witness), sub: `${del.count} ${COND[del.condition]} · photo fingerprint ${del.photo.slice(0, 10)}…${got ? ` · the recipient confirmed it ${got.byCode ? "with a one-time code" : "with their wallet"}${got.asnaf ? ` (${ASNAF[got.asnaf - 1]?.name})` : ""}` : ""}`, href: explorer("address", del.pda), file: photo ? { href: photo, label: "Open the photo", hash: del.photo, photo: true } : undefined },
   ];
   return { camp, paid: inv.amount, testRole: !!ind?.sandbox, steps, zakat, asnaf, track: gift ? `/track/${gift.pda}` : "/track" };
 }

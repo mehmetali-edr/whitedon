@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useTokenBalance } from "./WalletCard";
+import PeopleBar, { usePeople } from "./People";
+import { ME, personKey } from "@/lib/people";
 import ZakatWallets, { type WalletSum } from "./ZakatWallets";
 
 type Price = { usdPerGram: number; source: "pyth" | "coingecko" | "fallback"; at: number };
@@ -33,7 +35,19 @@ export function useMetals() {
   return prices;
 }
 
+/** The calculator for one person at a time: Me, or someone the donor pays zakat for (lib/people). */
 export default function ZakatCalculator() {
+  const [people] = usePeople();
+  const person = people?.active ?? ME;
+  return (
+    <>
+      <PeopleBar />
+      {people && <Calc key={person} person={person} />}
+    </>
+  );
+}
+
+function Calc({ person }: { person: string }) {
   const { publicKey } = useWallet();
   const { bal } = useTokenBalance();
   const [v, setV] = useState<Assets>(EMPTY);
@@ -45,7 +59,7 @@ export default function ZakatCalculator() {
 
   useEffect(() => {
     try {
-      const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
+      const s = JSON.parse(localStorage.getItem(personKey(KEY, person)) ?? "null");
       if (s?.v) {
         setV({ ...EMPTY, ...s.v });
         setSavedAt(s.at ?? null);
@@ -57,14 +71,14 @@ export default function ZakatCalculator() {
   useEffect(() => {
     if (!loaded) return;
     const at = new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-    localStorage.setItem(KEY, JSON.stringify({ v, basis, at }));
+    localStorage.setItem(personKey(KEY, person), JSON.stringify({ v, basis, at }));
     setSavedAt(at);
   }, [v, basis, loaded]);
 
   const g = prices?.gold.usdPerGram ?? 0;
   const s = prices?.silver.usdPerGram ?? 0;
   // the connected wallet once: not again when its address is in "My wallets", and only while test money counts
-  const onChain = publicKey && bal && wallets.includeTest && !wallets.entries.includes("devnet:" + publicKey.toBase58()) ? bal : 0;
+  const onChain = person === ME && publicKey && bal && wallets.includeTest && !wallets.entries.includes("devnet:" + publicKey.toBase58()) ? bal : 0;
   const rows = [
     { label: "Gold", value: v.goldG * g, note: `${v.goldG} g × ${$(g)}` },
     { label: "Silver", value: v.silverG * s, note: `${v.silverG} g × ${$(s)}` },
@@ -89,7 +103,7 @@ export default function ZakatCalculator() {
       <div className="note" style={{ margin: "0 0 12px" }}>
         <b>An estimate, not a fatwa.</b> No wallet needed. Your list is saved only in this browser. Rules differ between schools (gold or silver nisab, jewellery, debts); ask a qualified scholar about your situation.
       </div>
-      <ZakatWallets onChange={setWallets} />
+      <ZakatWallets onChange={setWallets} person={person} />
       <div className="c-grid">
         <section id="assets" className="card pad grid" style={{ gap: 14, scrollMarginTop: 90 }}>
           <div className="row between">

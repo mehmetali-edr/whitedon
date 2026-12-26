@@ -9,7 +9,8 @@ import { isEvmAddress } from "./evm";
 
 /** mainnet and evm are real money; devnet is Solana test money. */
 export type Net = "mainnet" | "devnet" | "evm";
-export type WalletEntry = { address: string; net: Net; label?: string };
+/** share: only this many dollars of the wallet belong to this person (shared wallets, see lib/people). */
+export type WalletEntry = { address: string; net: Net; label?: string; share?: number };
 
 /** One coin in a wallet, as the server reads and prices it. SOL uses mint "SOL". */
 export type Coin = {
@@ -73,21 +74,24 @@ export function classify(c: Coin): CoinClass {
 /** Key for the donor's per-coin choice: same coin in two wallets is decided once. */
 export const coinKey = (net: Net, mint: string) => net + ":" + mint;
 
-/** Totals: real (mainnet) and test (devnet) apart. `picked` holds coins the donor ticked in. */
-export function walletTotals(reads: WalletRead[], picked: Record<string, boolean>, includeTest: boolean) {
+/** Totals: real (mainnet) and test (devnet) apart. `picked` holds coins the donor ticked in.
+ *  `own` turns a wallet's counted value into the part that belongs to this person (shared wallets). */
+export function walletTotals(reads: WalletRead[], picked: Record<string, boolean>, includeTest: boolean, own?: (r: WalletRead, value: number) => number) {
   let real = 0, test = 0;
   const left: { net: Net; wallet: string; coin: Coin; cls: Exclude<CoinClass, "counted">; usd: number }[] = [];
   for (const r of reads) {
     if (!r.ok || !r.coins) continue;
+    let value = 0;
     for (const coin of r.coins) {
       const cls = classify(coin);
       const usd = coinUsd(coin);
       const on = cls === "counted" ? picked[coinKey(r.net, coin.mint)] !== false : picked[coinKey(r.net, coin.mint)] === true && usd > 0;
       if (cls !== "counted") left.push({ net: r.net, wallet: r.address, coin, cls, usd });
-      if (!on) continue;
-      if (r.net !== "devnet") real += usd;
-      else test += usd;
+      if (on) value += usd;
     }
+    const mine = own ? own(r, value) : value;
+    if (r.net !== "devnet") real += mine;
+    else test += mine;
   }
   real = round2(real);
   test = round2(test);

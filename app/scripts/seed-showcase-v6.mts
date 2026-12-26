@@ -16,7 +16,7 @@ import fs from "node:fs";
 import { BN } from "@anchor-lang/core";
 import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { CHAIN, MINT, campaignPda, configPda, deliveryAccounts, deliveryPda, donationPda, explorer, independentPda, invoicePda, ruleAccounts, rulesPda, supplierPda, toUnits, vaultPda, witnessPda, type InvoiceView } from "../lib/chain";
+import { CHAIN, MINT, asnafTagPda, zakatLedgerPda, campaignPda, configPda, deliveryAccounts, deliveryPda, donationPda, explorer, independentPda, invoicePda, ruleAccounts, rulesPda, supplierPda, toUnits, vaultPda, witnessPda, type InvoiceView } from "../lib/chain";
 import { SHOWCASE_IDS, metaById } from "../lib/catalog";
 import { SUPPLIERS } from "../lib/suppliers";
 import { auditInvoice } from "../lib/auditor";
@@ -126,6 +126,14 @@ async function invoice(id: number, i: Invoice) {
     await run(`invoice ${what} (sha256 of ${i.file}.pdf)`, [
       await programAs(org).methods.submitInvoice([...hash], toUnits(i.qty * i.unit), payee, describe(i), `/samples/${i.file}.pdf`)
         .accounts({ authority: org.publicKey, campaign: c, invoice: pda }).remainingAccounts(ruleAccounts(c, payee, independent.publicKey)).instruction(),
+    ], [org]);
+  }
+  // v8: tag the asnaf class before the payout, so the campaign's zakat may pay it
+  if (i.asnaf && !(await exists(asnafTagPda(pda)))) {
+    const p = programAs(org);
+    await run(`tag ${what} with asnaf ${i.asnaf}`, [
+      ...((await exists(zakatLedgerPda(c))) ? [] : [await p.methods.initZakatLedger().accounts({ payer: org.publicKey, campaign: c, ledger: zakatLedgerPda(c), systemProgram: SystemProgram.programId }).instruction()]),
+      await p.methods.tagAsnaf(i.asnaf).accounts({ authority: org.publicKey, campaign: c, invoice: pda, tag: asnafTagPda(pda), systemProgram: SystemProgram.programId }).instruction(),
     ], [org]);
   }
   if (DRY) return say(`${what}: Auditor, then ${i.end}${i.photo ? `, then delivery confirmed with ${i.photo}` : ""}`);

@@ -7,7 +7,7 @@ import { Connection, PublicKey, SystemProgram, Transaction, type TransactionInst
 import { TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import type { WalletContextState } from "@solana/wallet-adapter-react";
 import {
-  confirmTx, extPda, ruleAccounts, fastPda, getProgram, invoicePda, proposalPda, refundPda, toUnits, vaultPda,
+  confirmTx, extPda, ruleAccounts, zakatAccounts, receiptPda, witnessPda, fastPda, getProgram, invoicePda, proposalPda, refundPda, toUnits, vaultPda,
   type CampaignView, type DonationView, type InvoiceView,
 } from "./chain";
 
@@ -104,7 +104,7 @@ export async function fastPay(conn: Connection, w: W, c: CampaignView, inv: Invo
     await program(conn, me).methods.fastPay().accounts({
       signer: me, campaign: camp, ext: extPda(camp), invoice, fast: fastPda(invoice), mint, vault: vaultPda(camp),
       payeeToken: payeeAta, tokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId,
-    }).remainingAccounts(ruleAccounts(camp, payee, c.rules?.independent)).instruction(),
+    }).remainingAccounts([...ruleAccounts(camp, payee, c.rules?.independent), ...zakatAccounts(camp, invoice)]).instruction(),
   ]);
   fetch("/api/auditor", { method: "POST" }).catch(() => {});
   return sig;
@@ -118,3 +118,38 @@ export async function voidInvoice(conn: Connection, w: W, c: CampaignView, inv: 
 }
 
 export { invoicePda };
+
+// ---------------------------------------------------------------- v8: the recipient's "I received it"
+
+const sha256 = async (b: Uint8Array) => new Uint8Array(await crypto.subtle.digest("SHA-256", b as BufferSource));
+
+/** The recipient confirms with their own wallet: only sha256(wallet) and the asnaf class go on chain. */
+export async function confirmReceipt(conn: Connection, w: W, c: CampaignView, inv: InvoiceView, asnaf: number) {
+  const me = w.publicKey!;
+  const proof = await sha256(me.toBytes());
+  const invoice = new PublicKey(inv.pda);
+  return send(conn, w, [
+    await program(conn, me).methods.confirmReceipt([...proof], asnaf)
+      .accounts({ recipient: me, campaign: new PublicKey(c.pda), invoice, receipt: receiptPda(invoice, proof), systemProgram: SystemProgram.programId }).instruction(),
+  ]);
+}
+
+/** A one-time code a witness hands to a recipient without a wallet: easy to read out, hard to guess. */
+export function newReceiptCode() {
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const r = crypto.getRandomValues(new Uint8Array(8));
+  const s = Array.from(r, (x) => A[x % A.length]).join("");
+  return `WD-${s.slice(0, 4)}-${s.slice(4)}`;
+}
+
+/** A desk-verified witness stores only sha256(code) and the asnaf class; the code is shown once. */
+export async function issueReceiptCode(conn: Connection, w: W, c: CampaignView, inv: InvoiceView, asnaf: number, code: string) {
+  const me = w.publicKey!;
+  const proof = await sha256(new TextEncoder().encode(code));
+  const invoice = new PublicKey(inv.pda), camp = new PublicKey(c.pda);
+  return send(conn, w, [
+    await program(conn, me).methods.issueReceiptCode([...proof], asnaf)
+      .accounts({ witness: me, witnessReg: witnessPda(me), campaign: camp, invoice, receipt: receiptPda(invoice, proof), systemProgram: SystemProgram.programId })
+      .remainingAccounts(ruleAccounts(camp, undefined, c.rules?.independent)).instruction(),
+  ]);
+}
