@@ -21,6 +21,9 @@ export function vkn(nine: string) {
   return nine + String((10 - (sum % 10)) % 10);
 }
 
+/** The desk key, shared with the v8 tests (which run on the same validator). */
+export const V6_DESK: Keypair = ((globalThis as any).__wdDesk ??= Keypair.generate());
+
 describe("whitedon v6 (new rules)", () => {
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
@@ -29,7 +32,7 @@ describe("whitedon v6 (new rules)", () => {
   const payer = (provider.wallet as any).payer;
   const pid = program.programId as PublicKey;
 
-  const desk = Keypair.generate();
+  const desk = V6_DESK;
   const sandboxDesk = Keypair.generate();
   const s0 = Keypair.generate(), s1 = Keypair.generate();
   const indep = Keypair.generate(), indep2 = Keypair.generate();

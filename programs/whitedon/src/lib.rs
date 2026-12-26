@@ -217,6 +217,8 @@ pub mod whitedon {
             require!(inv.approvals & (1u8 << i) != 0, WdError::IndependentMustApprove);
             require_supplier(&inv.payee, &ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)?;
         }
+        // v8: zakat only pays invoices tagged with an asnaf class.
+        zakat_rule(c, &c.key(), &inv.key(), inv.amount, ctx.remaining_accounts, ctx.program_id)?;
 
         let id_bytes = c.id.to_le_bytes();
         let seeds: &[&[u8]] = &[b"campaign", id_bytes.as_ref(), &[c.bump]];
@@ -432,6 +434,7 @@ pub mod whitedon {
             e.fast_spent_today = after;
         }
         let c = &ctx.accounts.campaign;
+        zakat_rule(c, &c.key(), &ctx.accounts.invoice.key(), amount, ctx.remaining_accounts, ctx.program_id)?;
         let id_bytes = c.id.to_le_bytes();
         let seeds: &[&[u8]] = &[b"campaign", id_bytes.as_ref(), &[c.bump]];
         token_interface::transfer_checked(
@@ -634,6 +637,79 @@ pub mod whitedon {
         b.bump = ctx.bumps.badge;
         Ok(())
     }
+
+    // ------------------------------------------------------------ v8: zakat sub-vault and recipient receipts
+
+    /// Creates the campaign's zakat ledger, which records how much of its zakat has been spent.
+    /// Anyone may pay for it. Needed before an asnaf-tagged invoice of a campaign holding zakat is paid.
+    pub fn init_zakat_ledger(ctx: Context<InitZakatLedger>) -> Result<()> {
+        require!(zakat_eligible(ctx.accounts.campaign.category), WdError::ZakatNotEligible);
+        let l = &mut ctx.accounts.ledger;
+        l.campaign = ctx.accounts.campaign.key();
+        l.zakat_spent = 0;
+        l.bump = ctx.bumps.ledger;
+        Ok(())
+    }
+
+    /// The charity tags a pending invoice with the class of zakat recipients (asnaf, 1-8) it serves.
+    /// Only a tagged invoice may be paid with zakat; an untagged one is paid from the other gifts only.
+    pub fn tag_asnaf(ctx: Context<TagAsnaf>, asnaf: u8) -> Result<()> {
+        require!(zakat_eligible(ctx.accounts.campaign.category), WdError::ZakatNotEligible);
+        require!((ASNAF_MIN..=ASNAF_MAX).contains(&asnaf), WdError::BadAsnaf);
+        require!(ctx.accounts.invoice.status == InvoiceStatus::Pending, WdError::NotPending);
+        let t = &mut ctx.accounts.tag;
+        t.invoice = ctx.accounts.invoice.key();
+        t.asnaf = asnaf;
+        t.bump = ctx.bumps.tag;
+        Ok(())
+    }
+
+    /// The recipient confirms "I received it" with their own wallet. Only sha256(wallet) and the
+    /// asnaf class are stored. One receipt per recipient and invoice.
+    pub fn confirm_receipt(ctx: Context<ConfirmReceipt>, proof: [u8; 32], asnaf: u8) -> Result<()> {
+        require!(proof == sha256(ctx.accounts.recipient.key().as_ref()), WdError::BadProof);
+        check_receipt(&ctx.accounts.campaign, &ctx.accounts.invoice, asnaf)?;
+        let r = &mut ctx.accounts.receipt;
+        r.invoice = ctx.accounts.invoice.key();
+        r.proof = proof;
+        r.asnaf = asnaf;
+        r.by_code = false;
+        r.confirmed = true;
+        r.issuer = ctx.accounts.recipient.key();
+        r.at = Clock::get()?.unix_timestamp;
+        r.bump = ctx.bumps.receipt;
+        Ok(())
+    }
+
+    /// A recipient without a wallet: a desk-verified witness issues a one-time code and stores only
+    /// sha256(code). The recipient later redeems the code (anyone may send it for them).
+    pub fn issue_receipt_code(ctx: Context<IssueReceiptCode>, proof: [u8; 32], asnaf: u8) -> Result<()> {
+        require!(ctx.accounts.witness_reg.active, WdError::WitnessNotVerified);
+        if ctx.accounts.witness_reg.sandbox {
+            require!(test_campaign(&ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id), WdError::SandboxEntry);
+        }
+        check_receipt(&ctx.accounts.campaign, &ctx.accounts.invoice, asnaf)?;
+        let r = &mut ctx.accounts.receipt;
+        r.invoice = ctx.accounts.invoice.key();
+        r.proof = proof;
+        r.asnaf = asnaf;
+        r.by_code = true;
+        r.confirmed = false;
+        r.issuer = ctx.accounts.witness.key();
+        r.at = Clock::get()?.unix_timestamp;
+        r.bump = ctx.bumps.receipt;
+        Ok(())
+    }
+
+    /// The recipient's code, shown once: its sha256 must match the receipt. Then it counts as received.
+    pub fn redeem_receipt_code(ctx: Context<RedeemReceiptCode>, code: Vec<u8>) -> Result<()> {
+        let r = &mut ctx.accounts.receipt;
+        require!(r.by_code && !r.confirmed, WdError::BadProof);
+        require!(code.len() >= 6 && code.len() <= 64 && sha256(&code) == r.proof, WdError::BadProof);
+        r.confirmed = true;
+        r.at = Clock::get()?.unix_timestamp;
+        Ok(())
+    }
 }
 
 pub const KIND_ZAKAT: u8 = 1;
@@ -643,6 +719,59 @@ pub const KIND_MAX: u8 = 5;
 /// Categories that may receive zakat: 0 disaster relief, 5 scholarships.
 pub fn zakat_eligible(category: u8) -> bool {
     category == 0 || category == 5
+}
+
+/// The eight classes of zakat recipients (asnaf), numbered 1-8: fuqara, masakin, amilin, muallafa,
+/// riqab, gharimin, fi sabilillah, ibn as-sabil. 0 means none.
+pub const ASNAF_MIN: u8 = 1;
+pub const ASNAF_MAX: u8 = 8;
+
+pub fn sha256(data: &[u8]) -> [u8; 32] {
+    solana_sha256_hasher::hash(data).to_bytes()
+}
+
+/// v8 zakat sub-vault. A campaign's zakat may only pay invoices tagged with an asnaf class.
+/// An untagged invoice is paid from the other gifts only: (raised - zakat_raised) - (spent - zakat_spent).
+/// A tagged invoice spends zakat first and records it in the zakat ledger, which must then ride along
+/// as a writable remaining account. Leaving the ledger out of an untagged payment counts every past
+/// payout as non-zakat money, which can only make the rule stricter.
+fn zakat_rule(c: &Campaign, campaign: &Pubkey, invoice: &Pubkey, amount: u64, rem: &[AccountInfo], program_id: &Pubkey) -> Result<()> {
+    if c.zakat_raised == 0 {
+        return Ok(());
+    }
+    let (lkey, _) = Pubkey::find_program_address(&[b"zakat", campaign.as_ref()], program_id);
+    let (tkey, _) = Pubkey::find_program_address(&[b"asnaf", invoice.as_ref()], program_id);
+    let tagged = find_account::<AsnafTag>(rem, &tkey, program_id).is_some_and(|t| t.invoice == *invoice && (ASNAF_MIN..=ASNAF_MAX).contains(&t.asnaf));
+    let ledger_acc = rem.iter().find(|a| a.key == &lkey && a.owner == program_id);
+    let ledger: Option<ZakatLedger> = find_account(rem, &lkey, program_id);
+    let zakat_spent = ledger.as_ref().map(|l| l.zakat_spent).unwrap_or(0);
+    let zakat_left = c.zakat_raised.saturating_sub(zakat_spent);
+    let other_left = c.raised.saturating_sub(c.zakat_raised).saturating_sub(c.spent.saturating_sub(zakat_spent));
+    if !tagged {
+        require!(other_left >= amount, WdError::ZakatNeedsAsnaf);
+        return Ok(());
+    }
+    let (acc, mut l) = match (ledger_acc, ledger) {
+        (Some(a), Some(l)) if a.is_writable && l.campaign == *campaign => (a, l),
+        _ => return err!(WdError::ZakatLedgerMissing),
+    };
+    let from_zakat = amount.min(zakat_left);
+    require!(amount - from_zakat <= other_left, WdError::InsufficientFunds);
+    l.zakat_spent = l.zakat_spent.checked_add(from_zakat).ok_or(WdError::Overflow)?;
+    let mut data = acc.try_borrow_mut_data()?;
+    l.try_serialize(&mut &mut data[..])?;
+    Ok(())
+}
+
+/// A receipt is for a paid invoice of a campaign. Zakat campaigns name an asnaf class (1-8); others use 0.
+fn check_receipt(c: &Campaign, inv: &Invoice, asnaf: u8) -> Result<()> {
+    require!(inv.status == InvoiceStatus::Paid, WdError::NotPending);
+    if zakat_eligible(c.category) {
+        require!((ASNAF_MIN..=ASNAF_MAX).contains(&asnaf), WdError::BadAsnaf);
+    } else {
+        require!(asnaf == 0, WdError::BadAsnaf);
+    }
+    Ok(())
 }
 
 fn signer_index(c: &Campaign, key: &Pubkey) -> Result<usize> {
@@ -1408,6 +1537,99 @@ pub struct ConfirmDelivery<'info> {
     pub system_program: Program<'info, System>,
 }
 
+// ---------------------------------------------------------------- v8 accounts
+
+#[account]
+#[derive(InitSpace)]
+pub struct ZakatLedger {
+    pub campaign: Pubkey,
+    /// Part of the campaign's zakat already paid out, to asnaf-tagged invoices only.
+    pub zakat_spent: u64,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct AsnafTag {
+    pub invoice: Pubkey,
+    /// 1 fuqara, 2 masakin, 3 amilin, 4 muallafa, 5 riqab, 6 gharimin, 7 fi sabilillah, 8 ibn as-sabil.
+    pub asnaf: u8,
+    pub bump: u8,
+}
+
+/// "I received it": only a hash (of the recipient's wallet, or of a one-time code) and the asnaf class.
+#[account]
+#[derive(InitSpace)]
+pub struct Receipt {
+    pub invoice: Pubkey,
+    pub proof: [u8; 32],
+    pub asnaf: u8,
+    pub by_code: bool,
+    pub confirmed: bool,
+    /// The recipient's wallet (by wallet) or the witness who issued the code.
+    pub issuer: Pubkey,
+    pub at: i64,
+    pub bump: u8,
+}
+
+#[derive(Accounts)]
+pub struct InitZakatLedger<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    pub campaign: Account<'info, Campaign>,
+    #[account(init, payer = payer, space = 8 + ZakatLedger::INIT_SPACE, seeds = [b"zakat", campaign.key().as_ref()], bump)]
+    pub ledger: Account<'info, ZakatLedger>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct TagAsnaf<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    #[account(has_one = authority)]
+    pub campaign: Account<'info, Campaign>,
+    #[account(has_one = campaign)]
+    pub invoice: Account<'info, Invoice>,
+    #[account(init, payer = authority, space = 8 + AsnafTag::INIT_SPACE, seeds = [b"asnaf", invoice.key().as_ref()], bump)]
+    pub tag: Account<'info, AsnafTag>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(proof: [u8; 32])]
+pub struct ConfirmReceipt<'info> {
+    #[account(mut)]
+    pub recipient: Signer<'info>,
+    pub campaign: Account<'info, Campaign>,
+    #[account(has_one = campaign)]
+    pub invoice: Account<'info, Invoice>,
+    #[account(init, payer = recipient, space = 8 + Receipt::INIT_SPACE, seeds = [b"receipt", invoice.key().as_ref(), proof.as_ref()], bump)]
+    pub receipt: Account<'info, Receipt>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(proof: [u8; 32])]
+pub struct IssueReceiptCode<'info> {
+    #[account(mut)]
+    pub witness: Signer<'info>,
+    #[account(seeds = [b"witness", witness.key().as_ref()], bump = witness_reg.bump)]
+    pub witness_reg: Account<'info, Witness>,
+    pub campaign: Account<'info, Campaign>,
+    #[account(has_one = campaign)]
+    pub invoice: Account<'info, Invoice>,
+    #[account(init, payer = witness, space = 8 + Receipt::INIT_SPACE, seeds = [b"receipt", invoice.key().as_ref(), proof.as_ref()], bump)]
+    pub receipt: Account<'info, Receipt>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct RedeemReceiptCode<'info> {
+    pub payer: Signer<'info>,
+    #[account(mut, seeds = [b"receipt", receipt.invoice.as_ref(), receipt.proof.as_ref()], bump = receipt.bump)]
+    pub receipt: Account<'info, Receipt>,
+}
+
 #[error_code]
 pub enum WdError {
     #[msg("Category must be 0-5")]
@@ -1476,4 +1698,12 @@ pub enum WdError {
     AlreadyVerified,
     #[msg("A sandbox test entry cannot be used in a real campaign")]
     SandboxEntry,
+    #[msg("Zakat can only pay an invoice tagged with a class of zakat recipients (asnaf)")]
+    ZakatNeedsAsnaf,
+    #[msg("Paying an asnaf-tagged invoice needs the campaign's zakat ledger")]
+    ZakatLedgerMissing,
+    #[msg("Asnaf class must be 1-8 for a zakat campaign and 0 otherwise")]
+    BadAsnaf,
+    #[msg("The receipt proof does not match")]
+    BadProof,
 }
