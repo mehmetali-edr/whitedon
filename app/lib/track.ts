@@ -13,6 +13,7 @@ import { conn, getState } from "./server";
 import { listEvidence } from "./evidence";
 import { listOrders } from "./orders";
 import { listHandoffs } from "./lastmile";
+import { ELIGIBILITY_NOTE, asnafLong, asnafOf } from "./zakat";
 
 export type Step = {
   kind: "donation" | "vault" | "invoice" | "photo" | "approved" | "released" | "vetoed" | "held" | "waiting" | "lastmile" | "delivery";
@@ -92,7 +93,7 @@ export async function track(ref: string): Promise<Track | null> {
     if (!c) continue;
     const kind = KIND_LABEL[d.kindId]?.en ?? "Gift";
     const steps: Step[] = [
-      { kind: "donation", title: `${kind} of ${usd(d.amount)} donated`, who: d.donor, tx: sig, addr: sig ? undefined : d.pda, at: d.time, tone: "ok" },
+      { kind: "donation", title: `${kind} of ${usd(d.amount)} donated`, detail: d.kindId === 1 && meta && asnafOf(meta).length ? `Zakat, with the niyyah recorded on chain. Asnaf: ${asnafLong(asnafOf(meta))}. ${ELIGIBILITY_NOTE}` : undefined, who: d.donor, tx: sig, addr: sig ? undefined : d.pda, at: d.time, tone: "ok" },
       {
         kind: "vault",
         title: "Held in the campaign vault on Solana",

@@ -20,6 +20,7 @@ import { OrgBadge, useCanGive } from "@/components/OrgBadge";
 import { InkindSection } from "@/components/Inkind";
 import { Deliveries, IndependentPanel, PayeeLabel, RulesBadge } from "@/components/Rules";
 import { CatGlyph, Glyph } from "@/components/Glyph";
+import { FundTag } from "@/components/Bits";
 
 const PRESETS = [10, 25, 50, 100];
 
@@ -49,6 +50,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
             {old && <span className="chip warn">Archive: old rules</span>}
             {meta.urgent && <span className="chip urgent">Urgent</span>}
             <span className="chip"><CatGlyph k={CATEGORIES[meta.category].key} /> {CATEGORIES[meta.category].label}</span>
+            <FundTag meta={meta} inline />
             <span className="chip">{meta.location}</span>
             {c && <RulesBadge c={c} />}
           </div>

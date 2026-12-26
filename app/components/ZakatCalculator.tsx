@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useTokenBalance } from "./WalletCard";
+import ZakatWallets, { type WalletSum } from "./ZakatWallets";
 
 type Price = { usdPerGram: number; source: "pyth" | "coingecko" | "fallback"; at: number };
 type Assets = { goldG: number; silverG: number; cash: number; invest: number; business: number; owed: number; debts: number };
@@ -40,6 +41,7 @@ export default function ZakatCalculator() {
   const [basis, setBasis] = useState<"gold" | "silver">("gold");
   const prices = useMetals();
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [wallets, setWallets] = useState<WalletSum>({ real: 0, test: 0, counted: 0, includeTest: true });
 
   useEffect(() => {
     try {
@@ -69,7 +71,9 @@ export default function ZakatCalculator() {
     { label: "Investments and crypto", value: v.invest },
     { label: "Business stock", value: v.business },
     { label: "Money owed to you", value: v.owed },
-    ...(onChain ? [{ label: "Solana wallet: test dollars (tUSD)", value: onChain }] : []),
+    ...(onChain ? [{ label: "Connected wallet: test dollars (tUSD)", value: onChain }] : []),
+    ...(wallets.real ? [{ label: "My wallets on mainnet (real)", value: wallets.real }] : []),
+    ...(wallets.test && wallets.includeTest ? [{ label: "My wallets on devnet (test money)", value: wallets.test }] : []),
   ];
   const assets = rows.reduce((t, r) => t + r.value, 0);
   const net = Math.max(0, assets - v.debts);
@@ -77,6 +81,7 @@ export default function ZakatCalculator() {
   const above = nisab > 0 && net >= nisab;
   const due = above ? Math.floor(net * 0.025 * 100) / 100 : 0;
   const outside = Math.max(0, Math.round(assets - onChain));
+  const testPart = onChain + (wallets.includeTest ? wallets.test : 0);
 
   return (
     <>
@@ -101,6 +106,7 @@ export default function ZakatCalculator() {
             <input className="input" style={{ maxWidth: 160 }} type="number" min={0} step={100} value={v.debts} onChange={(e) => setV({ ...v, debts: Math.max(0, Number(e.target.value)) })} />
           </label>
           <div className="note">{onChain ? `Your connected wallet is included: ${$(onChain)} test dollars on Solana devnet.` : "Connect a wallet (top right) to add its test dollars on Solana automatically."}</div>
+          <ZakatWallets onChange={setWallets} />
           <div className="row wrap" style={{ gap: 8 }}>
             <button className="btn ghost sm" onClick={() => setV(EMPTY)}>Clear my list</button>
             <button className="btn ghost sm" onClick={() => setV({ goldG: 40, silverG: 0, cash: 9000, invest: 2500, business: 0, owed: 0, debts: 1000 })}>Try an example</button>
@@ -125,7 +131,8 @@ export default function ZakatCalculator() {
             </div>
             <div className="card pad" style={{ boxShadow: "none", background: "color-mix(in srgb, var(--brand) 8%, var(--surface))" }}>
               <div style={{ fontSize: 30, fontWeight: 800, color: above ? "var(--brand)" : "var(--muted)" }}>{$(due)}</div>
-              <div className="note">{above ? "Zakat due: 2.5% of net wealth, once a lunar year (hawl) has passed above nisab." : "Below nisab, so no zakat is due. You can still give sadaqah to any campaign."}</div>
+              <div className="note">{above ? "Estimated zakat due: 2.5% of net wealth, once a lunar year (hawl) has passed above nisab." : "Below nisab, so no zakat is due. You can still give sadaqah to any campaign."}</div>
+              {testPart > 0 && <div className="note" style={{ marginTop: 6 }}>Includes {$(testPart)} of test money on Solana devnet, counted for the demo only.</div>}
             </div>
             <table className="table" style={{ fontSize: 13 }}>
               <tbody>

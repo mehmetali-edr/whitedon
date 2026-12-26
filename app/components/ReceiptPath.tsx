@@ -4,7 +4,8 @@
 // photo are files this site hosts, and the visitor can hash them and compare with Solana.
 import Link from "next/link";
 import { cleanName, explorer, isUsdc, short, usd, type CampaignView, type ChainState } from "@/lib/chain";
-import { LEAD_ID } from "@/lib/catalog";
+import { LEAD_ID, metaById } from "@/lib/catalog";
+import { ELIGIBILITY_NOTE, asnafLong, asnafOf } from "@/lib/zakat";
 import { deliveryPhoto, invoiceFile, SAMPLE_PHOTO } from "@/lib/samples";
 import { FingerprintCheck } from "./Fingerprint";
 import { Glyph, type GlyphName } from "./Glyph";
@@ -20,19 +21,24 @@ export function pickReceipt(state: ChainState | null, campaign = LEAD_ID) {
   if (!inv) return null;
   const reg = state.registry;
   // the last gift before the invoice: its trail runs straight into this payment
-  const gift = state.donations.filter((d) => d.campaign === campaign && d.time <= inv.time).sort((a, b) => b.time - a.time)[0];
+  // a zakat gift if there is one (kind 1 on chain), otherwise the last gift
+  const before = state.donations.filter((d) => d.campaign === campaign && d.time <= inv.time).sort((a, b) => b.time - a.time);
+  const gift = before.find((d) => d.kindId === 1) ?? before[0];
+  const zakat = gift?.kindId === 1;
+  const meta = metaById(campaign);
+  const asnaf = meta ? asnafOf(meta) : [];
   const supplier = reg?.suppliers.find((s) => s.wallet === inv.payee);
   const ind = reg?.independents.find((x) => x.wallet === camp.rules!.independent);
   const del = inv.deliveries![0];
   const wit = reg?.witnesses.find((w) => w.wallet === del.witness);
   const pdf = invoiceFile(inv), photo = deliveryPhoto(del.photo);
   const steps: Step[] = [
-    { icon: "heart", label: "Gift", main: gift ? `${usd(gift.amount)} donated` : "A donation", sub: gift ? `test dollars from ${short(gift.donor)}, held in the campaign vault` : "held in the campaign vault", href: gift && explorer("address", gift.pda) },
+    { icon: "heart", label: zakat ? "Zakat given" : "Given", main: gift ? `${usd(gift.amount)} ${zakat ? "zakat" : "gift"}` : "A gift", sub: gift ? (zakat ? `niyyah recorded on Solana as zakat · test dollars from ${short(gift.donor)}` : `test dollars from ${short(gift.donor)}; a zakat gift is tagged as zakat and takes this same path`) : "held in the campaign vault", href: gift && explorer("address", gift.pda) },
     { icon: "receipt", label: "Invoice", main: `${usd(inv.amount)} to ${supplier ? cleanName(supplier.legalName) : short(inv.payee)}`, sub: `${inv.description} · file fingerprint ${inv.hash.slice(0, 10)}…`, href: explorer("address", inv.pda), file: pdf ? { href: pdf, label: "Open the invoice", hash: inv.hash } : undefined },
     { icon: "pen", label: "Approved by", main: ind ? cleanName(ind.name) : short(camp.rules.independent), sub: ind ? `${ind.title} · ${short(ind.wallet)}` : "independent signer", href: ind && explorer("address", ind.pda) },
-    { icon: "box", label: "Received by", main: wit ? cleanName(wit.title) : short(del.witness), sub: `${del.count} ${COND[del.condition]} · photo fingerprint ${del.photo.slice(0, 10)}…`, href: explorer("address", del.pda), file: photo ? { href: photo, label: "Open the photo", hash: del.photo, photo: true } : undefined },
+    { icon: "box", label: "Reached", main: wit ? cleanName(wit.title) : short(del.witness), sub: `${del.count} ${COND[del.condition]} · photo fingerprint ${del.photo.slice(0, 10)}…`, href: explorer("address", del.pda), file: photo ? { href: photo, label: "Open the photo", hash: del.photo, photo: true } : undefined },
   ];
-  return { camp, paid: inv.amount, testRole: !!ind?.sandbox, steps, track: gift ? `/track/${gift.pda}` : "/track" };
+  return { camp, paid: inv.amount, testRole: !!ind?.sandbox, steps, zakat, asnaf, track: gift ? `/track/${gift.pda}` : "/track" };
 }
 
 /** Why the gift and the invoice differ: gifts are pooled. Every number comes from the campaign on chain. */
@@ -65,7 +71,7 @@ export default function ReceiptPath({ state }: { state: ChainState | null }) {
   return (
     <section className="card pad receipt-path" aria-label="One gift, with its receipts">
       <div className="row between wrap" style={{ gap: 8 }}>
-        <h2 style={{ fontSize: 20 }}>One gift, with its receipts</h2>
+        <h2 style={{ fontSize: 20 }}>{r?.zakat ? "One zakat, with its receipts" : "One gift, with its receipts"}</h2>
         <span className="chip">Sample run on Solana devnet · test roles</span>
       </div>
       {!r && <div className="note">{state ? "The sample run could not be read from Solana right now." : "Reading Solana…"}</div>}
@@ -91,6 +97,7 @@ export default function ReceiptPath({ state }: { state: ChainState | null }) {
           ))}
         </ol>
       )}
+      {r && r.asnaf.length > 0 && <p className="rp-asnaf"><span className="fund-tag zakat">Asnaf</span> {asnafLong(r.asnaf)}. <span className="note">{ELIGIBILITY_NOTE}</span></p>}
       {r && <PoolLine c={r.camp} paid={r.paid} />}
       {r && <WhoSigns c={r.camp} testRole={r.testRole} />}
       <div className="row wrap" style={{ gap: 10 }}>

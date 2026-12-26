@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { CATEGORIES, CINE_PHOTO, LEAD_ID, SHOWCASE_IDS, metaById, type CampaignMeta } from "@/lib/catalog";
+import { useMemo } from "react";
+import { CINE_PHOTO, LEAD_ID, SHOWCASE_IDS, metaById, type CampaignMeta } from "@/lib/catalog";
 import { publicTotals } from "@/lib/publicTotals";
 import { usd, short } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
@@ -10,7 +10,7 @@ import WalletCard from "@/components/WalletCard";
 import { ActivityFeed, CountUp, LiveTicker, money } from "@/components/Motion";
 import DisasterAlerts from "@/components/DisasterAlerts";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { CatGlyph } from "@/components/Glyph";
+import { ELIGIBILITY_NOTE, zakatEligible } from "@/lib/zakat";
 import ReceiptPath from "@/components/ReceiptPath";
 
 /** The home page shows the six sample campaigns only: no demo replays, sandbox runs or archive. */
@@ -20,11 +20,12 @@ const LEAD = metaById(LEAD_ID)!;
 export default function Home() {
   const { state, error } = useChain();
   const { publicKey } = useWallet();
-  const [cat, setCat] = useState<number | null>(null);
   const byId = useMemo(() => new Map(state?.campaigns.map((c) => [c.id, c]) ?? []), [state]);
 
   const totals = useMemo(() => publicTotals(state), [state]);
-  const list = SHOW.filter((m) => cat === null || m.category === cat).sort((a, b) => Number(b.urgent) - Number(a.urgent));
+  const byUrgent = (a: CampaignMeta, b: CampaignMeta) => Number(b.urgent) - Number(a.urgent);
+  const zakatList = SHOW.filter((m) => zakatEligible(m.category)).sort(byUrgent);
+  const sadaqahList = SHOW.filter((m) => !zakatEligible(m.category)).sort(byUrgent);
   const featured = [LEAD, ...SHOW.filter((m) => m.id !== LEAD.id).slice(0, 2)];
   const lastAudit = totals.invoices.filter((i) => i.note).sort((a, b) => (b.note!.at - a.note!.at))[0];
 
@@ -46,9 +47,9 @@ export default function Home() {
         </Link>
         <div className="cine-copy">
           <h1>Trust, <em>with receipts.</em></h1>
-          <p>See the invoice, who approved it and who received the goods.</p>
+          <p>See who your zakat reached, and the proof.</p>
           <div className="row wrap" style={{ gap: 14 }}>
-            <Link href={`/campaign/${LEAD.slug}`} className="btn gold"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden><path d="M12 20.5s-7.5-4.6-9.2-9.6C1.6 7.3 4 4 7.4 4c2 0 3.5 1.1 4.6 2.7C13.1 5.1 14.6 4 16.6 4 20 4 22.4 7.3 21.2 10.9 19.5 15.9 12 20.5 12 20.5Z" /></svg> Donate now</Link>
+            <Link href="/zakat/calculator" className="btn gold"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h4" /></svg> Calculate my zakat</Link>
             <Link href="/sandbox#cheat" className="btn outline"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z" /></svg> Try to cheat it</Link>
           </div>
           <div className="cine-stats">
@@ -108,17 +109,20 @@ export default function Home() {
           <h2>All sample <em>campaigns</em></h2>
           <p className="note" style={{ margin: "4px 0 0" }}>Made-up causes, places and organizations, run with test dollars. <Link className="x" href="/archive">Archive: first version, old rules</Link></p>
         </div>
-        <div className="filter">
-          <button className={cat === null ? "on" : ""} onClick={() => setCat(null)}>All</button>
-          {CATEGORIES.map((c, i) => (
-            <button key={c.key} className={cat === i ? "on" : ""} onClick={() => setCat(i)}>
-              <CatGlyph k={c.key} /> {c.label}
-            </button>
-          ))}
-        </div>
+      </div>
+      <div className="fund-head">
+        <h3>Zakat</h3>
+        <p className="note">The program on Solana accepts zakat only for these causes, and each one names its class of recipients (asnaf). {ELIGIBILITY_NOTE} <Link className="x" href="/zakat#asnaf">The eight asnaf</Link></p>
       </div>
       <div className="cards">
-        {list.map((m) => <CampaignCard key={m.id} meta={m} c={byId.get(m.id)} />)}
+        {zakatList.map((m) => <CampaignCard key={m.id} meta={m} c={byId.get(m.id)} />)}
+      </div>
+      <div className="fund-head">
+        <h3>Sadaqah</h3>
+        <p className="note">Voluntary giving. Most scholars do not count mosque building, animals or tree planting as zakat, so the program refuses zakat here.</p>
+      </div>
+      <div className="cards">
+        {sadaqahList.map((m) => <CampaignCard key={m.id} meta={m} c={byId.get(m.id)} />)}
       </div>
 
       <section className="trace" id="trace" style={{ marginTop: 40 }}>

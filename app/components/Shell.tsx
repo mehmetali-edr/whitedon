@@ -23,7 +23,7 @@ type Item = { href: string; label: string; icon: (p: { size?: number }) => React
 const MAIN: Item[] = [
   { href: "/", label: "Home", icon: IconHome, tab: "Home" },
   { href: "/#campaigns", label: "Campaigns", icon: IconHeart, match: ["/campaign", "/give"] },
-  { href: "/faith", label: "Faith & zakat", icon: IconMoonStar, match: ["/faith", "/zakat"], tab: "Faith" },
+  { href: "/zakat", label: "Zakat", icon: IconMoonStar, match: ["/zakat", "/faith"], tab: "Zakat" },
   { href: "/goods", label: "Give goods", icon: IconBox, match: ["/goods"] },
   { href: "/impact", label: "My giving", icon: IconWallet, match: ["/impact", "/track", "/badges"], tab: "Mine" },
   { href: "/ledger", label: "Transparency", icon: IconLedger, match: ["/ledger", "/verify", "/prices", "/registry", "/audit-log"], tab: "Ledger" },
@@ -42,7 +42,7 @@ const PRO: Item[] = [
 ];
 /** Tab strips shown above pages that share a sidebar entry. */
 const SECTIONS: { tabs: { href: string; label: string; icon: Item["icon"] }[] }[] = [
-  { tabs: [{ href: "/faith", label: "Faith-based giving", icon: IconMoonStar }, { href: "/zakat/calculator", label: "Zakat calculator", icon: IconCalc }, { href: "/zakat/wallet", label: "Zakat wallet", icon: IconWallet }] },
+  { tabs: [{ href: "/zakat", label: "Zakat", icon: IconMoonStar }, { href: "/zakat/calculator", label: "Zakat calculator", icon: IconCalc }, { href: "/zakat/wallet", label: "Zakat wallet", icon: IconWallet }] },
   { tabs: [{ href: "/impact", label: "My donations", icon: IconWallet }, { href: "/track", label: "Track a donation", icon: IconRoute }, { href: "/badges", label: "Badges", icon: IconMedal }] },
   { tabs: [{ href: "/ledger", label: "Open ledger", icon: IconLedger }, { href: "/verify", label: "Verify a file", icon: IconFileCheck }, { href: "/prices", label: "Price index", icon: IconCart }, { href: "/registry", label: "Registry", icon: IconShield }, { href: "/audit-log", label: "Server log", icon: IconLedger }] },
 ];
@@ -71,7 +71,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (inPro) setProOpen(true);
   }, [inPro]);
-  const section = SECTIONS.find((s) => s.tabs.some((t) => under(path, t.href)) || (s.tabs[0].href === "/faith" && path === "/zakat"));
+  const section = SECTIONS.find((s) => s.tabs.some((t) => under(path, t.href)) || (s.tabs[0].href === "/zakat" && path === "/faith"));
 
   return (
     <div className="shell">
@@ -128,7 +128,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         {section && (
           <nav className="section-tabs" aria-label="Section">
             {section.tabs.map((t) => (
-              <Link key={t.href} href={t.href} className={under(path, t.href) || (t.href === "/faith" && path === "/zakat") ? "on" : ""}>
+              <Link key={t.href} href={t.href} className={(t.href === "/zakat" ? path === "/zakat" : under(path, t.href)) ? "on" : ""}>
                 <t.icon size={16} /> {t.label}
               </Link>
             ))}
