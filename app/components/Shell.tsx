@@ -80,9 +80,6 @@ export default function Shell({ children }: { children: ReactNode }) {
         <Link href="/" className="brand">
           <span className="brand-mark"><LogoMark size={34} /></span> WhiteDon
         </Link>
-        <Link href="/try" className={`try-cta ${path === "/try" ? "on" : ""}`}>
-          <IconPlay /> Try it in 60 seconds
-        </Link>
         <nav className="nav">
           {MAIN.map((it) => (
             <Link key={it.href} href={it.href} className={isOn(path, it) ? "on" : ""}>
