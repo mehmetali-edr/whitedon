@@ -153,7 +153,8 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   // The connected wallet pays (test dollars on devnet). It counts toward nisab once: not again when
   // its address is also in "My wallets", and only while test money is counted (or in demo mode).
   const connectedListed = !!publicKey && wallets.entries.includes("devnet:" + publicKey.toBase58());
-  const includeTest = wallets.includeTest || demo;
+  // demo mode counts labelled demo wealth, not the test dollars that pay it (so a top-up does not move the figure)
+  const includeTest = wallets.includeTest || (demo && !demoTrack);
   // Someone else's zakat: their money is in their own wallets (step 1), not in the payer's.
   const connectedPart = !forOther && !connectedListed ? bal ?? 0 : 0;
   // one calculation for both screens (lib/zakatCalc), in cents
@@ -307,9 +308,10 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
     : !chosen ? { text: "Choose a nisab method in step 2.", button: "Go to step 2", act: () => go("nisab") }
     : !v?.hawl && nisab > 0 && balance < nisab ? (demoTrack ? { text: "Adding demo wealth…" } : { text: `Below nisab (${usd(balance, 2)} of ${usd(nisab, 2)}), so no zakat is due. You can still try the cycle with test money.`, button: "Try it in demo", act: tryDemo })
     : !v?.hawl && !madhhab ? { text: "Choose your madhhab in step 3.", button: "Go to step 3", act: () => go("hawl") }
-    : !v?.hawl ? { text: `Start your ${demoTrack ? "demo " : ""}hawl in step 3 (one signature).`, button: "Go to step 3", act: () => go("hawl") }
+    : !v?.hawl ? { text: `Start your ${demoTrack ? "demo " : ""}hawl: one signature in your wallet, no money moves.`, button: busy === "start" ? "Waiting for your wallet…" : `Start my ${demo ? "demo " : ""}hawl`, act: () => signRecord("start") }
     : !complete && v.hawl.demo ? { text: "Your demo hawl is running. Skip to the end of the year.", button: busy === "ff" ? "…" : "Fast-forward a year (demo)", act: fastForward }
     : !complete ? { text: `Your hawl ends in ${fmt(left ?? 0)} (${endsOn}); you pay then. Want to see the payment now?`, button: "Try it in demo", act: tryDemo }
+    : !paidAll && short > 0 ? { text: `Zakat due: ${usd(remaining, 2)}. Your wallet needs test dollars first (${usd(short, 2)} short).`, button: topping ? "Sending…" : "Get 500 test dollars", act: topUp }
     : !paidAll ? { text: `Zakat due: ${usd(remaining, 2)}. Tick the niyyah box and pay in step 4.`, button: "Go to step 4", act: () => go("pay") }
     : { text: "Paid for this period. Your statement is ready.", button: "Open my statement", href: "/zakat/statement" };
   const steps = [
