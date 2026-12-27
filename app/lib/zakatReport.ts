@@ -1,5 +1,6 @@
 // The charity's zakat books, from chain state plus its own review records (pure, unit-tested).
-// Allocated (asnaf-tagged invoices) vs paid vs confirmed delivered vs short vs disputed, by campaign
+// Invoice values (a tagged invoice may be paid partly from other gifts once the zakat runs out):
+// allocated (asnaf-tagged invoices) vs paid vs confirmed delivered vs short vs disputed, by campaign
 // and by asnaf. Recipient identities never appear: receipts are counted, not listed by wallet.
 import { fundOf, type CampaignView, type ChainState, type InvoiceView } from "./chain";
 import { ASNAF, zakatEligible } from "./zakat";
