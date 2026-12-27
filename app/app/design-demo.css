@@ -344,7 +344,7 @@ a.wm-item { display: block; text-decoration: none; }
   .demo-orb { width: 44px; height: 44px; }
   .demo-orb .badge-icon, .demo-orb .signer-icon, .demo-orb svg { width: 22px; height: 22px; }
   .demo-num { width: 20px; height: 20px; font-size: 11px; top: -6px; right: -6px; }
-  .cards:has(> .stat) { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cards:has(> .stat) { grid-template-columns: 1fr 1fr !important; gap: 10px; }
   .cards > .stat { padding: 14px !important; }
   .cards > .stat b, .cards > .stat .big { font-size: 22px; }
   .scroll-x .t th, .scroll-x .t td { padding: 8px 6px; font-size: 12.5px; }
