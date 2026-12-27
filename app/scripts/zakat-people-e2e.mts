@@ -16,6 +16,7 @@ import cfg from "../lib/chain-config.json" with { type: "json" };
 import idl from "../lib/idl/whitedon.json" with { type: "json" };
 import { buildDonateTx, KIND } from "../lib/donate.ts";
 import { memoIx } from "../lib/memo.ts";
+import { signInAs } from "./signin.mts";
 import { personSeed } from "../lib/people.ts";
 import { statementRows } from "../lib/statement.ts";
 
@@ -24,6 +25,19 @@ const key = (n: string) => Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.r
 const donor = key("donor-5"), org = key("org"), witness = key("showcase-witness");
 const conn = new Connection(process.env.NEXT_PUBLIC_WHITEDON_RPC || cfg.rpc, "confirmed");
 const wallet = donor.publicKey.toBase58();
+// zakat records are private: the script signs in as the donor (Sign In With Solana) once
+let sess: { cookie: string } | null = null;
+const session = async () => (sess ??= await signInAs(BASE, donor));
+{
+  const anon = await fetch(BASE + "/api/zakat?wallet=" + wallet);
+  if (anon.status !== 401) throw new Error("FAIL: zakat records answered without sign-in (" + anon.status + ")");
+  const other = await signInAs(BASE, Keypair.generate());
+  const peek = await fetch(BASE + "/api/zakat?wallet=" + wallet, { headers: { cookie: other.cookie } });
+  if (peek.status !== 403) throw new Error("FAIL: another wallet read these zakat records (" + peek.status + ")");
+  const poke = await fetch(BASE + "/api/zakat", { method: "POST", headers: { cookie: other.cookie }, body: JSON.stringify({ action: "demo-forward", wallet }) });
+  if (poke.status !== 403) throw new Error("FAIL: another wallet changed these zakat records (" + poke.status + ")");
+  console.log("✓ zakat records: no answer without sign-in (401), none to another wallet (403)");
+}
 const ok = (m: string) => console.log("✓", m);
 const fail = (m: string) => { console.log("✗", m); process.exitCode = 1; };
 const MINT = new PublicKey(cfg.mint);
@@ -32,7 +46,7 @@ const pda = (...s: (Buffer | Uint8Array)[]) => PublicKey.findProgramAddressSync(
 console.log("program", PID.toBase58(), "app", BASE);
 
 async function api(body: object) {
-  const r = await fetch(BASE + "/api/zakat", { method: "POST", body: JSON.stringify(body) });
+  const r = await fetch(BASE + "/api/zakat", { method: "POST", headers: { cookie: (await session()).cookie }, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error);
   return j;
@@ -62,7 +76,7 @@ let p = await api({ action: "prepare", kind: "start", wallet, madhhab: "hanafi",
 let sig = await send(new Transaction().add(memoIx(donor.publicKey, p.memo)), [donor]);
 let v = await api({ action: "commit", record: p.record, sig });
 ok("Grandmother's demo hawl started, signed by the donor's wallet " + sig.slice(0, 10));
-const me = await (await fetch(BASE + "/api/zakat?wallet=" + wallet)).json();
+const me = await (await fetch(BASE + "/api/zakat?wallet=" + wallet, { headers: { cookie: (await session()).cookie } })).json();
 if (me.hawl?.startTx === sig) fail("Me shares Grandmother's hawl"); else ok("Me's hawl is separate");
 v = await api({ action: "demo-forward", wallet, person });
 if (!v.complete) fail("demo year did not complete");

@@ -10,6 +10,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { explorer, short, usd, type DonationView } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
+import { useSession } from "@/lib/useSession";
 import { metaById } from "@/lib/catalog";
 import { asnafLong, asnafOf, ELIGIBILITY_NOTE } from "@/lib/zakat";
 import { ME, WAKALAH_NOTE, personHash, personName } from "@/lib/people";
@@ -32,9 +33,10 @@ export default function StatementPage() {
   const [giver, setGiver] = useState("");
   useEffect(() => { setGiver(localStorage.getItem(NAME_KEY) ?? ""); }, []);
   const w = publicKey?.toBase58() ?? "";
+  const sess = useSession(); // receipts are private: only the signed-in owner reads them
 
   useEffect(() => {
-    if (!w || !people) return setReceipts(null);
+    if (!w || !people || !sess.active) return setReceipts(null);
     let live = true;
     (async () => {
       const get = async (id: string) => {
@@ -48,7 +50,7 @@ export default function StatementPage() {
       if (live) { setReceipts(mine); setOther(others); }
     })();
     return () => { live = false; };
-  }, [w, people, person]);
+  }, [w, people, person, sess.active]);
 
   // Zakat gifts this wallet made straight on campaign pages count for Me (not for someone else).
   // this wallet's donation records; zakat gifts made on campaign pages count for Me only
@@ -63,6 +65,9 @@ export default function StatementPage() {
   return (
     <>
       <div className="no-print"><PeopleBar /></div>
+      {w && !sess.active && (
+        <div className="card pad row between wrap no-print" style={{ marginBottom: 12 }}><span>Your zakat receipts are private. Sign in with this wallet to see the statement.</span><button className="btn" onClick={() => sess.signIn().catch(() => {})}>Sign in with this wallet</button></div>
+      )}
       <section className="card pad grid statement" style={{ gap: 12 }}>
         <div className="row between wrap" style={{ gap: 12 }}>
           <div>

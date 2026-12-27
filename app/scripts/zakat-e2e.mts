@@ -8,16 +8,30 @@ import { Connection, Keypair, Transaction } from "@solana/web3.js";
 import cfg from "../lib/chain-config.json" with { type: "json" };
 import { buildDonateTx, KIND } from "../lib/donate.ts";
 import { memoIx } from "../lib/memo.ts";
+import { signInAs } from "./signin.mts";
 
 const BASE = process.argv[2] ?? "http://localhost:3201";
 const who = process.argv[3] ?? "donor-1";
 const kp = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(path.resolve("..", ".keys", who + ".json"), "utf8"))));
 const conn = new Connection(process.env.RPC ?? cfg.rpc, "confirmed");
 const wallet = kp.publicKey.toBase58();
+// zakat records are private: the script signs in as the donor (Sign In With Solana) once
+let sess: { cookie: string } | null = null;
+const session = async () => (sess ??= await signInAs(BASE, kp));
+{
+  const anon = await fetch(BASE + "/api/zakat?wallet=" + wallet);
+  if (anon.status !== 401) throw new Error("FAIL: zakat records answered without sign-in (" + anon.status + ")");
+  const other = await signInAs(BASE, Keypair.generate());
+  const peek = await fetch(BASE + "/api/zakat?wallet=" + wallet, { headers: { cookie: other.cookie } });
+  if (peek.status !== 403) throw new Error("FAIL: another wallet read these zakat records (" + peek.status + ")");
+  const poke = await fetch(BASE + "/api/zakat", { method: "POST", headers: { cookie: other.cookie }, body: JSON.stringify({ action: "demo-forward", wallet }) });
+  if (poke.status !== 403) throw new Error("FAIL: another wallet changed these zakat records (" + poke.status + ")");
+  console.log("✓ zakat records: no answer without sign-in (401), none to another wallet (403)");
+}
 const ok = (m: string) => console.log("✓", m);
 
 async function api(body: object) {
-  const r = await fetch(BASE + "/api/zakat", { method: "POST", body: JSON.stringify(body) });
+  const r = await fetch(BASE + "/api/zakat", { method: "POST", headers: { cookie: (await session()).cookie }, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error);
   return j;
@@ -38,7 +52,7 @@ async function send(tx: Transaction) {
 
 const nisab = 85 * 115;
 const balance = 20000;
-let v = await (await fetch(BASE + "/api/zakat?wallet=" + wallet)).json();
+let v = await (await fetch(BASE + "/api/zakat?wallet=" + wallet, { headers: { cookie: (await session()).cookie } })).json();
 if (!v.hawl) {
   const p = await api({ action: "prepare", kind: "start", wallet, madhhab: "shafii", balance, nisab, demo: true }); // the 120 s year exists only in demo mode
   const sig = await send(new Transaction().add(memoIx(kp.publicKey, p.memo)));
