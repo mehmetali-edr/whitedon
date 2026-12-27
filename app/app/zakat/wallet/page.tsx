@@ -10,7 +10,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CAMPAIGNS, metaById } from "@/lib/catalog";
 import { canTakeGifts } from "@/lib/orgTypes";
 import { isPublicId } from "@/lib/publicTotals";
-import { MINT, confirmTx, explorer, isUsdc, usd } from "@/lib/chain";
+import { MINT, confirmTx, ended, explorer, isUsdc, usd } from "@/lib/chain";
 import { KIND, buildDonateTx, preflight } from "@/lib/donate";
 import { programError } from "@/lib/errors";
 import { memoIx } from "@/lib/memo";
@@ -146,7 +146,12 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
   const paidPeriod = (v?.period.verified ?? 0) + (v?.period.declared ?? 0);
   const remaining = usdOf(remainingOf(cents(due), cents(paidPeriod)));
 
-  const open = (m: { id: number; org: string }) => isPublicId(m.id) && canTakeGifts(orgs?.orgs, m.org);
+  // open = on chain, not closed or past its deadline, and run by a verified organization: the
+  // showcase samples and campaigns that charities opened themselves, each labelled as such
+  const open = (m: { id: number; org: string }) => {
+    const c = state?.campaigns.find((x) => x.id === m.id);
+    return !!c && !ended(c) && canTakeGifts(orgs?.orgs, m.org);
+  };
   const eligible = CAMPAIGNS.filter((m) => ELIGIBLE.includes(m.category) && open(m));
   const others = CAMPAIGNS.filter((m) => !ELIGIBLE.includes(m.category) && open(m));
   // Rule-based suggestion (explained on screen, not AI): split by what each campaign still needs.
@@ -378,7 +383,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
               <div className="note">Suggested split (a rule, not AI): the {usd(remaining, 2)} left for this period is shared by what each eligible campaign still needs. Change any amount.</div>
               {plan.map((p) => (
                 <label key={p.campaign} className="row between" style={{ gap: 12 }}>
-                  <span>{metaById(p.campaign)?.title} <span className="chip ok">zakat-eligible</span>{isUsdc(state?.campaigns.find((c) => c.id === p.campaign)?.mint) && <span className="chip"> takes USDC</span>}</span>
+                  <span>{metaById(p.campaign)?.title} <span className="chip ok">zakat-eligible</span> <span className="chip">{isPublicId(p.campaign) ? "sample campaign" : "charity campaign"}</span>{isUsdc(state?.campaigns.find((c) => c.id === p.campaign)?.mint) && <span className="chip"> takes USDC</span>}</span>
                   <input className="input" style={{ maxWidth: 130 }} type="number" min={0} step={0.01} value={p.amount} onChange={(e) => setCustom({ ...custom, [p.campaign]: Math.max(0, Number(e.target.value)) })} />
                 </label>
               ))}

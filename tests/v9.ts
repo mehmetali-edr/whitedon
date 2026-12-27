@@ -177,4 +177,33 @@ describe("whitedon v9 (zakat fund at close, holds, signer history)", () => {
     await expectErr(confirm(1, [acc(tag)]), "AsnafMismatch");
     await confirm(2, [acc(tag)]);
   });
+
+  it("a charity runs zakat from its own wallet: one transaction posts the invoice, opens the ledger and tags it; then approval, payout and the recipient", async () => {
+    const charity = Keypair.generate();
+    await conn.confirmTransaction(await conn.requestAirdrop(charity.publicKey, 3e9));
+    const id = 9007;
+    await program.methods.createCampaign(new BN(id), 5, false, new BN(5000e6), "Own-wallet scholarships", [s0.publicKey, s1.publicKey], 2, auditor.publicKey)
+      .accounts({ authority: charity.publicKey, mint, tokenProgram: TOKEN_PROGRAM_ID }).signers([charity]).rpc();
+    const c = C(id);
+    await give(c, zakatDonor, zakatAta, 200e6, 1);
+    // as lib/charityInvoices.ts builds it: submit + init ledger + tag, signed by the charity alone
+    const x = h("v9-own-wallet");
+    const i = inv(c, x);
+    const tag = pda(Buffer.from("asnaf"), i.toBuffer());
+    const tx = new anchor.web3.Transaction().add(
+      await program.methods.submitInvoice([...x], new BN(150e6), supplier.publicKey, "1 x stipend", "").accounts({ authority: charity.publicKey, campaign: c.campaign, invoice: i }).instruction(),
+      await program.methods.initZakatLedger().accounts({ payer: charity.publicKey, campaign: c.campaign, ledger: c.ledger }).instruction(),
+      await program.methods.tagAsnaf(1).accounts({ authority: charity.publicKey, campaign: c.campaign, invoice: i, tag }).instruction(),
+    );
+    await provider.sendAndConfirm(tx, [charity]);
+    expect((await program.account.asnafTag.fetch(tag)).asnaf).to.eq(1);
+    await program.methods.audit(5, false).accounts({ auditor: auditor.publicKey, campaign: c.campaign, invoice: i }).signers([auditor]).rpc();
+    for (const s of [s0, s1]) await approveSigned(c, i, s);
+    await execute(c, i, [acc(tag), acc(c.ledger, true), acc(c.log), ...[s0, s1].map((s) => acc(approvalOf(i, s.publicKey)))]);
+    expect((await program.account.zakatLedger.fetch(c.ledger)).zakatSpent.toNumber()).to.eq(150e6);
+    const who = Keypair.generate();
+    await conn.confirmTransaction(await conn.requestAirdrop(who.publicKey, 1e9));
+    const proof = h(who.publicKey.toBuffer());
+    await program.methods.confirmReceipt([...proof], 1).accounts({ recipient: who.publicKey, campaign: c.campaign, invoice: i, receipt: pda(Buffer.from("receipt"), i.toBuffer(), proof) }).remainingAccounts([acc(tag)]).signers([who]).rpc();
+  });
 });

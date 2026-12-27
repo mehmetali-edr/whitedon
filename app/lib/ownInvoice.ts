@@ -18,7 +18,7 @@ function mustBe(w: W, authority: string) {
   if (w.publicKey?.toBase58() !== authority) throw new Error(`Connect the wallet that runs this campaign (${short(authority)}).`);
 }
 
-export type OwnInvoice = { campaign: number; payee: string; qty: number; item: string; unit: number; invoiceNo: string; date: string; ettn: string };
+export type OwnInvoice = { campaign: number; payee: string; qty: number; item: string; unit: number; invoiceNo: string; date: string; ettn: string; asnaf?: number };
 
 /** Sends the file whose fingerprint is already on Solana; the AI Auditor then reads it. */
 export function attachFile(invoice: string, file: File, words: { invoiceNo?: string; date?: string; ettn?: string } = {}) {
@@ -32,7 +32,7 @@ export function attachFile(invoice: string, file: File, words: { invoiceNo?: str
 export async function postInvoice(conn: Connection, wallet: W, authority: string, f: OwnInvoice, file: File, onStep: (s: string) => void) {
   mustBe(wallet, authority);
   onStep("Checking the invoice…");
-  const b = await post<{ invoice: string; transaction: string }>("/api/charity-invoice", { action: "build", campaign: f.campaign, payee: f.payee, qty: f.qty, item: f.item, unit: f.unit, sha256: await sha256File(file) });
+  const b = await post<{ invoice: string; transaction: string }>("/api/charity-invoice", { action: "build", campaign: f.campaign, payee: f.payee, qty: f.qty, item: f.item, unit: f.unit, sha256: await sha256File(file), ...(f.asnaf ? { asnaf: f.asnaf } : {}) });
   onStep("Waiting for your wallet…");
   const sig = await wallet.sendTransaction(Transaction.from(Buffer.from(b.transaction, "base64")), conn);
   await confirmTx(conn, sig);
