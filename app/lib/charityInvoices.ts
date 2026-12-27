@@ -70,6 +70,8 @@ export async function buildTag(me: string, b: { invoice: string; asnaf: number }
   if (!zakatEligible(c.category)) throw new Error("Only zakat campaigns (disaster relief, scholarships) take an asnaf class.");
   if (inv.status !== "pending") throw new Error("Only an invoice that is still waiting can be tagged; this one is " + inv.status + ".");
   if (inv.asnaf) throw new Error("This invoice already has an asnaf tag; a tag cannot be changed.");
+  // the signers must know it is zakat when they approve: no tag once any approval exists
+  if (inv.approvals.length > 0) throw new Error("Signers have already approved this invoice, so it can no longer be tagged for zakat. Withdraw it and post it again with the tag.");
   const asnaf = Math.round(Number(b.asnaf));
   if (!(asnaf >= 1 && asnaf <= 8)) throw new Error("Choose an asnaf class, 1 to 8.");
   const authority = new PublicKey(me), camp = new PublicKey(c.pda), invoice = new PublicKey(inv.pda);

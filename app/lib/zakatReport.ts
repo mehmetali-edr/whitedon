@@ -79,7 +79,7 @@ export function workList(cs: CampaignView[], invoices: InvoiceView[], reviews: R
     if (fundOf(c).zakatHeld > 0) out.push({ campaign: c.id, what: "Unused zakat", detail: "The campaign is closed with zakat left; it is held until a person decides what happens to it." });
     for (const i of invoices.filter((x) => x.campaign === c.id && live(x))) {
       const p = payoutState(c, i);
-      if (i.status === "pending" && c.zakatRaised > 0 && !i.asnaf) out.push({ campaign: c.id, invoice: i.pda, what: "Asnaf tag", detail: "Untagged: it can only use the general gifts." });
+      if (i.status === "pending" && c.zakatRaised > 0 && !i.asnaf && !i.approvals.length) out.push({ campaign: c.id, invoice: i.pda, what: "Asnaf tag", detail: "Untagged: it can only use the general gifts. Tag it before any signer approves if it serves zakat recipients." });
       if (p === "audit" || p === "approvals" || p === "ready") out.push({ campaign: c.id, invoice: i.pda, what: "Payout", detail: PAYOUT_LABEL[p] });
       if (i.status === "paid" && !i.deliveries?.length) out.push({ campaign: c.id, invoice: i.pda, what: "Delivery", detail: "Paid; no witness has recorded the delivery yet." });
       else if (i.status === "paid" && short(i)) out.push({ campaign: c.id, invoice: i.pda, what: "Short delivery", detail: "The witness recorded a partial or damaged delivery." });

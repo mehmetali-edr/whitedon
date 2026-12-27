@@ -108,12 +108,12 @@ export default function CharityInvoice({ campaigns, busy, own }: {
       {todo && busy === null && <div className="note">{todo}</div>}
       {(() => {
         // invoices already on Solana, still waiting, in this zakat campaign, with no asnaf tag yet
-        const untagged = zakatEligible(c.category) ? (state?.invoices ?? []).filter((i) => i.campaign === c.id && i.status === "pending" && !i.asnaf && !i.withdrawn) : [];
+        const untagged = zakatEligible(c.category) ? (state?.invoices ?? []).filter((i) => i.campaign === c.id && i.status === "pending" && !i.asnaf && !i.withdrawn && !i.approvals.length) : [];
         if (!untagged.length) return null;
         return (
           <div className="grid" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
             <b style={{ fontSize: 15 }}>Tag an invoice already on Solana</b>
-            <div className="note">Only a tagged invoice may be paid from the zakat. A tag is your charity&apos;s own assessment, it can be added only while the invoice waits, and it cannot be changed afterwards.</div>
+            <div className="note">Only a tagged invoice may be paid from the zakat. A tag is your charity&apos;s own assessment, it can be added only before any signer approves, and it cannot be changed afterwards.</div>
             {untagged.map((i) => (
               <div key={i.pda} className="row wrap" style={{ gap: 8 }}>
                 <span className="note" style={{ flex: "1 1 200px" }}>{i.description} · {usd(i.amount, 2)} · <span className="mono">{short(i.pda)}</span></span>

@@ -15,6 +15,7 @@ import { useChain, refreshChain } from "@/lib/useChain";
 import { AddrLink, StatusChip, TxLink, ago, campaignName } from "@/components/Bits";
 import { MultisigFlow, SIGNER_THEME, SignerIcon } from "@/components/SignerIcons";
 import { Glyph } from "@/components/Glyph";
+import { ASNAF, zakatEligible } from "@/lib/zakat";
 
 const ROLE_NOTES = [
   "Works on the ground with the organiser. Confirms goods were delivered.",
@@ -157,7 +158,8 @@ function Signers() {
               return (
                 <div className="li" key={inv.pda}>
                   <div>
-                    <b>{inv.description}</b> · {usd(inv.amount)}
+                    <b>{inv.description}</b> · {usd(inv.amount)}{" "}
+                    {zakatEligible(c.category) && (inv.asnaf ? <span className="chip ok">zakat · {ASNAF[inv.asnaf - 1]?.name}</span> : <span className="chip">not zakat: general gifts only</span>)}
                     <div className="note">
                       {campaignName(inv.campaign)} · {inv.audited ? `AI risk ${inv.aiScore}/100${inv.aiHeld ? " · HELD, needs all signers" : ""}` : "not audited yet"} · {inv.approvals.length}/{need} approvals{c.rules && !inv.approvals.includes(c.signers.indexOf(c.rules.independent)) ? " · needs the independent signer" : ""} · {ago(inv.time)}
                     </div>
