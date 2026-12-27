@@ -8,6 +8,7 @@ import { campaignName } from "@/components/Bits";
 import { short, usd } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
 import { archived } from "@/lib/catalog";
+import { isPublicId } from "@/lib/publicTotals";
 import { isTestCampaign } from "@/lib/ownCampaign";
 import { useSession } from "@/lib/useSession";
 import { ASNAF, zakatEligible } from "@/lib/zakat";
@@ -26,7 +27,7 @@ export default function ZakatPanel() {
   const all = useMemo(() => (state?.campaigns ?? []).filter((c) => zakatEligible(c.category) && (c.zakatRaised > 0 || roles.charity.includes(c.id))), [state, roles]);
   const runs = all.filter((c) => roles.charity.includes(c.id));
   // signed out (or running none): old archive campaigns and throwaway test campaigns stay out of the public view
-  const pub = all.filter((c) => !archived(c.id) && !isTestCampaign(c, state?.registry));
+  const pub = all.filter((c) => !archived(c.id) && (isPublicId(c.id) || !isTestCampaign(c, state?.registry))); // the showcase samples use test roles too, and stay
   const shown = mineOnly && runs.length ? runs : runs.length ? all : pub;
   const hidden = runs.length ? 0 : all.length - pub.length;
   const invoices = state?.invoices ?? [];
