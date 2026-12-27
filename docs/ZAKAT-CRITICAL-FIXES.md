@@ -79,7 +79,7 @@ The estimate is replayed in time order. It must match the ledger, or that fund g
 | Suite | Before | After |
 |---|---|---|
 | App (`cd app && npm test`) | 89 | 144 (55 new: 16 in `tests/fund-accounting.test.mts`, 39 in `tests/zakat-critical.test.mts`) |
-| Program (`bash scripts/test.sh --skip-build`, local validator) | 46 | see the report: the program was not changed |
+| Program (`bash scripts/test.sh --skip-build`, local validator) | 46 | 46 passing (unchanged program, run on 28 Dec 2026) |
 
 One existing test was changed on purpose: `tests/zakat-fixes.test.mts` ("$100 zakat + $100 general gift…"). A campaign-page zakat gift now counts as verified only once the server has checked its transaction. The test now passes that check, and it also asserts that an unchecked gift stays out of the total.
 

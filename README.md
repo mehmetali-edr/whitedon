@@ -10,7 +10,7 @@
   <img alt="wallet: Phantom" src="https://img.shields.io/badge/wallet-Phantom-AB9FF2?style=flat-square">
   <img alt="payments: test dollars and Circle devnet USDC" src="https://img.shields.io/badge/payments-test%20dollars%20%2B%20devnet%20USDC-2775CA?style=flat-square">
   <img alt="AI: Gemini + rules" src="https://img.shields.io/badge/AI-Gemini%20%2B%20rules-8E44AD?style=flat-square&logo=googlegemini&logoColor=white">
-  <a href="docs/RUN.md"><img alt="tests: 73 passing (40 app, 33 program)" src="https://img.shields.io/badge/tests-73%20passing-2EA44F?style=flat-square"></a>
+  <a href="docs/RUN.md"><img alt="tests: 190 passing (144 app, 46 program)" src="https://img.shields.io/badge/tests-190%20passing-2EA44F?style=flat-square"></a>
   <img alt="status: devnet, unaudited" src="https://img.shields.io/badge/status-devnet%20%C2%B7%20unaudited-E3A008?style=flat-square">
   <a href="LICENSE"><img alt="license: MIT" src="https://img.shields.io/badge/license-MIT-3DA639?style=flat-square"></a>
   <a href="https://whitedon.vercel.app"><img alt="live demo: whitedon.vercel.app" src="https://img.shields.io/badge/live%20demo-whitedon.vercel.app-E9A05A?style=flat-square"></a>
