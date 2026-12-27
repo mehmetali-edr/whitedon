@@ -4,7 +4,7 @@
 // The labels are our reading of common scholarly views, not a fatwa.
 import type { CampaignMeta } from "./catalog";
 
-export const ELIGIBILITY_NOTE = "Eligibility labels are our reading of common scholarly views, not a fatwa.";
+export const ELIGIBILITY_NOTE = "Which causes take zakat follows each campaign's category on Solana; WhiteDon makes no religious ruling, so ask your own scholar if unsure.";
 
 export type AsnafKey = "fuqara" | "masakin" | "amilin" | "muallafa" | "riqab" | "gharimin" | "fisabilillah" | "ibnsabil";
 export const ASNAF: { key: AsnafKey; name: string; en: string; tr: string }[] = [
