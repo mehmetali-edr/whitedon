@@ -22,12 +22,17 @@ import { InkindSection } from "@/components/Inkind";
 import { Deliveries, IndependentPanel, PayeeLabel, RulesBadge } from "@/components/Rules";
 import { CatGlyph, Glyph } from "@/components/Glyph";
 import { FundTag } from "@/components/Bits";
+import { QUIET_NAME, hidden, useQuiet } from "@/lib/quiet";
+import QuietToggle from "@/components/QuietToggle";
+import { markQuiet } from "@/lib/quiet";
 
 const PRESETS = [10, 25, 50, 100];
 
 export default function CampaignPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const meta = metaBySlug(id);
+  const quiet = useQuiet();
+  const viewer = useWallet().publicKey?.toBase58();
   const { state } = useChain();
   const feed = useDisasters();
   const [allInv, setAllInv] = useState(false);
@@ -143,8 +148,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
             <h3 style={{ fontSize: 16, marginBottom: 6 }}>Recent donors</h3>
             {donations.slice(0, 6).map((d) => (
               <div className="li" key={d.pda}>
-                <span className="mono">{short(d.donor)}</span>
-                <b>{usd(d.amount)}</b>
+                {hidden(quiet, d, viewer) ? <><span>{QUIET_NAME}</span><span className="note">amount not shown</span></> : <><span className="mono">{short(d.donor)}</span><b>{usd(d.amount)}</b></>}
               </div>
             ))}
             {donations.length === 0 && <div className="note">{old ? "No gifts." : "Be the first."}</div>}
@@ -159,10 +163,11 @@ function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { camp
   const usdc = isUsdc(mint);
   const verified = useCanGive(org);
   const { connection } = useConnection();
-  const { publicKey, sendTransaction } = useWallet();
+  const { publicKey, sendTransaction, signMessage } = useWallet();
   const { setVisible } = useWalletModal();
   const { bal, refresh } = useTokenBalance(mint);
   const [amount, setAmount] = useState(25);
+  const [quiet, setQuiet] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
 
@@ -176,7 +181,17 @@ function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { camp
       if (problem) return setResult({ ok: false, text: problem.reason + (problem.faucet && !problem.usdc ? " Use “Get test dollars” below." : "") });
       const sig = await sendTransaction(tx, connection);
       await confirmTx(connection, sig);
-      setResult({ ok: true, text: `Thank you! ${usd(amount)} is now in the vault for ${title}.`, sig });
+      let note = "";
+      if (quiet) {
+        try {
+          if (!signMessage) throw new Error("this wallet cannot sign messages");
+          await markQuiet(sig, publicKey.toBase58(), signMessage);
+          note = " Given quietly: WhiteDon will not show your wallet or the amount (it stays public on Solana).";
+        } catch (e) {
+          note = ` The gift is made, but it could not be marked as quiet: ${(e as Error).message}`;
+        }
+      }
+      setResult({ ok: true, text: `Thank you! ${usd(amount)} is now in the vault for ${title}.${note}`, sig });
       refresh();
       refreshChain();
     } catch (e) {
@@ -209,6 +224,7 @@ function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { camp
       <input className="input" type="number" min={1} value={amount} onChange={(e) => setAmount(Math.max(1, Number(e.target.value)))} aria-label="Custom amount in dollars" />
       {verified === false && <div className="verdict hold">{org} is not verified yet, so this campaign takes no donations. <Link className="x" href="/org/desk">Verification desk →</Link></div>}
       {over && <div className="verdict hold">This campaign has ended, so it takes no more gifts. Donors can take back their share on <Link className="x" href="/impact">My giving</Link>.</div>}
+      <QuietToggle on={quiet} set={setQuiet} />
       <button className="btn" onClick={donate} disabled={busy || !!low || verified === false || over}>
         {busy ? "Waiting for wallet…" : publicKey ? `Give ${usd(amount)} as sadaqah` : "Connect wallet to give"}
       </button>

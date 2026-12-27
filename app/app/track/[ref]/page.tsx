@@ -50,7 +50,7 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
         <div key={p.receipt} className="card pad grid" style={{ gap: 12, marginBottom: 16 }}>
           <div className="row between wrap" style={{ gap: 8 }}>
             <h2 style={{ fontSize: 20 }}>{p.slug ? <Link className="x" href={`/campaign/${p.slug}`}>{p.title}</Link> : p.title}</h2>
-            <span className="note">{p.kind} ${p.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{p.share > 0 ? ` · ${(p.share * 100).toFixed(p.share < 0.01 ? 2 : 1)}% of everything given to this vault` : ""}</span>
+            {p.quiet ? <span className="note">{p.kind} · given quietly, amount not shown</span> : <span className="note">{p.kind} ${p.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{p.share > 0 ? ` · ${(p.share * 100).toFixed(p.share < 0.01 ? 2 : 1)}% of everything given to this vault` : ""}</span>}
           </div>
           <ol className="track">
             {p.steps.map((s, i) => (
@@ -72,7 +72,7 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
           </ol>
           <div className="row between wrap note" style={{ fontSize: 12, gap: 8 }}>
             <span>Vault <a className="x mono" href={explorer("address", p.vault)} target="_blank" rel="noreferrer">{short(p.vault)}</a>. Money in a vault is pooled, so your share follows every invoice of the campaign.</span>
-            <ReceiptButton receipt={p.receipt} tx={isSig ? ref : p.steps[0]?.tx} />
+            {!p.quiet && <ReceiptButton receipt={p.receipt} tx={isSig ? ref : p.steps[0]?.tx} />}
           </div>
         </div>
       ))}

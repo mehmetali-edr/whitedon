@@ -2,6 +2,7 @@
 // "Trust, with receipts": one test gift's whole path on a single card, read from the chain: the lead
 // sample campaign's newest invoice that was paid and that a witness confirmed. The invoice and the
 // photo are files this site hosts, and the visitor can hash them and compare with Solana.
+import { useQuiet } from "@/lib/quiet";
 import Link from "next/link";
 import { cleanName, explorer, fundOf, isUsdc, short, usd, type CampaignView, type ChainState } from "@/lib/chain";
 import { LEAD_ID, metaById } from "@/lib/catalog";
@@ -14,7 +15,7 @@ type Step = { icon: GlyphName; label: string; main: string; sub: string; href?: 
 
 const COND = { ok: "in good condition", partial: "partly", damaged: "damaged" } as const;
 
-export function pickReceipt(state: ChainState | null, campaign = LEAD_ID) {
+export function pickReceipt(state: ChainState | null, campaign = LEAD_ID, quiet?: Set<string>) {
   const camp = state?.campaigns.find((c) => c.id === campaign);
   if (!state || !camp?.rules) return null;
   const inv = state.invoices.filter((i) => i.campaign === campaign && i.status === "paid" && i.deliveries?.length).sort((a, b) => b.time - a.time)[0];
@@ -22,7 +23,7 @@ export function pickReceipt(state: ChainState | null, campaign = LEAD_ID) {
   const reg = state.registry;
   // the last gift before the invoice: its trail runs straight into this payment
   // a zakat gift if there is one (kind 1 on chain), otherwise the last gift
-  const before = state.donations.filter((d) => d.campaign === campaign && d.time <= inv.time).sort((a, b) => b.time - a.time);
+  const before = state.donations.filter((d) => d.campaign === campaign && d.time <= inv.time && !quiet?.has(d.pda)).sort((a, b) => b.time - a.time);
   const gift = before.find((d) => d.kindId === 1) ?? before[0];
   const zakat = gift?.kindId === 1;
   const meta = metaById(campaign);
@@ -70,7 +71,8 @@ function WhoSigns({ c, testRole }: { c: CampaignView; testRole: boolean }) {
 }
 
 export default function ReceiptPath({ state }: { state: ChainState | null }) {
-  const r = pickReceipt(state);
+  const quiet = useQuiet();
+  const r = pickReceipt(state, undefined, quiet);
   return (
     <section className="card pad receipt-path" aria-label="One gift, with its receipts">
       <div className="row between wrap" style={{ gap: 8 }}>

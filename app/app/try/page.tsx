@@ -8,6 +8,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { explorer, PROGRAM_ID } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
 import { pickReceipt } from "@/components/ReceiptPath";
+import { useQuiet } from "@/lib/quiet";
 import { useTokenBalance } from "@/components/WalletCard";
 
 type Z = { hawl: { startedAt: number } | null; receipts: { tx: string }[]; secondsLeft: number | null } | null;
@@ -53,7 +54,8 @@ export default function Try() {
   const donations = s?.donations ?? [];
   const mine = donations.filter((d) => d.donor === address).sort((a, b) => b.time - a.time);
   const lastGift = mine[0];
-  const sample = pickReceipt(s);
+  const quiet = useQuiet();
+  const sample = pickReceipt(s, undefined, quiet);
   const funded = (bal ?? 0) > 0 || mine.length > 0;
   const hawl = !!z?.hawl || !!z?.receipts.length;
   const paid = !!z?.receipts.length;

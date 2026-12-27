@@ -7,6 +7,7 @@ import { usd, short } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
 import { isPublicId } from "@/lib/publicTotals";
 import { campaignName } from "./Bits";
+import { QUIET_NAME, hidden, useQuiet } from "@/lib/quiet";
 
 export function Aurora() {
   return (
@@ -44,6 +45,7 @@ export function Manifesto() {
 /** Third column on wide screens: the latest on-chain events as a timeline. */
 export function ActivityFeed({ publicOnly = false }: { publicOnly?: boolean } = {}) {
   const { state } = useChain();
+  const quiet = useQuiet();
   // re-render every second so "12s ago" keeps ticking
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => {
@@ -54,7 +56,7 @@ export function ActivityFeed({ publicOnly = false }: { publicOnly?: boolean } = 
   const seen = useRef<Set<string> | null>(null);
   const items = state
     ? [
-        ...state.donations.filter((d) => !publicOnly || isPublicId(d.campaign)).slice(0, 14).map((d) => ({ id: d.pda, t: d.time, k: d.kindId > 0 ? "zakat" : "in", title: d.kindId > 0 ? `${usd(d.amount)} ${(KIND_LABEL[d.kindId]?.en ?? "faith gift").toLowerCase()}` : `${usd(d.amount)} donated`, sub: campaignName(d.campaign), who: short(d.donor) })),
+        ...state.donations.filter((d) => !publicOnly || isPublicId(d.campaign)).slice(0, 14).map((d) => { const q = hidden(quiet, d); const amt = q ? "A" : usd(d.amount); return { id: d.pda, t: d.time, k: d.kindId > 0 ? "zakat" : "in", title: d.kindId > 0 ? `${amt} ${(KIND_LABEL[d.kindId]?.en ?? "faith gift").toLowerCase()}` : q ? "A gift" : `${amt} donated`, sub: campaignName(d.campaign), who: q ? QUIET_NAME : short(d.donor) }; }),
         ...state.invoices.filter((i) => !publicOnly || isPublicId(i.campaign)).slice(0, 10).map((i) => ({
           id: i.pda + i.status + i.approvals.length,
           t: i.time,
@@ -144,10 +146,11 @@ export const money = (n: number) => usd(Math.round(n));
 /** Endless strip of the latest on-chain events. */
 export function LiveTicker({ publicOnly = false }: { publicOnly?: boolean } = {}) {
   const { state } = useChain();
+  const quiet = useQuiet();
   if (!state) return <div className="ticker skeleton" />;
   const shown = (id: number) => !publicOnly || isPublicId(id);
   const items = [
-    ...state.donations.filter((d) => shown(d.campaign)).slice(0, 8).map((d) => ({ t: d.time, k: "in", text: `${usd(d.amount)} ${d.kindId > 0 ? (KIND_LABEL[d.kindId]?.en ?? "").toLowerCase() + " " : ""}to ${campaignName(d.campaign)}`, who: short(d.donor) })),
+    ...state.donations.filter((d) => shown(d.campaign)).slice(0, 8).map((d) => ({ t: d.time, k: "in", text: `${hidden(quiet, d) ? "A" : usd(d.amount)} ${d.kindId > 0 ? (KIND_LABEL[d.kindId]?.en ?? "").toLowerCase() + " " : hidden(quiet, d) ? "gift " : ""}to ${campaignName(d.campaign)}`, who: hidden(quiet, d) ? QUIET_NAME : short(d.donor) })),
     ...state.invoices.filter((i) => i.status !== "pending" && shown(i.campaign)).slice(0, 6).map((i) => ({
       t: i.time,
       k: i.status === "paid" ? "paid" : "veto",

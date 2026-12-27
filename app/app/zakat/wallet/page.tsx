@@ -28,6 +28,8 @@ import PeopleBar, { usePeople } from "@/components/People";
 import { ME, WAKALAH_NOTE, personHash, personKey, personName } from "@/lib/people";
 import { periodReminder } from "@/lib/backup";
 import type { Review } from "@/lib/zakatReport";
+import QuietToggle from "@/components/QuietToggle";
+import { markQuiet } from "@/lib/quiet";
 
 /** Mirrors the program's rule: zakat only reaches these categories (disaster relief, scholarships). */
 const ELIGIBLE = [0, 5];
@@ -132,6 +134,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
   const [niyyah, setNiyyah] = useState(false);
+  const [quiet, setQuiet] = useState(false);
   const [custom, setCustom] = useState<Record<number, number>>({});
   const [sadaqah, setSadaqah] = useState<{ campaign: number; amount: number }>({ campaign: 0, amount: 0 });
 
@@ -245,10 +248,20 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
     const nv = await api<View>({ action: "commit", record, sig });
     setV(nv);
     setNiyyah(false);
+    let quietNote = "";
+    if (quiet) {
+      try {
+        if (!wallet.signMessage) throw new Error("this wallet cannot sign messages");
+        await markQuiet(sig, publicKey.toBase58(), wallet.signMessage);
+        quietNote = " Given quietly: WhiteDon will not show your wallet or the amounts (they stay public on Solana).";
+      } catch (e) {
+        quietNote = ` The payment is made, but it could not be marked as quiet: ${(e as Error).message}`;
+      }
+    }
     refresh();
     refreshChain();
     setCustom({});
-    setMsg({ ok: true, text: `Zakat of ${usd(zakatTotal, 2)} paid in one signature and checked against the donation records on Solana. Left for this period: ${usd(nv.period.remaining, 2)}. Start the next period yourself when it begins.`, sig });
+    setMsg({ ok: true, text: `Zakat of ${usd(zakatTotal, 2)} paid in one signature and checked against the donation records on Solana. Left for this period: ${usd(nv.period.remaining, 2)}. Start the next period yourself when it begins.${quietNote}`, sig });
   });
 
   const declare = () => run("declare", async () => {
@@ -517,6 +530,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                 Zakat is 2.5% of wealth, so the amount lets others estimate your wealth (for example, $250 of zakat suggests about $10,000).
                 Your name, your wealth figures and the people you pay for are not on chain.
               </div>
+              <QuietToggle on={quiet} set={setQuiet} />
               <button className="btn" disabled={!complete || !niyyah || (forOther && !onBehalf) || busy !== null || zakatTotal <= 0 || blocked || !chosen} onClick={pay}>
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(zakatTotal + (sadaqah.amount || 0), 2)} in one signature`}
               </button>

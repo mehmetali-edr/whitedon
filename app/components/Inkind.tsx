@@ -216,7 +216,6 @@ export function ShipmentCard({ s, depot = false, depotTools = false }: { s: Publ
             ? <>The parcel reached {where}, but the depot recorded it as damaged.</>
             : <><b>{got} × {s.item.toLowerCase()} reached {where}!</b> {s.mine && "Thank you."}</>}
           {s.redirect && <div className="note">{s.redirect.qty} surplus moved on to {ctitle(s.redirect.to)}. {s.redirect.memoTx && <TxLink sig={s.redirect.memoTx} />}</div>}
-          {s.memoTx && <div className="note">Receipt signed by the charity: <TxLink sig={s.memoTx} label="Verify the delivery" /></div>}
         </div>
       )}
       <ParcelProofs s={s} depot={depot} depotTools={depotTools} reached={reached} />

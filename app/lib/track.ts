@@ -32,7 +32,7 @@ export type Step = {
 export type Track = {
   ref: string;
   donor: string;
-  parts: { campaign: number; title: string; slug: string; vault: string; amount: number; kind: string; share: number; receipt: string; steps: Step[] }[];
+  parts: { campaign: number; title: string; slug: string; vault: string; amount: number; kind: string; share: number; receipt: string; steps: Step[]; quiet?: boolean }[];
 };
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

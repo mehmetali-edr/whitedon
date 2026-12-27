@@ -14,6 +14,7 @@ import { TxLink } from "@/components/Bits";
 import { AddrLink, ago, campaignName } from "@/components/Bits";
 import ReceiptButton from "@/components/ReceiptButton";
 import PublicImpact from "@/components/PublicImpact";
+import { hidden, useQuiet } from "@/lib/quiet";
 
 const readWallet = () => new URLSearchParams(window.location.search).get("wallet") ?? "";
 
@@ -51,7 +52,10 @@ export default function Impact() {
   const { setVisible } = useWalletModal();
   const param = useSyncExternalStore(() => () => {}, readWallet, () => "");
   const wallet = param || publicKey?.toBase58() || "";
-  const rows = useMemo(() => (state && wallet ? impactFor(state, wallet) : []), [state, wallet]);
+  const quiet = useQuiet();
+  const viewer = publicKey?.toBase58();
+  // quiet gifts show only to their own giver
+  const rows = useMemo(() => (state && wallet ? impactFor(state, wallet).filter((r) => !hidden(quiet, r.d, viewer)) : []), [state, wallet, quiet, viewer]);
   const total = rows.reduce((s, r) => s + r.d.amount, 0);
   const used = rows.reduce((s, r) => s + r.used, 0);
   const refunded = rows.reduce((s, r) => s + (r.d.refund?.amount ?? 0), 0);

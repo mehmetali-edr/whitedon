@@ -12,6 +12,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { QUIET_NAME, useQuiet } from "@/lib/quiet";
 import { CAMPAIGNS, metaById } from "@/lib/catalog";
 import { explorer, fundOf, short, usd, type InvoiceView } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
@@ -46,6 +47,7 @@ export default function OrgPanelPage() {
 
 function OrgPanel() {
   const { state } = useChain();
+  const quiet = useQuiet();
   const { connection } = useConnection();
   const wallet = useWallet();
   const orgs = useOrgs();
@@ -103,7 +105,8 @@ function OrgPanel() {
 
   function exportCsv() {
     const rows: (string | number)[][] = [["type", "campaign", "date", "description", "amount_usd", "status", "ai_risk", "held", "approvals", "counterparty", "account"]];
-    for (const d of dons) rows.push(["donation", metaById(d.campaign)?.title ?? d.campaign, new Date(d.time * 1000).toISOString(), d.kind, d.amount, "received", "", "", "", d.donor, d.pda]);
+    // quiet gifts: the giver asked not to be shown, so the export leaves out the wallet, the amount and the account
+    for (const d of dons) rows.push(quiet.has(d.pda) ? ["donation", metaById(d.campaign)?.title ?? d.campaign, new Date(d.time * 1000).toISOString(), d.kind, "not shown (given quietly)", "received", "", "", "", QUIET_NAME, ""] : ["donation", metaById(d.campaign)?.title ?? d.campaign, new Date(d.time * 1000).toISOString(), d.kind, d.amount, "received", "", "", "", d.donor, d.pda]);
     for (const i of invs)
       rows.push(["invoice", metaById(i.campaign)?.title ?? i.campaign, new Date(i.time * 1000).toISOString(), i.description, i.amount, i.withdrawn ? "withdrawn" : i.status, i.aiScore, i.aiHeld ? "yes" : "no", i.approvals.length, i.payee, i.pda]);
     download(`whitedon-${org.replace(/\W+/g, "-").toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`, csv(rows));
@@ -206,7 +209,7 @@ function OrgPanel() {
             {!dons.length && <div className="note">No gifts yet.</div>}
             {dons.slice(0, 8).map((d) => (
               <div className="li" key={d.pda}>
-                <span>{usd(d.amount, 2)} <span className="note">{d.kind}</span></span>
+                {quiet.has(d.pda) ? <span className="note">{d.kind} · {QUIET_NAME}, amount not shown</span> : <span>{usd(d.amount, 2)} <span className="note">{d.kind}</span></span>}
                 <Link className="x note" href={"/track/" + d.pda}>{ago(d.time)} →</Link>
               </div>
             ))}

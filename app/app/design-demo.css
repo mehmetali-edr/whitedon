@@ -298,3 +298,8 @@ a.wm-item { display: block; text-decoration: none; }
 .proof-dot.on { background: #22a65a; color: #fff; }
 .proof-wait { color: var(--muted); font-style: italic; }
 .proof-photo { width: 120px; height: 90px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); display: block; }
+
+/* Give quietly */
+.quiet-toggle { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.quiet-toggle input { margin-top: 3px; }
+.quiet-toggle .note { display: block; margin-top: 2px; }

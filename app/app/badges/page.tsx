@@ -2,6 +2,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { useQuiet } from "@/lib/quiet";
 import { PublicKey, Transaction, Keypair } from "@solana/web3.js";
 import { AnchorProvider } from "@anchor-lang/core";
 import { BADGES, CATEGORIES, LEVELS, levelFor, metaById } from "@/lib/catalog";
@@ -24,7 +25,9 @@ export default function Badges() {
   const [busy, setBusy] = useState<number | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
 
-  const mine = (state?.donations ?? []).filter((d) => d.donor === wallet);
+  const quiet = useQuiet();
+  // a quiet gift earns no badge (a badge would show it)
+  const mine = (state?.donations ?? []).filter((d) => d.donor === wallet && !quiet.has(d.pda));
   const owned = new Map((state?.badges ?? []).filter((b) => b.owner === wallet).map((b) => [b.category, b]));
 
   async function claim(category: number) {

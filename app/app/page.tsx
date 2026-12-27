@@ -10,6 +10,7 @@ import WalletCard from "@/components/WalletCard";
 import { ActivityFeed, CountUp, LiveTicker, money } from "@/components/Motion";
 import DisasterAlerts from "@/components/DisasterAlerts";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { QUIET_NAME, hidden, useQuiet } from "@/lib/quiet";
 import { ELIGIBILITY_NOTE, zakatEligible } from "@/lib/zakat";
 import ReceiptPath from "@/components/ReceiptPath";
 
@@ -24,6 +25,8 @@ export default function Home() {
   const byId = useMemo(() => new Map(state?.campaigns.map((c) => [c.id, c]) ?? []), [state]);
 
   const totals = useMemo(() => publicTotals(state), [state]);
+  const quiet = useQuiet();
+  const me = publicKey?.toBase58();
   const byUrgent = (a: CampaignMeta, b: CampaignMeta) => Number(b.urgent) - Number(a.urgent);
   const zakatList = SHOW.filter((m) => zakatEligible(m.category)).sort(byUrgent);
   const sadaqahList = SHOW.filter((m) => !zakatEligible(m.category)).sort(byUrgent);
@@ -149,8 +152,8 @@ export default function Home() {
         {totals.donations.slice(0, 6).map((d) => (
           <div className="li" key={d.pda}>
             <div>
-              <b>{usd(d.amount)}</b> to {campaignName(d.campaign)}
-              <div className="note mono">{short(d.donor)} · {ago(d.time)}</div>
+              <b>{hidden(quiet, d, me) ? "A gift" : usd(d.amount)}</b> to {campaignName(d.campaign)}
+              <div className="note mono">{hidden(quiet, d, me) ? QUIET_NAME : short(d.donor)} · {ago(d.time)}</div>
             </div>
             <span className="chip ok">Receipt #{d.index + 1}</span>
           </div>

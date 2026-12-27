@@ -7,6 +7,7 @@ import { useChain } from "@/lib/useChain";
 import { usd } from "@/lib/chain";
 import { ago, campaignName } from "@/components/Bits";
 import { pickReceipt } from "@/components/ReceiptPath";
+import { useQuiet } from "@/lib/quiet";
 import VerifyFile from "@/components/VerifyFile";
 
 const OK = /^[1-9A-HJ-NP-Za-km-z]{32,90}$/;
@@ -18,7 +19,8 @@ export default function TrackSearch() {
   const { state } = useChain();
   const mine = useMemo(() => (publicKey && state ? state.donations.filter((d) => d.donor === publicKey.toBase58()).slice(0, 8) : []), [publicKey, state]);
   const v = ref.trim();
-  const sample = pickReceipt(state);
+  const quiet = useQuiet();
+  const sample = pickReceipt(state, undefined, quiet);
   return (
     <>
       <div className="section-title page-hero">

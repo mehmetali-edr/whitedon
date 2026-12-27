@@ -3,6 +3,8 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { CHAIN, explorer, short, usd } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
 import { AddrLink, StatusChip, ago, campaignName } from "@/components/Bits";
+import { QUIET_NAME, hidden, useQuiet } from "@/lib/quiet";
+import { useWallet } from "@solana/wallet-adapter-react";
 import { SIGNER_ROLES } from "@/lib/catalog";
 import { isPublicId, publicTotals } from "@/lib/publicTotals";
 
@@ -10,6 +12,8 @@ const readQuery = () => new URLSearchParams(window.location.search).get("q") ?? 
 
 export default function Ledger() {
   const { state } = useChain();
+  const quiet = useQuiet();
+  const viewer = useWallet().publicKey?.toBase58();
   const initialQ = useSyncExternalStore(() => () => {}, readQuery, () => "");
   const [q, setQ] = useState<string | null>(null);
   const query = (q ?? initialQ).trim().toLowerCase();
@@ -24,8 +28,8 @@ export default function Ledger() {
       time: d.time,
       campaign: d.campaign,
       what: `Donation receipt #${d.index + 1}`,
-      who: d.donor,
-      amount: d.amount,
+      who: hidden(quiet, d, viewer) ? "" : d.donor,
+      amount: hidden(quiet, d, viewer) ? NaN : d.amount,
       account: d.pda,
       inv: null,
     }));
@@ -46,7 +50,7 @@ export default function Ledger() {
       .filter((r) => showTests || query || isPublicId(r.campaign))
       .filter((r) => !query || [r.what, r.who, r.account, campaignName(r.campaign)].join(" ").toLowerCase().includes(query))
       .sort((a, b) => b.time - a.time);
-  }, [state, tab, query, showTests]);
+  }, [state, tab, query, showTests, quiet, viewer]);
 
   const t = useMemo(() => publicTotals(state), [state]);
 
@@ -92,8 +96,8 @@ export default function Ledger() {
                 <td className="note">{ago(r.time)}</td>
                 <td>{campaignName(r.campaign)}</td>
                 <td>{r.what}{r.inv?.vetoedBy && <div className="note">Vetoed by {state?.campaigns.find((c) => c.id === r.campaign)?.rules?.independent === r.inv.vetoedBy ? "the independent signer" : SIGNER_ROLES[(state?.campaigns.find((c) => c.id === r.campaign)?.signers ?? []).indexOf(r.inv.vetoedBy)] ?? short(r.inv.vetoedBy)}</div>}</td>
-                <td><AddrLink addr={r.who}>{short(r.who)}</AddrLink><div className="note">{r.kind === "in" ? "donor" : "supplier"}</div></td>
-                <td style={{ textAlign: "right", fontWeight: 700, color: r.kind === "in" ? "var(--ok)" : "var(--text)" }}>{r.kind === "in" ? "+" : "−"}{usd(r.amount, 2)}</td>
+                <td>{r.who ? <AddrLink addr={r.who}>{short(r.who)}</AddrLink> : <span>{QUIET_NAME}</span>}<div className="note">{r.kind === "in" ? "donor" : "supplier"}</div></td>
+                <td style={{ textAlign: "right", fontWeight: 700, color: r.kind === "in" ? "var(--ok)" : "var(--text)" }}>{Number.isNaN(r.amount) ? <span className="note">not shown</span> : <>{r.kind === "in" ? "+" : "−"}{usd(r.amount, 2)}</>}</td>
                 <td>{r.inv ? <StatusChip inv={r.inv} /> : <span className="chip ok">Received</span>}</td>
                 <td><AddrLink addr={r.account}>{short(r.account)}</AddrLink></td>
               </tr>
