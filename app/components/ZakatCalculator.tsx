@@ -123,7 +123,9 @@ function Calc({ person }: { person: string }) {
           <div className="row wrap" style={{ gap: 8 }}>
             {NISAB_METHODS.map((m) => <button key={m.basis} className={"btn sm " + (chosen && basis === m.basis ? "" : "ghost")} onClick={() => setBasis(m.basis)} title={m.source}>{m.label}</button>)}
           </div>
-          <div className="note">
+          <details>
+            <summary className="note">Compare the methods</summary>
+          <div className="note" style={{ marginTop: 8 }}>
             Gold {$(g)} / g, silver {$(s)} / g · {priceSource(prices?.gold)}{prices ? `, ${new Date(prices.gold.at * 1000).toLocaleString()}` : ""}. Schools differ: many Hanafi scholars use the silver nisab (lower, so more people pay); many others use gold. WhiteDon does not choose for you.
           </div>
           <table className="table" style={{ fontSize: 13 }}>
@@ -138,6 +140,7 @@ function Calc({ person }: { person: string }) {
               ))}
             </tbody>
           </table>
+          </details>
           {c.nisabReview && <div className="verdict hold">Needs review: there is no live gold or silver price right now, so the nisab is not reliable and gold or silver you own is not counted.</div>}
         </section>
 
@@ -156,7 +159,7 @@ function Calc({ person }: { person: string }) {
             </div>
             <div className="card pad" style={{ boxShadow: "none", background: "color-mix(in srgb, var(--brand) 8%, var(--surface))" }}>
               {!chosen ? (
-                <div className="note"><b>Choose gold or silver nisab in step 3</b> (yours or your scholar&apos;s choice). The table there shows what each gives.</div>
+                <div className="note"><b>Choose a nisab method in step 3</b> (yours or your scholar&apos;s choice).</div>
               ) : (
                 <>
                   <div style={{ fontSize: 30, fontWeight: 800, color: above ? "var(--brand)" : "var(--muted)" }}>{$(due)}</div>
@@ -166,6 +169,13 @@ function Calc({ person }: { person: string }) {
               )}
               {testPart > 0 && <div className="note" style={{ marginTop: 6 }}>Includes {$(testPart)} of test money on Solana devnet, counted for the demo only.</div>}
             </div>
+            <div className="grid" style={{ gap: 6 }}>
+              <span className="note"><b>Next:</b> {above ? "pay it with your wallet, or try the payment first with test money." : "nothing is due. You can still try the payment with test money."}</span>
+              <Link className="btn" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "0")}>Pay my zakat →</Link>
+              <Link className="btn ghost sm" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "1")}>Try it with test money (demo)</Link>
+            </div>
+            <details>
+              <summary className="note">How it is counted</summary>
             <table className="table" style={{ fontSize: 13 }}>
               <tbody>
                 {rows.filter((r) => r.value > 0).map((r) => (
@@ -176,8 +186,8 @@ function Calc({ person }: { person: string }) {
                 <tr><td><b>Net wealth</b></td><td style={{ textAlign: "right" }}><b>{$(net)}</b></td></tr>
               </tbody>
             </table>
+            </details>
             {blocked && <div className="verdict hold">A shared wallet is counted for two people, or its parts add up to more than it holds. Fix it in step 1; until then this is not a final figure.</div>}
-            <Link className="btn" href="/zakat/wallet">Pay with the zakat wallet →</Link>
             <div className="note">Total assets {$(assets)}. The zakat wallet reads this same list for {person === ME ? "you" : "this person"} (nothing goes in the link), which tracks the hawl with signed records on Solana and splits the payment across eligible campaigns.</div>
           </section>
         </aside>
