@@ -6,7 +6,7 @@ export type Lang = "en" | "tr";
 
 const CAUSE = /quake|earthquake|disaster|flood|emergency|relief|homeless|\btents?\b|librar|\bbooks?\b|educat|school|\bkids?\b|child|mosque|masjid|animal|\bdogs?\b|\bcats?\b|\bpets?\b|shelter|\btrees?\b|forest|sapling|climate|scholar|student|zakat|deprem|afet|\bsel\b|çadır|evsiz|kütüphane|kitap|eğitim|okul|çocuk|cami|mescit|hayvan|köpek|kedi|barınak|ağaç|fidan|orman|burs|öğrenci|zekat|zekât/i;
 const GIVE = /\b(donate|donation|give|giving|gift|support|help out|split|send)\b|most need|urgent|wherever|bağış|bağışla|yardım etmek|destek ol|göndermek|ihtiyaç|acil|nereye|en çok/i;
-const MONEY = /\$\s?\d|\d+\s?(k\b|usd|dollars?|bucks|dolar|tl|lira|\$)/i;
+const MONEY = /[$€£₺]\s?\d|\d+\s?(k\b|usd|dollars?|bucks|dolar|tl\b|try\b|lira|eur\b|euros?|gbp\b|pounds?|[$€£₺])/i;
 const QUESTION = /\b(how|why|safe|trust|work)\b|nasıl|neden|güven|güvenli|çalışıyor/i;
 
 export function detectIntent(text: string): Intent {
@@ -57,3 +57,15 @@ export function replyLang(text: string, pageLang: Lang): Lang {
   if (/\b(the|and|for|thanks|thank|hello|hi|how|is|want|give|donate)\b/i.test(text)) return "en";
   return pageLang;
 }
+
+/** Which campaign categories a message names (index into CATEGORIES). */
+export const KEYWORDS: [RegExp, number][] = [
+  // whole words: "education" holds "cat", "already" holds "read", "content" holds "tent"
+  [/quake|earthquake|disaster|flood|emergency|relief|homeless|\btents?\b|deprem|afet|\bsel\b|çadır|evsiz/i, 0],
+  [/librar|\bbooks?\b|educat|school|\bkids?\b|child|\breading\b|kütüphane|kitap|eğitim|okul|çocuk/i, 1],
+  [/mosque|masjid|prayer|\bcami|mescit/i, 2],
+  [/animal|\bdogs?\b|\bcats?\b|\bpets?\b|\bshelters?\b|\bpaws?\b|hayvan|köpek|kedi|barınak|pati\b/i, 3],
+  [/\btrees?\b|forest|sapling|climate|wildfire|\bplant(s|ing)?\b|ağaç|fidan|orman|yangın/i, 4],
+  [/scholar|student|university|stipend|engineer|burs|öğrenci|üniversite/i, 5],
+];
+export const causeCategories = (text: string) => KEYWORDS.filter(([re]) => re.test(text)).map(([, c]) => c);
