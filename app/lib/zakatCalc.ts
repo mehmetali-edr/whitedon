@@ -8,9 +8,18 @@
 
 export type Manual = { goldG: number; silverG: number; cash: number; invest: number; business: number; owed: number; debts: number };
 export const EMPTY_MANUAL: Manual = { goldG: 0, silverG: 0, cash: 0, invest: 0, business: 0, owed: 0, debts: 0 };
-export type Basis = "gold" | "silver";
+export type Basis = "gold" | "goldTr" | "silver";
 export const GOLD_NISAB_G = 85;
+export const GOLD_TR_NISAB_G = 80.18;
 export const SILVER_NISAB_G = 595;
+/** The nisab methods offered side by side, each with where its figure comes from. WhiteDon picks none:
+ *  the person (or their scholar) chooses. */
+export const NISAB_METHODS: { basis: Basis; metal: "gold" | "silver"; grams: number; label: string; source: string }[] = [
+  { basis: "gold", metal: "gold", grams: GOLD_NISAB_G, label: "Gold, 85 g", source: "20 mithqal, the figure most calculators use" },
+  { basis: "goldTr", metal: "gold", grams: GOLD_TR_NISAB_G, label: "Gold, 80.18 g (Diyanet, Turkey)", source: "the figure Diyanet İşleri Başkanlığı uses" },
+  { basis: "silver", metal: "silver", grams: SILVER_NISAB_G, label: "Silver, 595 g", source: "200 dirhams" },
+];
+export const methodOf = (b: Basis) => NISAB_METHODS.find((m) => m.basis === b) ?? NISAB_METHODS[0];
 export const ASSETS_KEY = "whitedon-my-assets";
 
 /** dollars (as typed) -> whole cents; negatives and junk become 0 */
@@ -71,7 +80,8 @@ export function calcZakat(i: CalcInput): Calc {
   const assets = shown.reduce((t, r) => t + r.cents, 0);
   const debts = cents(m.debts);
   const net = Math.max(0, assets - debts);
-  const nisab = Math.round((i.basis === "gold" ? GOLD_NISAB_G * i.goldUsdPerG : SILVER_NISAB_G * i.silverUsdPerG) * 100);
+  const m0 = methodOf(i.basis);
+  const nisab = Math.round(m0.grams * (m0.metal === "gold" ? i.goldUsdPerG : i.silverUsdPerG) * 100);
   const above = nisab > 0 && net >= nisab;
   // 2.5% rounded down to the cent
   const due = above ? Math.floor((net * 25) / 1000) : 0;
@@ -80,9 +90,9 @@ export function calcZakat(i: CalcInput): Calc {
 
 /** Both methods side by side (method, threshold, result), so the person sees the effect of the choice. */
 export function compareBases(i: Omit<CalcInput, "basis">) {
-  return (["gold", "silver"] as Basis[]).map((basis) => {
+  return NISAB_METHODS.map(({ basis, grams, label, source }) => {
     const c = calcZakat({ ...i, basis });
-    return { basis, grams: basis === "gold" ? GOLD_NISAB_G : SILVER_NISAB_G, nisab: c.nisab, above: c.above, due: c.due };
+    return { basis, grams, label, source, nisab: c.nisab, above: c.above, due: c.due };
   });
 }
 
@@ -97,7 +107,7 @@ export function readSaved(raw: string | null): Saved {
     const s = JSON.parse(raw ?? "null");
     const v = { ...EMPTY_MANUAL };
     for (const k of Object.keys(v) as (keyof Manual)[]) v[k] = Math.max(0, Number(s?.v?.[k]) || 0);
-    return { v, basis: s?.basis === "silver" ? "silver" : "gold", at: typeof s?.at === "string" ? s.at : undefined, chosen: s?.chosen === true };
+    return { v, basis: s?.basis === "silver" || s?.basis === "goldTr" ? s.basis : "gold", at: typeof s?.at === "string" ? s.at : undefined, chosen: s?.chosen === true };
   } catch {
     return { v: { ...EMPTY_MANUAL }, basis: "gold" };
   }

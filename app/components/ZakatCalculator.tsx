@@ -8,7 +8,7 @@ import { useTokenBalance } from "./WalletCard";
 import PeopleBar, { usePeople } from "./People";
 import { ME, personKey } from "@/lib/people";
 import ZakatWallets, { NO_WALLETS, type WalletSum } from "./ZakatWallets";
-import { ASSETS_KEY, EMPTY_MANUAL, GOLD_NISAB_G, SILVER_NISAB_G, calcZakat, compareBases, readSaved, usdOf, type Manual } from "@/lib/zakatCalc";
+import { ASSETS_KEY, EMPTY_MANUAL, GOLD_NISAB_G, NISAB_METHODS, SILVER_NISAB_G, calcZakat, compareBases, methodOf, readSaved, usdOf, type Basis, type Manual } from "@/lib/zakatCalc";
 import { CURRENCIES, both, rateLine, type Currency } from "@/lib/currency";
 import { useFx } from "@/lib/useFx";
 export { GOLD_NISAB_G, SILVER_NISAB_G };
@@ -54,10 +54,10 @@ function Calc({ person }: { person: string }) {
   const { bal } = useTokenBalance();
   const [v, setV] = useState<Assets>(EMPTY);
   const [loaded, setLoaded] = useState(false);
-  const [basis, setBasisRaw] = useState<"gold" | "silver">("gold");
+  const [basis, setBasisRaw] = useState<Basis>("gold");
   // WhiteDon does not pick the nisab method: until the person chooses, both are shown
   const [chosen, setChosen] = useState(false);
-  const setBasis = (b: "gold" | "silver") => { setBasisRaw(b); setChosen(true); };
+  const setBasis = (b: Basis) => { setBasisRaw(b); setChosen(true); };
   const fx = useFx();
   const prices = useMetals();
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -121,8 +121,7 @@ function Calc({ person }: { person: string }) {
 
           <h2 style={{ fontSize: 19, marginTop: 6 }}>3. Nisab</h2>
           <div className="row wrap" style={{ gap: 8 }}>
-            <button className={"btn sm " + (basis === "gold" ? "" : "ghost")} onClick={() => setBasis("gold")}>Gold ({GOLD_NISAB_G} g)</button>
-            <button className={"btn sm " + (basis === "silver" ? "" : "ghost")} onClick={() => setBasis("silver")}>Silver ({SILVER_NISAB_G} g)</button>
+            {NISAB_METHODS.map((m) => <button key={m.basis} className={"btn sm " + (chosen && basis === m.basis ? "" : "ghost")} onClick={() => setBasis(m.basis)} title={m.source}>{m.label}</button>)}
           </div>
           <div className="note">
             Gold {$(g)} / g, silver {$(s)} / g · {priceSource(prices?.gold)}{prices ? `, ${new Date(prices.gold.at * 1000).toLocaleString()}` : ""}. Schools differ: many Hanafi scholars use the silver nisab (lower, so more people pay); many others use gold. WhiteDon does not choose for you.
@@ -132,7 +131,7 @@ function Calc({ person }: { person: string }) {
             <tbody>
               {compare.map((x) => (
                 <tr key={x.basis} style={chosen && basis === x.basis ? { fontWeight: 700 } : undefined}>
-                  <td>{x.basis === "gold" ? "Gold" : "Silver"}, {x.grams} g</td>
+                  <td>{x.label} <span className="note">· {x.source}</span></td>
                   <td>{$(usdOf(x.nisab))}</td>
                   <td>{x.above ? `above nisab: ${$(usdOf(x.due))} due` : "below nisab: none due"}</td>
                 </tr>
@@ -153,7 +152,7 @@ function Calc({ person }: { person: string }) {
             {fx.currency !== "USD" && <div className="note">{fx.snap ? `Shown in dollars and ${fx.currency}: ${rateLine(fx.snap)}. Payments are made in (test) dollars.` : `No ${fx.currency} rate could be read, so amounts stay in dollars.`}</div>}
             <div className="grid" style={{ gap: 10 }}>
               <div className="card pad stat" style={{ boxShadow: "none" }}><b>{$(net)}</b><span>net wealth</span></div>
-              <div className="card pad stat" style={{ boxShadow: "none" }}><b>{$(nisab)}</b><span>nisab ({basis})</span></div>
+              <div className="card pad stat" style={{ boxShadow: "none" }}><b>{$(nisab)}</b><span>nisab ({chosen ? methodOf(basis).label : "choose a method"})</span></div>
             </div>
             <div className="card pad" style={{ boxShadow: "none", background: "color-mix(in srgb, var(--brand) 8%, var(--surface))" }}>
               {!chosen ? (

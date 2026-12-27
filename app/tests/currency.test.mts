@@ -22,8 +22,11 @@ test("an old report uses the rate stored with it, not today's", () => {
 test("gold vs silver side by side; no live price means 'needs review', not a made-up value", async () => {
   const { calcZakat, compareBases, EMPTY_MANUAL } = await import("../lib/zakatCalc.ts");
   const base = { manual: { ...EMPTY_MANUAL, cash: 3000, goldG: 10 }, goldUsdPerG: 100, silverUsdPerG: 1, walletsReal: 0, walletsTest: 0, connectedTest: 0, includeTest: false, priceSource: "pyth" as const };
-  const [gold, silver] = compareBases(base);
+  const [gold, goldTr, silver] = compareBases(base);
   assert.deepEqual([gold.nisab, gold.above, silver.nisab, silver.above, silver.due], [850000, false, 59500, true, 10000]);
+  // Diyanet (Turkey) 80.18 g: offered beside 85 g with its source, never preselected
+  assert.deepEqual([goldTr.basis, goldTr.grams, goldTr.nisab], ["goldTr", 80.18, 801800]);
+  assert.match(goldTr.source, /Diyanet/);
   const off = calcZakat({ ...base, basis: "gold", priceSource: "fallback", unpriced: 2 });
   assert.equal(off.nisabReview, true);
   assert.equal(off.assets, 300000); // the 10 g of gold are not counted at a demo price

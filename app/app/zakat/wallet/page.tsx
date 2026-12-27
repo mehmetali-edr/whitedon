@@ -23,7 +23,7 @@ import { GOLD_NISAB_G, SILVER_NISAB_G, priceSource, useMetals } from "@/componen
 import type { Madhhab, Split, ZakatState } from "@/lib/hawl";
 import { Glyph } from "@/components/Glyph";
 import ZakatWallets, { NO_WALLETS, type WalletSum } from "@/components/ZakatWallets";
-import { ASSETS_KEY, calcZakat, cents, readSaved, remainingOf, usdOf, type Basis, type Saved } from "@/lib/zakatCalc";
+import { ASSETS_KEY, NISAB_METHODS, calcZakat, cents, methodOf, readSaved, remainingOf, usdOf, type Basis, type Saved } from "@/lib/zakatCalc";
 import PeopleBar, { usePeople } from "@/components/People";
 import { ME, WAKALAH_NOTE, personHash, personKey, personName } from "@/lib/people";
 import { periodReminder } from "@/lib/backup";
@@ -312,15 +312,14 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
               <div className="row between"><span>Debts due now</span><b>−{usd(usdOf(calc?.debts ?? 0), 2)}</b></div>
               {!includeTest && (bal ?? 0) > 0 && <div className="note">Test money is not counted as wealth (turn it on in step 1, or use demo wealth).</div>}
               <div className="row wrap" style={{ gap: 8 }}>
-                <button className={"btn sm " + (chosen && basis === "gold" ? "" : "ghost")} onClick={() => setBasis("gold")}>Gold nisab ({GOLD_NISAB_G} g)</button>
-                <button className={"btn sm " + (chosen && basis === "silver" ? "" : "ghost")} onClick={() => setBasis("silver")}>Silver nisab ({SILVER_NISAB_G} g)</button>
+                {NISAB_METHODS.map((m) => <button key={m.basis} className={"btn sm " + (chosen && basis === m.basis ? "" : "ghost")} onClick={() => setBasis(m.basis)} title={m.source}>{m.label}</button>)}
               </div>
-              {!chosen && <div className="verdict hold">Choose gold or silver nisab first: it is your choice (or your scholar&apos;s), and WhiteDon does not make it. Until then no period starts and nothing is paid.</div>}
+              {!chosen && <div className="verdict hold">Choose a nisab method first: it is your choice (or your scholar&apos;s), and WhiteDon does not make it. Until then no period starts and nothing is paid.</div>}
               {calc?.nisabReview && <div className="verdict hold">Needs review: no live gold or silver price, so the nisab is not reliable right now.</div>}
               {!!calc?.review.length && <div className="note">Needs review, not counted: {calc.review.map((r) => r.label + (r.note ? ` (${r.note})` : "")).join("; ")}.</div>}
               <div className="kpis">
                 <div><span className="note">Net wealth</span><b>{usd(balance, 2)}</b></div>
-                <div><span className="note">Nisab ({basis})</span><b>{usd(nisab, 2)}</b></div>
+                <div><span className="note">Nisab ({chosen ? `${methodOf(basis).label}: ${methodOf(basis).source}` : "choose a method"})</span><b>{usd(nisab, 2)}</b></div>
                 <div><span className="note">{fixed ? "This period's estimate (kept from the first payment)" : "2.5% estimate"}</span><b style={{ color: periodDue ? "var(--brand)" : undefined }}>{usd(periodDue, 2)}</b>{fixed && Math.abs(fixed - due) >= 0.01 && <span className="note">today&apos;s figure: {usd(due, 2)}</span>}</div>
               </div>
               {v?.hawl && (
@@ -357,7 +356,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                   <div className="note">Loading today's gold and silver prices…</div>
                 ) : balance < nisab ? (
                   <div className="grid" style={{ gap: 8 }}>
-                    <div className="verdict hold">Below nisab: your net wealth here is {usd(balance, 2)} and today's {basis} nisab is {usd(nisab, 2)}, so no hawl starts and no zakat is due. Sadaqah is always welcome.</div>
+                    <div className="verdict hold">Below nisab: your net wealth here is {usd(balance, 2)} and today's nisab ({methodOf(basis).label}) is {usd(nisab, 2)}, so no hawl starts and no zakat is due. Sadaqah is always welcome.</div>
                     <div className="row wrap" style={{ gap: 8 }}>
                       <Link className="btn ghost sm" href="/zakat/calculator">Use my assets (calculator) →</Link>
                       <button className="btn sm" onClick={useDemoWealth}>Try with demo wealth</button>
