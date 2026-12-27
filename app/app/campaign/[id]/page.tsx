@@ -20,7 +20,7 @@ import { useTokenBalance } from "@/components/WalletCard";
 import { OrgBadge, useCanGive } from "@/components/OrgBadge";
 import { InkindSection } from "@/components/Inkind";
 import { Deliveries, IndependentPanel, PayeeLabel, RulesBadge } from "@/components/Rules";
-import { CatGlyph, Glyph } from "@/components/Glyph";
+import { Glyph } from "@/components/Glyph";
 import { FundTag } from "@/components/Bits";
 import { QUIET_NAME, hidden, useQuiet } from "@/lib/quiet";
 import QuietToggle from "@/components/QuietToggle";
@@ -55,13 +55,11 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
             {isCharityId(meta.id) && state?.registry?.independents.find((i) => i.wallet === c?.rules?.independent)?.sandbox && <span className="chip warn">Test campaign</span>}
             {old && <span className="chip warn">Archive: old rules</span>}
             {meta.urgent && <span className="chip urgent">Urgent</span>}
-            <span className="chip"><CatGlyph k={CATEGORIES[meta.category].key} /> {CATEGORIES[meta.category].label}</span>
-            <FundTag meta={meta} inline />
-            <span className="chip">{meta.location}</span>
             {c && <RulesBadge c={c} />}
           </div>
           <h1>{meta.title}</h1>
-          <div style={{ color: "#ddd3ff" }}>Organised by {meta.org}</div>
+          <div className="c-meta">{CATEGORIES[meta.category].label} · {meta.location} · organised by {meta.org}</div>
+          <div><FundTag meta={meta} inline /></div>
           <OrgBadge name={meta.org} light />
         </div>
       </section>

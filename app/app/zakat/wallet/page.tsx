@@ -72,12 +72,11 @@ function ZakatWallet() {
   return (
     <>
       <div className="row wrap" role="tablist" style={{ gap: 8, marginBottom: 12, alignItems: "center" }}>
-        <button role="tab" aria-selected={!demoMode} className={"btn" + (demoMode ? " ghost" : "")} onClick={() => setDemoMode(false)}>My zakat</button>
-        <button role="tab" aria-selected={demoMode} className={"btn" + (demoMode ? "" : " ghost")} onClick={() => setDemoMode(true)}>Try it with test money (demo)</button>
+        <span className="seg"><button role="tab" aria-selected={!demoMode} onClick={() => setDemoMode(false)}>My zakat</button><button role="tab" aria-selected={demoMode} onClick={() => setDemoMode(true)}>Practice with test money</button></span>
         <span className="note">{demoMode ? "Demo: a separate practice year in test money. Your real records are not touched." : "Not ready to pay for real? Try the whole cycle in demo first."}</span>
       </div>
       {!demoMode && (
-        <details className="card pad" style={{ marginBottom: 12 }} open={person !== ME}>
+        <details style={{ marginBottom: 12 }} open={person !== ME}>
           <summary className="note">More options: paying zakat for someone else (family)?</summary>
           <PeopleBar />
         </details>

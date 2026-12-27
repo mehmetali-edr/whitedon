@@ -52,7 +52,7 @@ export default function DisasterAlerts() {
         <h2 style={{ fontSize: 19 }}><span className="pulse" /> Live disaster feed</h2>
         <span className="note">USGS earthquakes (M5+) and GDACS alerts · updated {when(f.fetchedAt)}</span>
       </div>
-      <div className="note">Real events, shown for information only. The campaigns here are samples in made-up places, so no event is linked to one. When an event hits a region where a verified real campaign runs, WhiteDon would show the event on that campaign and freeze the prices from before it, so the Auditor can spot price jumps.</div>
+      <div className="note">Real events, for information. When one hits where a real campaign runs, the Auditor freezes the prices from before it to catch price jumps.</div>
       {f.matches.filter((m, i, a) => a.findIndex((x) => x.event.id === m.event.id) === i).slice(0, 3).map((m) => <EventCard key={m.event.id + m.campaign} m={m} />)}
       <button className="linkish note" style={{ justifySelf: "start" }} onClick={() => setAll(!all)}>{all ? "Hide" : "Show"} the latest {Math.min(8, f.events.length)} events worldwide</button>
       {all && f.events.slice(0, 8).map((e) => (

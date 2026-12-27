@@ -303,3 +303,35 @@ a.wm-item { display: block; text-decoration: none; }
 .quiet-toggle { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
 .quiet-toggle input { margin-top: 3px; }
 .quiet-toggle .note { display: block; margin-top: 2px; }
+
+/* receipt path: a timeline, not four equal boxes */
+.rp-steps { gap: 0 22px; }
+.rp-steps li { background: none; border: 0; border-top: 2px solid rgba(216, 154, 78, 0.55); border-radius: 0; padding: 14px 0 0; }
+.rp-steps li:not(:last-child)::after { display: none; }
+.rp-ico { margin-top: -31px; background: var(--bg, #fbf6f0); border: 2px solid rgba(216, 154, 78, 0.55); border-radius: 50%; }
+.rp-more summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.rp-more[open] { display: grid; gap: 10px; }
+@media (max-width: 520px) { .rp-steps li { border-top: 0; border-left: 2px solid rgba(216, 154, 78, 0.55); padding: 0 0 12px 12px; } .rp-ico { margin-top: 0; } }
+
+/* inner pages: a plain editorial header instead of a dark gradient banner with a dot grid */
+.page-hero, [data-theme="dark"] .page-hero { background: none !important; box-shadow: none !important; color: var(--text); border-radius: 0; padding: 4px 0 18px !important; margin: 4px 0 22px !important; overflow: visible; border-bottom: 1px solid color-mix(in srgb, var(--gold-2, #d89a4e) 45%, transparent); }
+.page-hero::before, .page-hero::after { display: none !important; }
+.page-hero h1 { color: var(--text) !important; }
+.page-hero .muted, .page-hero p { color: var(--muted) !important; }
+:root:not([data-theme="dark"]) .page-hero .eyebrow, .page-hero .eyebrow { color: var(--gold-2, #b9763a); }
+.page-hero .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.page-hero .btn.ghost:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.page-hero .btn.white { box-shadow: none; border: 1px solid var(--line); }
+
+/* need lists: rows, not a stack of boxed cards */
+.need { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 0; }
+.need:last-child { border-bottom: 0; }
+
+/* campaign hero: a meta line instead of a row of pills */
+.c-meta { color: #efdccf; font-size: 14px; }
+.c-head .fund-tag.inline { background: rgba(255, 255, 255, 0.92); color: #5a2a10; }
+
+/* one segmented switch instead of two big buttons */
+.seg { display: inline-flex; padding: 3px; border-radius: 99px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 4%, transparent); }
+.seg button { border: 0; background: none; padding: 7px 14px; border-radius: 99px; font: inherit; font-weight: 600; font-size: 14px; color: var(--muted); cursor: pointer; }
+.seg button[aria-selected="true"] { background: var(--card, #fff); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }

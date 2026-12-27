@@ -77,7 +77,7 @@ export default function ReceiptPath({ state }: { state: ChainState | null }) {
     <section className="card pad receipt-path" aria-label="One gift, with its receipts">
       <div className="row between wrap" style={{ gap: 8 }}>
         <h2 style={{ fontSize: 20 }}>{r?.zakat ? "One zakat, with its receipts" : "One gift, with its receipts"}</h2>
-        <span className="chip">Run on Solana devnet · sandbox test roles</span>
+        <span className="note">Solana devnet · test roles</span>
       </div>
       {!r && <div className="note">{state ? "The sample run could not be read from Solana right now." : "Reading Solana…"}</div>}
       {r && (
@@ -103,8 +103,13 @@ export default function ReceiptPath({ state }: { state: ChainState | null }) {
         </ol>
       )}
       {r && r.asnaf.length > 0 && <p className="rp-asnaf"><span className="fund-tag zakat">Asnaf</span> {asnafLong(r.asnaf)}. <span className="note">{ELIGIBILITY_NOTE}</span></p>}
-      {r && <PoolLine c={r.camp} paid={r.paid} />}
-      {r && <WhoSigns c={r.camp} testRole={r.testRole} />}
+      {r && (
+        <details className="rp-more">
+          <summary>Who signs, and why the amounts differ</summary>
+          <PoolLine c={r.camp} paid={r.paid} />
+          <WhoSigns c={r.camp} testRole={r.testRole} />
+        </details>
+      )}
       <div className="row wrap" style={{ gap: 10 }}>
         <Link className="btn ghost sm" href={r?.track ?? "/track"}>Follow this gift step by step</Link>
         <Link className="btn ghost sm" href="/sandbox#cheat">Try to cheat it</Link>

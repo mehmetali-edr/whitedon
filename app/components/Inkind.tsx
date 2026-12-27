@@ -351,7 +351,7 @@ export function InkindSection({ campaign }: { campaign: number }) {
         <h2 style={{ fontSize: 19 }}>Give goods instead</h2>
         <Link href="/goods" className="btn ghost sm">My parcels</Link>
       </div>
-      <p className="note" style={{ margin: 0 }}>Try sending goods too (a sample need list: please do not post a real parcel). The auditor warns before you send more than is needed, and surplus that arrives is moved on to a campaign that still needs it. The charity signs every receipt on Solana.</p>
+      <p className="note" style={{ margin: 0 }}>A sample need list, so please do not post a real parcel. The charity signs a receipt on Solana for each one that arrives.</p>
       <NeedList campaign={campaign} onPick={(i) => { setPick(i); setOpen(true); }} />
       {open ? (
         <div className="pledge">

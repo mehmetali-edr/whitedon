@@ -25,8 +25,7 @@ export default function Goods() {
         <div>
           <h1 style={{ fontSize: 30 }}>Give a blanket, not just a dollar</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
-            Sample need lists for the sample campaigns: try the flow, but please do not post a real parcel. See what each campaign still needs, pledge from your wallet, ship the parcel, and get a receipt the charity signs on Solana when it arrives.
-            The auditor warns before you send more than is needed and moves any surplus on to a campaign that still needs it.
+            Pledge what a campaign still needs, ship it, and get a receipt the charity signs on Solana when it arrives. These are sample lists: please do not post a real parcel.
           </p>
         </div>
       </div>
