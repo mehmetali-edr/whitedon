@@ -163,6 +163,8 @@ export default function ZakatWallets({ onChange, step = 1, person = ME }: { onCh
 
       {shown.map((r) => {
         const st = status(r);
+        // a devnet wallet is test money: kept out of the wealth unless "Count test money too" is on
+        const offTest = r.net === "devnet" && !includeTest;
         const coins = (r.coins ?? []).filter((c) => classify(c) === "counted");
         return (
           <div key={id(r)} className="wallet-box">
@@ -172,11 +174,11 @@ export default function ZakatWallets({ onChange, step = 1, person = ME }: { onCh
                 <span className={`chip ${r.net !== "devnet" ? "ok" : ""}`}>{r.net !== "devnet" ? "real" : "test"}</span>
               </span>
               <span className="row" style={{ gap: 12 }}>
-                {st.value !== null && <b>{$(st.value)}</b>}
+                {st.value !== null && (offTest ? <span className="note" title="Test money is not counted as wealth">{$(st.value)} test · not counted</span> : <b>{$(st.value)}</b>)}
                 <button className="linkish note" onClick={() => setList(list.filter((x) => id(x) !== id(r)))}>Remove</button>
               </span>
             </div>
-            <div className="note">{st.text}</div>
+            <div className="note">{offTest && st.value ? "Test money (devnet): not counted as wealth. Turn on “Count test money too” below to try the demo with it." : st.text}</div>
             {(() => {
               const elsewhere = sharesElsewhere(r);
               const mine = list.find((x) => id(x) === id(r));

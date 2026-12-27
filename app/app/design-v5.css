@@ -211,7 +211,7 @@ h1 em, h2 em { font-style: italic; color: var(--brand); }
 .wallets-step{border:1px solid color-mix(in srgb,var(--brand) 35%,transparent);box-shadow:0 10px 30px -18px color-mix(in srgb,var(--brand) 60%,transparent)}
 .wallets-total{display:grid;justify-items:end;gap:2px;text-align:right}
 .wallets-total b{font-size:28px;line-height:1.1;font-family:var(--font-display,inherit)}
-.wallet-box{border:1px solid var(--line,rgba(0,0,0,.08));border-radius:14px;padding:10px 12px;display:grid;gap:6px;background:color-mix(in srgb,var(--card,#fff) 85%,transparent)}
+.wallet-box{border:1px solid var(--line,rgba(0,0,0,.08));border-radius:14px;padding:10px 12px;display:grid;gap:6px;background:color-mix(in srgb,var(--surface) 85%,transparent);color:var(--text)}
 .wallet-box summary{cursor:pointer}
 @media (max-width:600px){.wallets-total{justify-items:start;text-align:left}}
 
