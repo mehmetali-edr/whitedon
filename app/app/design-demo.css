@@ -272,3 +272,18 @@ a.wm-item { display: block; text-decoration: none; }
 [data-theme="dark"], .side { --logo-l: #E09A55; --logo-r: #F1CB8A; --logo-hl: #E3A05A; --logo-hr: #EDC07A; }
 .brand-mark { background: none !important; box-shadow: none !important; width: auto !important; height: auto !important; border-radius: 0 !important; }
 .brand-mark svg { stroke: none; display: block; }
+
+/* zakat demo: the Next box, the calculator and the statement sit on the dark stage */
+.zd-next { background: rgba(18, 9, 8, 0.72) !important; color: #f6ece4; border: 2px solid #5fc08a !important; }
+.zd-next .muted { color: #cdb8aa; }
+.demo-stage .note { color: #cdb8aa; }
+.zd-glyph { color: #f3c98a; }
+.zd-calc label.field { display: grid; gap: 4px; font-size: 14px; color: #e4d3c6; }
+.zd-calc input[type="text"], .zd-calc input:not([type]) { background: rgba(255, 255, 255, 0.92); color: #2a1712; border: 1px solid rgba(255, 220, 180, 0.4); border-radius: 10px; padding: 8px 10px; width: 180px; }
+.zd-calc legend { color: #fff; margin-bottom: 4px; }
+.zd-panel { background: rgba(18, 9, 8, 0.72); color: #f6ece4; border: 1px solid rgba(255, 220, 180, 0.25); border-radius: 18px; padding: 18px 22px; }
+.zd-panel h2 { color: #fff; font-family: var(--display); font-weight: 400; }
+.zd-panel table { width: 100%; border-collapse: collapse; }
+.zd-panel td { padding: 8px 10px; border-top: 1px solid rgba(255, 220, 180, 0.14); vertical-align: top; }
+.zd-panel td:first-child { color: #f3c98a; font-weight: 700; white-space: nowrap; }
+.zd-panel a.x { color: #f3c98a; }

@@ -30,6 +30,7 @@ const STEPS = [
   { key: "receipt", who: "Family, then giver", title: "Receipt and yearly statement", rule: "The family says “received” without a wallet or a name", next: "The family confirms: show my receipt" },
 ] as const;
 type Key = (typeof STEPS)[number]["key"];
+const GLYPH = { calc: "chart", pay: "lock", invoices: "receipt", decide: "pen", deliver: "box", receipt: "check" } as const;
 
 export default function Demo() {
   const prices = useMetals();
@@ -141,7 +142,7 @@ export default function Demo() {
         <div className="demo-dots">{STEPS.map((s, i) => <span key={s.key} className={doneKey(s.key) ? "on" : i === idx ? "cur" : ""} title={s.title} />)}</div>
       </div>
 
-      <div className="card pad zd-next" role="status" style={{ display: "grid", gap: 10, margin: "14px 0", border: "2px solid #3a8f5c" }}>
+      <div className="zd-next zd-panel" role="status" style={{ display: "grid", gap: 10, margin: "14px 0" }}>
         {step ? (
           <>
             <div><b>Next: {step.title}</b> <span className="muted">· {step.who}</span></div>
@@ -167,14 +168,14 @@ export default function Demo() {
           const r = s.key === "calc" ? undefined : res[s.key];
           return (
             <li key={s.key} className={`demo-step zd-step ${done ? "done" : cur ? "next cur" : "todo"}`}>
-              <span className="demo-orb"><span className="demo-num">{done ? "✓" : i + 1}</span></span>
+              <span className="demo-orb"><span className="zd-glyph"><Glyph name={GLYPH[s.key]} size={40} /></span><span className="demo-num">{done ? "✓" : i + 1}</span></span>
               <div className="demo-body">
                 <span className="demo-who">{s.who}</span>
                 <h2>{s.title}</h2>
                 <div className="note" style={{ margin: "2px 0 8px" }}><Glyph name="lock" size={12} /> <b>Rule:</b> {s.rule}</div>
 
                 {s.key === "calc" && (
-                  <div style={{ display: "grid", gap: 10 }}>
+                  <div className="zd-calc" style={{ display: "grid", gap: 10 }}>
                     <div className="row wrap" style={{ gap: 10 }}>
                       <label className="field">Cash and savings (test $)<input inputMode="decimal" value={cash} disabled={calcDone} onChange={(e) => setCash(e.target.value)} placeholder="0" /></label>
                       <label className="field">Gold (grams)<input inputMode="decimal" value={goldG} disabled={calcDone} onChange={(e) => setGoldG(e.target.value)} placeholder="0" /></label>
@@ -224,7 +225,7 @@ export default function Demo() {
       {receipt && res.receipt && <Statement r={receipt} />}
 
       {cast.length > 0 && (
-        <details className="card pad" style={{ marginTop: 14 }}>
+        <details className="zd-panel" style={{ marginTop: 14 }}>
           <summary><b>Who plays which role (test keys)</b></summary>
           <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
             {cast.map((c) => <li key={c.role}>{c.role}: <a className="x mono" href={`https://explorer.solana.com/address/${c.wallet}?cluster=devnet`} target="_blank" rel="noreferrer">{c.wallet.slice(0, 4)}…{c.wallet.slice(-4)}</a></li>)}
@@ -279,10 +280,10 @@ function Visual({ k, r, receipt }: { k: Key; r: Res; receipt: Receipt | null }) 
 
 function Statement({ r }: { r: Receipt }) {
   return (
-    <div id="zd-statement" className="card pad" style={{ marginTop: 16, display: "grid", gap: 10 }}>
+    <div id="zd-statement" className="zd-panel" style={{ marginTop: 16, display: "grid", gap: 10 }}>
       <h2 style={{ fontSize: 22 }}><Glyph name="receipt" size={18} /> DEMO · My zakat statement {new Date().getFullYear()}</h2>
       <div className="note">Test dollars on Solana devnet. Your real statement is under <Link className="x" href="/zakat/wallet">Pay my zakat</Link>, signed in with your own wallet.</div>
-      <table className="table">
+      <table>
         <tbody>
           <tr><td>Zakat paid</td><td><b>{$(r.zakat)}</b> to “Zakat demo: food for flood families”</td></tr>
           <tr><td>Spent from it</td><td>{$(r.zakatSpent)}: {r.food?.description} · tagged {asnafName(r.food?.asnaf)} · {r.food?.approvedBy} approvals incl. the independent signer · paid to the verified supplier</td></tr>
