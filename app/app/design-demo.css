@@ -288,3 +288,13 @@ a.wm-item { display: block; text-decoration: none; }
 .zd-panel td:first-child { color: #f3c98a; font-weight: 700; white-space: nowrap; }
 .zd-panel a.x { color: #f3c98a; }
 .demo-stage .verdict { color: #2a1712; }
+
+/* parcel proofs: what the giver can expect, and who adds each proof */
+.ship-steps { flex-wrap: wrap; }
+.proofs { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.proofs-title { font-size: 15px; }
+.proof-row { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; font-size: 14px; }
+.proof-dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--muted); }
+.proof-dot.on { background: #22a65a; color: #fff; }
+.proof-wait { color: var(--muted); font-style: italic; }
+.proof-photo { width: 120px; height: 90px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); display: block; }

@@ -116,7 +116,7 @@ function Depot() {
 
           {last && (
             <>
-              <ShipmentCard s={last} depot />
+              <ShipmentCard s={last} depot depotTools />
               {(last.surplus ?? 0) > 0 && !last.redirect && (
                 <div className="card pad grid" style={{ gap: 10 }}>
                   <div className="verdict hold" style={{ fontSize: 13.5 }}>
@@ -133,6 +133,7 @@ function Depot() {
               )}
             </>
           )}
+          {recent.filter((s) => !s.depotPhoto && s.code !== done).slice(0, 3).map((s) => <ShipmentCard key={s.code} s={s} depot depotTools />)}
         </div>
 
         <aside className="stack" style={{ position: "sticky", top: 90 }}>

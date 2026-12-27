@@ -24,6 +24,10 @@ export type Shipment = {
   surplus?: number;
   /** Surplus moved on to another campaign (also signed by the charity). */
   redirect?: { to: number; qty: number; at: number; memoTx?: string; recordHash?: string };
+  /** The giver's own invoice or shipping receipt: only its fingerprint is kept (the file stays with the giver), put on Solana. */
+  giverProof?: { kind: "invoice" | "shipping"; sha256: string; at: number; memoTx?: string };
+  /** The depot's photo of the parcel as it arrived (no people, no addresses); its fingerprint is put on Solana. */
+  depotPhoto?: { sha256: string; at: number; memoTx?: string };
   /** Auditor notes at pledge and at receipt. */
   notes: string[];
 };

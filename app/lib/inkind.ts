@@ -154,10 +154,33 @@ async function redirectSurplusUnlocked(code: string, to: number) {
   return x;
 }
 
+/** A proof for a parcel: the giver's invoice / shipping receipt, or the depot's photo. Only the sha256 is
+ *  stored here and anchored on Solana by WhiteDon's key; the depot photo itself (downscaled) is kept apart
+ *  so the giver can see it. Each proof can be added once. */
+async function addProofUnlocked(code: string, which: "giver" | "depot", sha256: string, kind: "invoice" | "shipping" = "shipping") {
+  const s0 = await readInkind();
+  const sh = s0.shipments.find((x) => x.code === code);
+  if (!sh) throw new Error("No parcel with this shipping code.");
+  if (which === "giver" && sh.giverProof) throw new Error("Your receipt for this parcel is already recorded.");
+  if (which === "depot" && sh.depotPhoto) throw new Error("The depot photo for this parcel is already recorded.");
+  if (which === "depot" && sh.status !== "received") throw new Error("Receive the parcel first, then add its photo.");
+  const memoTx = await anchorAs(keys.org, memoText(which === "giver" ? "inkind-giver-proof" : "inkind-depot-photo", sha256, sh.code));
+  const s = await readInkind();
+  const x = s.shipments.find((y) => y.code === code)!;
+  if (which === "giver") x.giverProof = { kind, sha256, at: Date.now(), memoTx };
+  else x.depotPhoto = { sha256, at: Date.now(), memoTx };
+  await save(s);
+  return x;
+}
+export const addProof = (code: string, which: "giver" | "depot", sha256: string, kind?: "invoice" | "shipping") => withKeyLock(KEY, () => addProofUnlocked(code, which, sha256, kind));
+
 /** For /verify: the receipt records, so a pasted record or its hash can be matched. */
 export async function inkindProofs() {
   const s = await readInkind();
-  return s.shipments.filter((x) => x.recordHash).map((x) => ({ code: x.code, hash: x.recordHash!, tx: x.memoTx!, redirect: x.redirect }));
+  return [
+    ...s.shipments.filter((x) => x.recordHash).map((x) => ({ code: x.code, hash: x.recordHash!, tx: x.memoTx!, redirect: x.redirect })),
+    ...s.shipments.flatMap((x) => [x.giverProof, x.depotPhoto].filter((p) => p?.memoTx).map((p) => ({ code: x.code, hash: p!.sha256, tx: p!.memoTx!, redirect: undefined }))),
+  ];
 }
 
 /** read-modify-write of the in-kind state, one save at a time */
