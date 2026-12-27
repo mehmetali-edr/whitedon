@@ -95,6 +95,8 @@ export type CampaignView = {
   threshold: number;
   auditor: string;
   zakatRaised: number;
+  /** v8: zakat already paid to asnaf-tagged invoices (the campaign's zakat ledger) */
+  zakatSpent?: number;
   /** v5 settings (close, deadline, auditor timeout, fast path); absent for campaigns without them. */
   ext?: CampaignExtView;
   /** v6 new rules: a desk-verified independent signer must approve every payout, only verified
@@ -140,6 +142,32 @@ export const zakatAccounts = (campaign: PublicKey, invoice: PublicKey) => [
   { pubkey: asnafTagPda(invoice), isSigner: false, isWritable: false },
   { pubkey: zakatLedgerPda(campaign), isSigner: false, isWritable: true },
 ];
+/**
+ * What is in the vault now (raised - paid out - refunded), split into the zakat and the general
+ * gifts the v8/v9 program keeps apart. After a close, general gifts go back by formula; unused zakat
+ * is held for review (no rule decides it automatically).
+ */
+export function fundOf(c: Pick<CampaignView, "raised" | "spent" | "zakatRaised" | "zakatSpent" | "ext">) {
+  const cents = (x: number) => Math.round(x * 100);
+  const refunded = cents(c.ext?.refunded ?? 0);
+  const vault = Math.max(0, cents(c.raised) - cents(c.spent) - refunded);
+  const zakatLeft = Math.max(0, cents(c.zakatRaised) - cents(c.zakatSpent ?? 0));
+  const ended = !!c.ext?.closed || (!!c.ext?.deadline && c.ext.deadline * 1000 <= Date.now());
+  const zakat = Math.min(vault, zakatLeft);
+  return { vault: vault / 100, zakat: zakat / 100, general: (vault - zakat) / 100, refunded: refunded / 100, zakatHeld: ended && zakat > 0 ? zakat / 100 : 0 };
+}
+
+/** v9: when each signer seat changed hands, and who approved an invoice (one record per signer). */
+export const signerLogPda = (campaign: PublicKey) => PublicKey.findProgramAddressSync([Buffer.from("signers"), campaign.toBuffer()], PROGRAM_ID)[0];
+export const approvalPda = (invoice: PublicKey, signer: PublicKey) => PublicKey.findProgramAddressSync([Buffer.from("approval"), invoice.toBuffer(), signer.toBuffer()], PROGRAM_ID)[0];
+/** A payout counts approvals by the CURRENT signer of each seat: it carries the signer log and every signer's approval record. */
+export const approvalAccounts = (campaign: PublicKey, invoice: PublicKey, signers: string[]) =>
+  [signerLogPda(campaign), ...signers.map((s) => approvalPda(invoice, new PublicKey(s)))].map((pubkey) => ({ pubkey, isSigner: false, isWritable: false }));
+/** v9: an approval that names its signer (approve_signed); the signer log rides along. */
+export const approveAccounts = (campaign: PublicKey, invoice: PublicKey, signer: PublicKey) => ({
+  accounts: { signer, campaign, invoice, approval: approvalPda(invoice, signer) },
+  rest: [{ pubkey: signerLogPda(campaign), isSigner: false, isWritable: false }],
+});
 /** What a delivery confirmation carries, so v7 can see that a sandbox witness acts in a test campaign. */
 export const deliveryAccounts = (campaign: PublicKey, independent?: PublicKey | string) =>
   [{ pubkey: campaign, isSigner: false, isWritable: false }, ...ruleAccounts(campaign, undefined, independent)];
@@ -231,6 +259,8 @@ export type InvoiceView = {
   withdrawn?: { at: number; reason: string; tx: string };
   /** v6: delivery confirmations by desk-verified witnesses (on chain). */
   deliveries?: DeliveryView[];
+  /** v9: who approved, by their own key (approve_signed records) */
+  approvedBy?: { signer: string; at: number }[];
   /** v8: the asnaf class the charity tagged it with (zakat may pay it), and recipients' receipts. */
   asnaf?: number;
   receipts?: ReceiptView[];

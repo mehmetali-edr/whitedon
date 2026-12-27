@@ -143,7 +143,7 @@ describe("whitedon v8 (zakat sub-vault, receipts)", () => {
     const pending = inv(c, h("v8-untagged-next"));
     const proof = h(recipient.publicKey.toBuffer());
     const confirm = (i: PublicKey, p: Buffer, asnaf: number, who = recipient) =>
-      program.methods.confirmReceipt([...p], asnaf).accounts({ recipient: who.publicKey, campaign: c.campaign, invoice: i, receipt: receiptOf(i, p) }).signers([who]).rpc();
+      program.methods.confirmReceipt([...p], asnaf).accounts({ recipient: who.publicKey, campaign: c.campaign, invoice: i, receipt: receiptOf(i, p) }).remainingAccounts([acc(tagOf(i))]).signers([who]).rpc();
     await expectErr(confirm(pending, proof, 2), "NotPending");
     await expectErr(confirm(paid, proof, 0), "BadAsnaf");
     await expectErr(confirm(paid, h("someone else"), 2), "BadProof");
@@ -161,7 +161,7 @@ describe("whitedon v8 (zakat sub-vault, receipts)", () => {
     const code = Buffer.from("WD-7Q4K-93XM");
     const proof = h(code);
     const issue = (who: Keypair) =>
-      program.methods.issueReceiptCode([...proof], 1).accounts({ witness: who.publicKey, witnessReg: pda(Buffer.from("witness"), who.publicKey.toBuffer()), campaign: c.campaign, invoice: paid, receipt: receiptOf(paid, proof) }).signers([who]).rpc();
+      program.methods.issueReceiptCode([...proof], 1).accounts({ witness: who.publicKey, witnessReg: pda(Buffer.from("witness"), who.publicKey.toBuffer()), campaign: c.campaign, invoice: paid, receipt: receiptOf(paid, proof) }).remainingAccounts([acc(tagOf(paid))]).signers([who]).rpc();
     await expectErr(issue(stranger), "AccountNotInitialized");
     await issue(witness);
     const redeem = (x: Buffer) => program.methods.redeemReceiptCode(x).accounts({ payer: stranger.publicKey, receipt: receiptOf(paid, proof) }).signers([stranger]).rpc();

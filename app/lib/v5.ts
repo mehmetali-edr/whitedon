@@ -7,11 +7,12 @@ import { Connection, PublicKey, SystemProgram, Transaction, type TransactionInst
 import { TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import type { WalletContextState } from "@solana/wallet-adapter-react";
 import {
-  confirmTx, extPda, ruleAccounts, zakatAccounts, receiptPda, witnessPda, fastPda, getProgram, invoicePda, proposalPda, refundPda, toUnits, vaultPda,
+  confirmTx, extPda, ruleAccounts, zakatAccounts, receiptPda, witnessPda, zakatLedgerPda, asnafTagPda, signerLogPda, fastPda, getProgram, invoicePda, proposalPda, refundPda, toUnits, vaultPda,
   type CampaignView, type DonationView, type InvoiceView,
 } from "./chain";
 
 type W = Pick<WalletContextState, "sendTransaction"> & { publicKey: PublicKey | null };
+const ro = (pubkey: PublicKey) => ({ pubkey, isSigner: false, isWritable: false });
 
 function program(conn: Connection, who: PublicKey) {
   const ro = { publicKey: who, signTransaction: async <T,>(t: T) => t, signAllTransactions: async <T,>(t: T[]) => t };
@@ -44,7 +45,7 @@ export async function claimRefund(conn: Connection, w: W, c: CampaignView, d: Do
     await program(conn, me).methods.claimRefund().accounts({
       donor: me, campaign: camp, ext: extPda(camp), donation, refund: refundPda(donation), mint, vault: vaultPda(camp),
       donorToken: ata, tokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId,
-    }).instruction(),
+    }).remainingAccounts([ro(zakatLedgerPda(camp))]).instruction(),
   ]);
 }
 
@@ -65,7 +66,7 @@ export async function closeCampaign(conn: Connection, w: W, c: CampaignView) {
   const camp = new PublicKey(c.pda);
   return send(conn, w, [
     ...(await extIxs(conn, w, c)),
-    await program(conn, me).methods.closeCampaign().accounts({ authority: me, campaign: camp, vault: vaultPda(camp), ext: extPda(camp), systemProgram: SystemProgram.programId }).instruction(),
+    await program(conn, me).methods.closeCampaign().accounts({ authority: me, campaign: camp, vault: vaultPda(camp), ext: extPda(camp), systemProgram: SystemProgram.programId }).remainingAccounts([ro(zakatLedgerPda(camp))]).instruction(),
   ]);
 }
 
@@ -79,7 +80,7 @@ export async function propose(conn: Connection, w: W, c: CampaignView, kind: "ro
     ...(await extIxs(conn, w, c)),
     await program(conn, me).methods.propose(kind === "close" ? 1 : 0, old ? new PublicKey(old) : zero, next ? new PublicKey(next) : zero).accounts({
       signer: me, campaign: camp, vault: vaultPda(camp), ext: extPda(camp), proposal: proposalPda(camp, nonce), systemProgram: SystemProgram.programId,
-    }).remainingAccounts(ruleAccounts(camp)).instruction(),
+    }).remainingAccounts([...ruleAccounts(camp), ro(zakatLedgerPda(camp)), { pubkey: signerLogPda(camp), isSigner: false, isWritable: true }]).instruction(),
   ]);
 }
 
@@ -89,7 +90,7 @@ export async function approveProposal(conn: Connection, w: W, c: CampaignView, p
   return send(conn, w, [
     await program(conn, me).methods.approveProposal().accounts({
       signer: me, campaign: camp, vault: vaultPda(camp), ext: extPda(camp), proposal: new PublicKey(proposal), systemProgram: SystemProgram.programId,
-    }).remainingAccounts(ruleAccounts(camp)).instruction(),
+    }).remainingAccounts([...ruleAccounts(camp), ro(zakatLedgerPda(camp)), { pubkey: signerLogPda(camp), isSigner: false, isWritable: true }]).instruction(),
   ]);
 }
 
@@ -130,7 +131,8 @@ export async function confirmReceipt(conn: Connection, w: W, c: CampaignView, in
   const invoice = new PublicKey(inv.pda);
   return send(conn, w, [
     await program(conn, me).methods.confirmReceipt([...proof], asnaf)
-      .accounts({ recipient: me, campaign: new PublicKey(c.pda), invoice, receipt: receiptPda(invoice, proof), systemProgram: SystemProgram.programId }).instruction(),
+      .accounts({ recipient: me, campaign: new PublicKey(c.pda), invoice, receipt: receiptPda(invoice, proof), systemProgram: SystemProgram.programId })
+      .remainingAccounts([ro(asnafTagPda(invoice))]).instruction(),
   ]);
 }
 
@@ -150,6 +152,6 @@ export async function issueReceiptCode(conn: Connection, w: W, c: CampaignView, 
   return send(conn, w, [
     await program(conn, me).methods.issueReceiptCode([...proof], asnaf)
       .accounts({ witness: me, witnessReg: witnessPda(me), campaign: camp, invoice, receipt: receiptPda(invoice, proof), systemProgram: SystemProgram.programId })
-      .remainingAccounts(ruleAccounts(camp, undefined, c.rules?.independent)).instruction(),
+      .remainingAccounts([...ruleAccounts(camp, undefined, c.rules?.independent), ro(asnafTagPda(invoice))]).instruction(),
   ]);
 }

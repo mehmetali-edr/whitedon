@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { cleanName, ended, short, usd, type CampaignView } from "@/lib/chain";
+import { cleanName, ended, fundOf, short, usd, type CampaignView } from "@/lib/chain";
 import { sha256File } from "@/lib/memo";
 import { MAX_INVOICE_FILE, INVOICE_MIME, invoiceLine, isTestCampaign, payableSuppliers } from "@/lib/ownCampaign";
 import { postInvoice } from "@/lib/ownInvoice";
@@ -47,7 +47,7 @@ export default function CharityInvoice({ campaigns, busy, own }: {
         <select className="input" value={c.id} onChange={(e) => setId(Number(e.target.value))}>
           {open.map((x) => <option key={x.id} value={x.id}>{campaignName(x.id)}</option>)}
         </select></label>
-      <div className="note">In the vault: {usd(c.raised - c.spent, 2)}</div>
+      <div className="note">In the vault: {usd(fundOf(c).vault, 2)}{c.zakatRaised > 0 ? ` · zakat ${usd(fundOf(c).zakat, 2)} (only for asnaf-tagged invoices) · general ${usd(fundOf(c).general, 2)}` : ""}</div>
       {c.rules && !c.rules.accepted && <div className="verdict hold">The independent signer has not accepted the seat yet. You can post the invoice, but nothing can be paid before that.</div>}
       <label className="grid" style={{ gap: 6 }}><span className="note">Supplier, from the <Link className="x" href="/registry">registry</Link> (paid directly)</span>
         <select className="input" value={chosen} onChange={(e) => setPayee(e.target.value)}>

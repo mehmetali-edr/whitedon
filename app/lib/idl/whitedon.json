@@ -448,6 +448,75 @@
       "args": []
     },
     {
+      "name": "approve_signed",
+      "docs": [
+        "v9: approve and keep a record of WHO approved (Approval PDA), so a later signer rotation",
+        "cannot hand an old signer's approval to the new one. If the seat was rotated after the",
+        "invoice was posted, the new signer approves again here even though the seat's bit is set."
+      ],
+      "discriminator": [
+        167,
+        239,
+        209,
+        43,
+        119,
+        39,
+        195,
+        162
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "campaign",
+          "relations": [
+            "invoice"
+          ]
+        },
+        {
+          "name": "invoice",
+          "writable": true
+        },
+        {
+          "name": "approval",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  112,
+                  112,
+                  114,
+                  111,
+                  118,
+                  97,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "invoice"
+              },
+              {
+                "kind": "account",
+                "path": "signer"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "audit",
       "docs": [
         "AI Auditor verdict. `score` is a 0-100 risk score; `hold` means",
@@ -1380,7 +1449,7 @@
         },
         {
           "name": "program",
-          "address": "4Tdr913yzFNB2XS9vbdLEVqGttYYgNwQHhbePNqhPxDX"
+          "address": "Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu"
         },
         {
           "name": "program_data"
@@ -2120,6 +2189,19 @@
   ],
   "accounts": [
     {
+      "name": "Approval",
+      "discriminator": [
+        233,
+        9,
+        153,
+        49,
+        11,
+        222,
+        59,
+        130
+      ]
+    },
+    {
       "name": "AsnafTag",
       "discriminator": [
         62,
@@ -2526,9 +2608,56 @@
       "code": 6036,
       "name": "BadProof",
       "msg": "The receipt proof does not match"
+    },
+    {
+      "code": 6037,
+      "name": "HeldNotFast",
+      "msg": "The Auditor held this invoice: it needs every signer, not the fast path"
+    },
+    {
+      "code": 6038,
+      "name": "SignerLogMissing",
+      "msg": "The campaign's signer log must be passed"
+    },
+    {
+      "code": 6039,
+      "name": "ZakatHeldForReview",
+      "msg": "Unused zakat is held for review by the charity, not refunded by formula"
+    },
+    {
+      "code": 6040,
+      "name": "AsnafMismatch",
+      "msg": "The recipient class does not match the invoice's asnaf tag"
     }
   ],
   "types": [
+    {
+      "name": "Approval",
+      "docs": [
+        "v9: who approved an invoice (one per signer and invoice)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "signer",
+            "type": "pubkey"
+          },
+          {
+            "name": "at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
     {
       "name": "AsnafTag",
       "type": {

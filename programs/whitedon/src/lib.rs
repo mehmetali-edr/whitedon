@@ -76,6 +76,9 @@ pub mod whitedon {
         if kind == KIND_ZAKAT {
             require!(zakat_eligible(ctx.accounts.campaign.category), WdError::ZakatNotEligible);
         }
+        // v9: a closed campaign, or one past its deadline, takes no new gifts (web, Blink and
+        // Solana Pay all build this same instruction, so the rule holds everywhere)
+        require!(!trailer_ended(&ctx.accounts.campaign.to_account_info(), Clock::get()?.unix_timestamp), WdError::CampaignClosed);
         let decimals = ctx.accounts.mint.decimals;
         token_interface::transfer_checked(
             CpiContext::new(
@@ -177,6 +180,28 @@ pub mod whitedon {
         Ok(())
     }
 
+    /// v9: approve and keep a record of WHO approved (Approval PDA), so a later signer rotation
+    /// cannot hand an old signer's approval to the new one. If the seat was rotated after the
+    /// invoice was posted, the new signer approves again here even though the seat's bit is set.
+    pub fn approve_signed(ctx: Context<ApproveSigned>) -> Result<()> {
+        let c = &ctx.accounts.campaign;
+        let inv = &mut ctx.accounts.invoice;
+        require!(inv.status == InvoiceStatus::Pending, WdError::NotPending);
+        let idx = signer_index(c, &ctx.accounts.signer.key())?;
+        let bit = 1u8 << idx;
+        if inv.approvals & bit != 0 {
+            let log = signer_log(&c.to_account_info(), ctx.remaining_accounts, ctx.program_id)?;
+            require!(log.is_some_and(|l| l.rotated_at[idx] >= inv.created_at), WdError::AlreadyApproved);
+        }
+        inv.approvals |= bit;
+        let a = &mut ctx.accounts.approval;
+        a.invoice = inv.key();
+        a.signer = ctx.accounts.signer.key();
+        a.at = Clock::get()?.unix_timestamp;
+        a.bump = ctx.bumps.approval;
+        Ok(())
+    }
+
     /// A single signer can stop an invoice for good.
     pub fn veto(ctx: Context<Review>) -> Result<()> {
         let c = &ctx.accounts.campaign;
@@ -207,14 +232,15 @@ pub mod whitedon {
         let timed_out = !inv.audited && now >= inv.created_at.saturating_add(timeout);
         require!(inv.audited || timed_out, WdError::NotAudited);
         let required = if inv.ai_held || timed_out { c.signers.len() as u32 } else { c.threshold as u32 };
-        require!(inv.approvals.count_ones() >= required, WdError::NotEnoughApprovals);
+        let valid = valid_approvals(&ctx.accounts.campaign.to_account_info(), c, &inv.key(), inv, ctx.remaining_accounts, ctx.program_id)?;
+        require!(valid.count_ones() >= required, WdError::NotEnoughApprovals);
         require!(ctx.accounts.vault.amount >= inv.amount, WdError::InsufficientFunds);
         // v6 new rules: the independent signer (desk-verified, not the charity's) must be among the
         // approvals, and the payee must still be a verified supplier.
         if let Some(r) = rules_of(&ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)? {
             require!(r.accepted, WdError::SeatNotAccepted);
             let i = signer_index(c, &r.independent)?;
-            require!(inv.approvals & (1u8 << i) != 0, WdError::IndependentMustApprove);
+            require!(valid & (1u8 << i) != 0, WdError::IndependentMustApprove);
             require_supplier(&inv.payee, &ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)?;
         }
         // v8: zakat only pays invoices tagged with an asnaf class.
@@ -282,14 +308,15 @@ pub mod whitedon {
     pub fn close_campaign(ctx: Context<CloseCampaign>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         let vault = ctx.accounts.vault.amount;
-        close_now(&mut ctx.accounts.ext, &ctx.accounts.campaign, vault, now)?;
+        let zs = zakat_spent_of(&ctx.accounts.campaign, ctx.remaining_accounts, ctx.program_id)?;
+        close_now(&mut ctx.accounts.ext, &ctx.accounts.campaign, vault, now, zs)?;
         let a = &ctx.accounts;
         mark(&a.campaign.to_account_info(), &a.authority.to_account_info(), &a.system_program, true, a.ext.deadline)
     }
 
     /// A signer proposes a change: kind 0 = replace signer `old` with `new`, kind 1 = close the campaign.
     /// The proposer's approval counts; it applies when `threshold` signers agree.
-    pub fn propose(ctx: Context<Propose>, kind: u8, old: Pubkey, new: Pubkey) -> Result<()> {
+    pub fn propose<'info>(ctx: Context<'info, Propose<'info>>, kind: u8, old: Pubkey, new: Pubkey) -> Result<()> {
         require!(kind <= PROPOSAL_CLOSE, WdError::BadConfig);
         let now = Clock::get()?.unix_timestamp;
         require!(!ctx.accounts.ext.ended(now), WdError::CampaignClosed);
@@ -316,7 +343,16 @@ pub mod whitedon {
         ctx.accounts.ext.proposal_count += 1;
         if ctx.accounts.campaign.threshold <= 1 {
             let vault = ctx.accounts.vault.amount;
-            apply_proposal(&mut ctx.accounts.proposal, &mut ctx.accounts.campaign, &mut ctx.accounts.ext, vault, now)?;
+            let zs = zakat_spent_of(&ctx.accounts.campaign, ctx.remaining_accounts, ctx.program_id)?;
+            if ctx.accounts.proposal.kind == PROPOSAL_ROTATE {
+                let i = signer_index(&ctx.accounts.campaign, &ctx.accounts.proposal.old)?;
+                let ckey = ctx.accounts.campaign.key();
+                log_rotation(&ckey, i, now, &ctx.accounts.signer.to_account_info(), &ctx.accounts.system_program, ctx.remaining_accounts, ctx.program_id)?;
+                let a = &ctx.accounts;
+                let t = trailer(&a.campaign.to_account_info());
+                write_trailer(&a.campaign.to_account_info(), &a.signer.to_account_info(), &a.system_program, Trailer { rotated: true, ..t })?;
+            }
+            apply_proposal(&mut ctx.accounts.proposal, &mut ctx.accounts.campaign, &mut ctx.accounts.ext, vault, now, zs)?;
             if ctx.accounts.proposal.kind == PROPOSAL_CLOSE {
                 let a = &ctx.accounts;
                 mark(&a.campaign.to_account_info(), &a.signer.to_account_info(), &a.system_program, true, a.ext.deadline)?;
@@ -325,7 +361,7 @@ pub mod whitedon {
         Ok(())
     }
 
-    pub fn approve_proposal(ctx: Context<ApproveProposal>) -> Result<()> {
+    pub fn approve_proposal<'info>(ctx: Context<'info, ApproveProposal<'info>>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         require!(!ctx.accounts.proposal.done, WdError::NotPending);
         require!(!ctx.accounts.ext.ended(now), WdError::CampaignClosed);
@@ -340,7 +376,17 @@ pub mod whitedon {
         }
         if ctx.accounts.proposal.approvals.count_ones() >= ctx.accounts.campaign.threshold as u32 {
             let vault = ctx.accounts.vault.amount;
-            apply_proposal(&mut ctx.accounts.proposal, &mut ctx.accounts.campaign, &mut ctx.accounts.ext, vault, now)?;
+            let zs = zakat_spent_of(&ctx.accounts.campaign, ctx.remaining_accounts, ctx.program_id)?;
+            if ctx.accounts.proposal.kind == PROPOSAL_ROTATE {
+                // v9: remember when each seat changed hands (see valid_approvals)
+                let i = signer_index(&ctx.accounts.campaign, &ctx.accounts.proposal.old)?;
+                let ckey = ctx.accounts.campaign.key();
+                log_rotation(&ckey, i, now, &ctx.accounts.signer.to_account_info(), &ctx.accounts.system_program, ctx.remaining_accounts, ctx.program_id)?;
+                let a = &ctx.accounts;
+                let t = trailer(&a.campaign.to_account_info());
+                write_trailer(&a.campaign.to_account_info(), &a.signer.to_account_info(), &a.system_program, Trailer { rotated: true, ..t })?;
+            }
+            apply_proposal(&mut ctx.accounts.proposal, &mut ctx.accounts.campaign, &mut ctx.accounts.ext, vault, now, zs)?;
             if ctx.accounts.proposal.kind == PROPOSAL_CLOSE {
                 let a = &ctx.accounts;
                 mark(&a.campaign.to_account_info(), &a.signer.to_account_info(), &a.system_program, true, a.ext.deadline)?;
@@ -366,10 +412,14 @@ pub mod whitedon {
         let vault_now = ctx.accounts.vault.amount;
         require!(ctx.accounts.ext.ended(now), WdError::NotClosed);
         if !ctx.accounts.ext.snapshot {
-            take_snapshot(&mut ctx.accounts.ext, &ctx.accounts.campaign, vault_now, now);
+            let zs = zakat_spent_of(&ctx.accounts.campaign, ctx.remaining_accounts, ctx.program_id)?;
+            take_snapshot(&mut ctx.accounts.ext, &ctx.accounts.campaign, vault_now, now, zs);
         }
         let e = &ctx.accounts.ext;
         let d = &ctx.accounts.donation;
+        // v9: unused zakat is not refunded by a formula: what happens to it (return, or another
+        // eligible use) is for the charity and qualified people to decide, so it stays in the vault
+        require!(!(d.kind == KIND_ZAKAT && ctx.accounts.campaign.zakat_raised > 0), WdError::ZakatHeldForReview);
         let share = if d.index >= e.refund_cutoff || e.refund_base == 0 {
             d.amount
         } else {
@@ -414,6 +464,8 @@ pub mod whitedon {
         let amount = ctx.accounts.invoice.amount;
         signer_index(&ctx.accounts.campaign, &ctx.accounts.signer.key())?;
         require!(ctx.accounts.invoice.status == InvoiceStatus::Pending, WdError::NotPending);
+        // v9: an invoice the Auditor held needs every signer; the one-signer fast path is closed to it
+        require!(!ctx.accounts.invoice.ai_held, WdError::HeldNotFast);
         require!(ctx.accounts.vault.amount >= amount, WdError::InsufficientFunds);
         // v6 new rules: only the independent signer may use the fast path, and only to a verified supplier.
         if let Some(r) = rules_of(&ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id)? {
@@ -669,6 +721,7 @@ pub mod whitedon {
     pub fn confirm_receipt(ctx: Context<ConfirmReceipt>, proof: [u8; 32], asnaf: u8) -> Result<()> {
         require!(proof == sha256(ctx.accounts.recipient.key().as_ref()), WdError::BadProof);
         check_receipt(&ctx.accounts.campaign, &ctx.accounts.invoice, asnaf)?;
+        tag_matches(&ctx.accounts.campaign, &ctx.accounts.invoice.key(), asnaf, ctx.remaining_accounts, ctx.program_id)?;
         let r = &mut ctx.accounts.receipt;
         r.invoice = ctx.accounts.invoice.key();
         r.proof = proof;
@@ -689,6 +742,7 @@ pub mod whitedon {
             require!(test_campaign(&ctx.accounts.campaign.to_account_info(), ctx.remaining_accounts, ctx.program_id), WdError::SandboxEntry);
         }
         check_receipt(&ctx.accounts.campaign, &ctx.accounts.invoice, asnaf)?;
+        tag_matches(&ctx.accounts.campaign, &ctx.accounts.invoice.key(), asnaf, ctx.remaining_accounts, ctx.program_id)?;
         let r = &mut ctx.accounts.receipt;
         r.invoice = ctx.accounts.invoice.key();
         r.proof = proof;
@@ -763,6 +817,92 @@ fn zakat_rule(c: &Campaign, campaign: &Pubkey, invoice: &Pubkey, amount: u64, re
     Ok(())
 }
 
+/// v9: zakat already paid out. A campaign that holds zakat must name its ledger account (it may not
+/// exist yet: then nothing was paid from zakat), so a client cannot leave it out to move the line.
+fn zakat_spent_of(c: &Account<Campaign>, rem: &[AccountInfo], program_id: &Pubkey) -> Result<u64> {
+    if c.zakat_raised == 0 {
+        return Ok(0);
+    }
+    let (lkey, _) = Pubkey::find_program_address(&[b"zakat", c.key().as_ref()], program_id);
+    let acc = rem.iter().find(|a| a.key == &lkey).ok_or(error!(WdError::ZakatLedgerMissing))?;
+    if acc.data_is_empty() {
+        return Ok(0);
+    }
+    let l: ZakatLedger = find_account(rem, &lkey, program_id).ok_or(error!(WdError::ZakatLedgerMissing))?;
+    Ok(l.zakat_spent)
+}
+
+/// v9: on an asnaf-tagged invoice the recipient's class must be the tagged one. The tag account
+/// must ride along on zakat campaigns (empty = the invoice was not tagged).
+fn tag_matches(c: &Campaign, invoice: &Pubkey, asnaf: u8, rem: &[AccountInfo], program_id: &Pubkey) -> Result<()> {
+    if !zakat_eligible(c.category) {
+        return Ok(());
+    }
+    let (tkey, _) = Pubkey::find_program_address(&[b"asnaf", invoice.as_ref()], program_id);
+    let acc = rem.iter().find(|a| a.key == &tkey).ok_or(error!(WdError::AsnafMismatch))?;
+    if acc.data_is_empty() {
+        return Ok(());
+    }
+    let t: AsnafTag = find_account(rem, &tkey, program_id).ok_or(error!(WdError::AsnafMismatch))?;
+    require!(t.asnaf == asnaf, WdError::AsnafMismatch);
+    Ok(())
+}
+
+/// v9: the signer log ["signers", campaign]; it must ride along (empty = no seat was ever rotated).
+fn signer_log(info: &AccountInfo, rem: &[AccountInfo], program_id: &Pubkey) -> Result<Option<SignerLog>> {
+    if !trailer(info).rotated {
+        return Ok(None);
+    }
+    let (k, _) = Pubkey::find_program_address(&[b"signers", info.key.as_ref()], program_id);
+    let acc = rem.iter().find(|a| a.key == &k).ok_or(error!(WdError::SignerLogMissing))?;
+    if acc.data_is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(find_account(rem, &k, program_id).ok_or(error!(WdError::SignerLogMissing))?))
+}
+
+/// v9: approvals that belong to the CURRENT signer of each seat. A seat counts if its signer has an
+/// Approval record for this invoice, or (older approvals, a bit only) if the seat was not handed
+/// to someone else after the invoice was posted.
+fn valid_approvals(info: &AccountInfo, c: &Campaign, invoice: &Pubkey, inv: &Invoice, rem: &[AccountInfo], program_id: &Pubkey) -> Result<u8> {
+    let log = signer_log(info, rem, program_id)?;
+    let mut ok = 0u8;
+    for (i, s) in c.signers.iter().enumerate() {
+        let (ak, _) = Pubkey::find_program_address(&[b"approval", invoice.as_ref(), s.as_ref()], program_id);
+        let signed = find_account::<Approval>(rem, &ak, program_id).is_some_and(|a| a.invoice == *invoice && a.signer == *s);
+        let bit = inv.approvals & (1u8 << i) != 0;
+        let rotated_after = log.as_ref().is_some_and(|l| l.rotated_at[i] >= inv.created_at);
+        if signed || (bit && !rotated_after) {
+            ok |= 1u8 << i;
+        }
+    }
+    Ok(ok)
+}
+
+/// v9: write when seat `i` changed hands; creates the log on first use (paid by the signer).
+fn log_rotation<'a>(campaign: &Pubkey, i: usize, now: i64, payer: &AccountInfo<'a>, system: &Program<'a, System>, rem: &[AccountInfo<'a>], program_id: &Pubkey) -> Result<()> {
+    let (k, bump) = Pubkey::find_program_address(&[b"signers", campaign.as_ref()], program_id);
+    let acc = rem.iter().find(|a| a.key == &k).ok_or(error!(WdError::SignerLogMissing))?;
+    require!(acc.is_writable, WdError::SignerLogMissing);
+    let mut log = if acc.data_is_empty() {
+        let space = 8 + SignerLog::INIT_SPACE;
+        let seeds: &[&[u8]] = &[b"signers", campaign.as_ref(), &[bump]];
+        anchor_lang::system_program::create_account(
+            CpiContext::new_with_signer(system.key(), anchor_lang::system_program::CreateAccount { from: payer.clone(), to: acc.clone() }, &[seeds]),
+            Rent::get()?.minimum_balance(space),
+            space as u64,
+            program_id,
+        )?;
+        SignerLog { campaign: *campaign, rotated_at: [0; MAX_SIGNERS], bump }
+    } else {
+        find_account::<SignerLog>(rem, &k, program_id).ok_or(error!(WdError::SignerLogMissing))?
+    };
+    log.rotated_at[i] = now;
+    let mut data = acc.try_borrow_mut_data()?;
+    log.try_serialize(&mut &mut data[..])?;
+    Ok(())
+}
+
 /// A receipt is for a paid invoice of a campaign. Zakat campaigns name an asnaf class (1-8); others use 0.
 fn check_receipt(c: &Campaign, inv: &Invoice, asnaf: u8) -> Result<()> {
     require!(inv.status == InvoiceStatus::Paid, WdError::NotPending);
@@ -805,6 +945,8 @@ struct Trailer {
     deadline: i64,
     rules: bool,
     kind: u8,
+    /// v9: a signer seat was handed to someone else at least once (the signer log then must ride along)
+    rotated: bool,
 }
 
 /// (offset, length) of the marker, if any.
@@ -825,6 +967,7 @@ fn trailer(info: &AccountInfo) -> Trailer {
         deadline: i64::from_le_bytes(data[at + 4..at + 12].try_into().unwrap()),
         rules: len == MARK6_LEN && data[at + 12] == 1,
         kind: if len == MARK6_LEN { data[at + 13] } else { 0 },
+        rotated: len == MARK6_LEN && data[at + 14] == 1,
     }
 }
 
@@ -859,7 +1002,8 @@ fn write_trailer<'a>(info: &AccountInfo<'a>, payer: &AccountInfo<'a>, system: &P
     data[at + 4..at + 12].copy_from_slice(&t.deadline.to_le_bytes());
     data[at + 12] = t.rules as u8;
     data[at + 13] = t.kind;
-    data[at + 14..at + 16].fill(0);
+    data[at + 14] = t.rotated as u8;
+    data[at + 15] = 0;
     Ok(())
 }
 
@@ -950,33 +1094,42 @@ fn read_ext(acc: &AccountInfo, program_id: &Pubkey) -> Option<CampaignExt> {
     CampaignExt::try_deserialize(&mut &data[..]).ok()
 }
 
-fn take_snapshot(e: &mut CampaignExt, c: &Campaign, vault: u64, now: i64) {
+/// v9: with zakat in the campaign, the refund formula covers the GENERAL gifts only: their pool is
+/// what is left of them, (raised - zakat_raised) - (spent - zakat_spent), and their base is the
+/// general gifts raised. The unused zakat stays in the vault, held for review.
+fn take_snapshot(e: &mut CampaignExt, c: &Campaign, vault: u64, now: i64, zakat_spent: u64) {
     e.snapshot = true;
-    e.refund_pool = vault;
-    e.refund_base = c.raised;
+    if c.zakat_raised > 0 {
+        let general_left = c.raised.saturating_sub(c.zakat_raised).saturating_sub(c.spent.saturating_sub(zakat_spent));
+        e.refund_pool = general_left.min(vault);
+        e.refund_base = c.raised.saturating_sub(c.zakat_raised);
+    } else {
+        e.refund_pool = vault;
+        e.refund_base = c.raised;
+    }
     e.refund_cutoff = c.donation_count;
     if e.closed_at == 0 {
         e.closed_at = now;
     }
 }
 
-fn close_now(e: &mut CampaignExt, c: &Campaign, vault: u64, now: i64) -> Result<()> {
+fn close_now(e: &mut CampaignExt, c: &Campaign, vault: u64, now: i64, zakat_spent: u64) -> Result<()> {
     require!(!e.closed, WdError::CampaignClosed);
     e.closed = true;
     e.closed_at = now;
     if !e.snapshot {
-        take_snapshot(e, c, vault, now);
+        take_snapshot(e, c, vault, now, zakat_spent);
     }
     Ok(())
 }
 
-fn apply_proposal(p: &mut Proposal, c: &mut Campaign, e: &mut CampaignExt, vault: u64, now: i64) -> Result<()> {
+fn apply_proposal(p: &mut Proposal, c: &mut Campaign, e: &mut CampaignExt, vault: u64, now: i64, zakat_spent: u64) -> Result<()> {
     if p.kind == PROPOSAL_ROTATE {
         let i = signer_index(c, &p.old)?;
         require!(!c.signers.contains(&p.new), WdError::BadSigners);
         c.signers[i] = p.new;
     } else {
-        close_now(e, c, vault, now)?;
+        close_now(e, c, vault, now, zakat_spent)?;
     }
     p.done = true;
     Ok(())
@@ -1537,7 +1690,39 @@ pub struct ConfirmDelivery<'info> {
     pub system_program: Program<'info, System>,
 }
 
-// ---------------------------------------------------------------- v8 accounts
+// ---------------------------------------------------------------- v8 / v9 accounts
+
+/// v9: who approved an invoice (one per signer and invoice).
+#[account]
+#[derive(InitSpace)]
+pub struct Approval {
+    pub invoice: Pubkey,
+    pub signer: Pubkey,
+    pub at: i64,
+    pub bump: u8,
+}
+
+/// v9: when each signer seat of a campaign last changed hands.
+#[account]
+#[derive(InitSpace)]
+pub struct SignerLog {
+    pub campaign: Pubkey,
+    pub rotated_at: [i64; MAX_SIGNERS],
+    pub bump: u8,
+}
+
+#[derive(Accounts)]
+pub struct ApproveSigned<'info> {
+    #[account(mut)]
+    pub signer: Signer<'info>,
+    pub campaign: Account<'info, Campaign>,
+    #[account(mut, has_one = campaign)]
+    pub invoice: Account<'info, Invoice>,
+    #[account(init, payer = signer, space = 8 + Approval::INIT_SPACE, seeds = [b"approval", invoice.key().as_ref(), signer.key().as_ref()], bump)]
+    pub approval: Account<'info, Approval>,
+    pub system_program: Program<'info, System>,
+}
+
 
 #[account]
 #[derive(InitSpace)]
@@ -1706,4 +1891,12 @@ pub enum WdError {
     BadAsnaf,
     #[msg("The receipt proof does not match")]
     BadProof,
+    #[msg("The Auditor held this invoice: it needs every signer, not the fast path")]
+    HeldNotFast,
+    #[msg("The campaign's signer log must be passed")]
+    SignerLogMissing,
+    #[msg("Unused zakat is held for review by the charity, not refunded by formula")]
+    ZakatHeldForReview,
+    #[msg("The recipient class does not match the invoice's asnaf tag")]
+    AsnafMismatch,
 }

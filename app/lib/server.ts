@@ -21,6 +21,7 @@ import {
   configPda,
   ruleAccounts,
   zakatAccounts,
+  approvalAccounts,
   type RulesView,
   type Registry,
   type DeliveryView,
@@ -167,7 +168,10 @@ async function fetchState(): Promise<ChainState> {
   ]);
   // v8 (zakat tags and recipient receipts): absent on programs before v8
   const v8 = (name: string) => (p.account[name] ? p.account[name].all().catch(() => []) : Promise.resolve([]));
-  const [tags, recs] = await Promise.all([v8("asnafTag"), v8("receipt")]);
+  const [tags, recs, ledgers, apps] = await Promise.all([v8("asnafTag"), v8("receipt"), v8("zakatLedger"), v8("approval")]);
+  const zakatSpentBy = new Map<string, number>(ledgers.map(({ account: l }: any) => [l.campaign.toBase58(), fromUnits(l.zakatSpent)]));
+  const approvedBy = new Map<string, { signer: string; at: number }[]>();
+  for (const { account: a } of apps as any[]) approvedBy.set(a.invoice.toBase58(), [...(approvedBy.get(a.invoice.toBase58()) ?? []), { signer: a.signer.toBase58(), at: n0(a.at) }]);
   const asnafBy = new Map<string, number>(tags.map(({ account: t }: any) => [t.invoice.toBase58(), t.asnaf]));
   const receiptsBy = new Map<string, ReceiptView[]>();
   for (const { publicKey, account: r } of recs as any[]) {
@@ -224,6 +228,7 @@ async function fetchState(): Promise<ChainState> {
       threshold: a.threshold,
       auditor: a.auditor.toBase58(),
       zakatRaised: a.zakatRaised ? fromUnits(a.zakatRaised) : 0,
+      ...(zakatSpentBy.has(publicKey.toBase58()) ? { zakatSpent: zakatSpentBy.get(publicKey.toBase58()) } : {}),
       ...(extBy.has(publicKey.toBase58()) ? { ext: extBy.get(publicKey.toBase58()) } : {}),
       ...(rulesBy.has(publicKey.toBase58()) ? { rules: rulesBy.get(publicKey.toBase58()) } : {}),
     };
@@ -265,6 +270,7 @@ async function fetchState(): Promise<ChainState> {
         ...(deliveriesBy.has(publicKey.toBase58()) ? { deliveries: deliveriesBy.get(publicKey.toBase58()) } : {}),
         ...(asnafBy.has(publicKey.toBase58()) ? { asnaf: asnafBy.get(publicKey.toBase58()) } : {}),
         ...(receiptsBy.has(publicKey.toBase58()) ? { receipts: receiptsBy.get(publicKey.toBase58()) } : {}),
+        ...(approvedBy.has(publicKey.toBase58()) ? { approvedBy: approvedBy.get(publicKey.toBase58()) } : {}),
       };
     })
     .sort((x: InvoiceView, y: InvoiceView) => y.time - x.time);
@@ -313,7 +319,7 @@ export async function executeIxs(campaign: CampaignView, inv: InvoiceView, payer
       })
       // v5: the campaign settings ride along (closure, deadline and auditor timeout are enforced on chain);
       // v6: so do the new-rules account and the payee's supplier entry (only read under the new rules)
-      .remainingAccounts([{ pubkey: extPda(camp), isSigner: false, isWritable: false }, ...ruleAccounts(camp, payee, campaign.rules?.independent), ...zakatAccounts(camp, new PublicKey(inv.pda))])
+      .remainingAccounts([{ pubkey: extPda(camp), isSigner: false, isWritable: false }, ...ruleAccounts(camp, payee, campaign.rules?.independent), ...zakatAccounts(camp, new PublicKey(inv.pda)), ...approvalAccounts(camp, new PublicKey(inv.pda), campaign.signers)])
       .instruction(),
   ];
 }

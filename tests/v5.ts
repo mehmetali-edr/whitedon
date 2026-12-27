@@ -61,7 +61,7 @@ describe("whitedon v5", () => {
   // the settings account rides along as a remaining account; old clients leave it out
   const execute = (c: ReturnType<typeof C>, h: Buffer, withExt = true) =>
     program.methods.execute().accounts({ payer: payer.publicKey, campaign: c.campaign, invoice: inv(c.campaign, h), mint, vault: c.vault, payeeToken: supplierAta, tokenProgram: TOKEN_PROGRAM_ID })
-      .remainingAccounts(withExt ? [{ pubkey: c.ext, isSigner: false, isWritable: false }] : []).rpc();
+      .remainingAccounts([...(withExt ? [{ pubkey: c.ext, isSigner: false, isWritable: false }] : []), { pubkey: signerLog(c), isSigner: false, isWritable: false }]).rpc();
   const configure = (c: ReturnType<typeof C>, deadline: number, timeout: number, cap: number, daily: number) =>
     program.methods.configure(new BN(deadline), new BN(timeout), new BN(cap), new BN(daily)).accounts({ authority: payer.publicKey, campaign: c.campaign, mint, ext: c.ext }).rpc();
   const fastPay = (c: ReturnType<typeof C>, h: Buffer, s: Keypair) => {
@@ -75,11 +75,13 @@ describe("whitedon v5", () => {
   async function propose(c: ReturnType<typeof C>, s: Keypair, kind: number, old: PublicKey, nw: PublicKey) {
     const n = (await program.account.campaignExt.fetch(c.ext)).proposalCount.toNumber();
     const proposal = pda(Buffer.from("proposal"), c.campaign.toBuffer(), le(n));
-    await program.methods.propose(kind, old, nw).accounts({ signer: s.publicKey, campaign: c.campaign, vault: c.vault, ext: c.ext, proposal }).signers([s]).rpc();
+    await program.methods.propose(kind, old, nw).accounts({ signer: s.publicKey, campaign: c.campaign, vault: c.vault, ext: c.ext, proposal }).remainingAccounts([{ pubkey: signerLog(c), isSigner: false, isWritable: true }]).signers([s]).rpc();
     return proposal;
   }
   const approveProposal = (c: ReturnType<typeof C>, proposal: PublicKey, s: Keypair) =>
-    program.methods.approveProposal().accounts({ signer: s.publicKey, campaign: c.campaign, vault: c.vault, ext: c.ext, proposal }).signers([s]).rpc();
+    program.methods.approveProposal().accounts({ signer: s.publicKey, campaign: c.campaign, vault: c.vault, ext: c.ext, proposal }).remainingAccounts([{ pubkey: signerLog(c), isSigner: false, isWritable: true }]).signers([s]).rpc();
+  // v9: when each seat changed hands; rides along on rotations and payouts
+  const signerLog = (c: ReturnType<typeof C>) => pda(Buffer.from("signers"), c.campaign.toBuffer());
   const bal = async (a: PublicKey) => Number((await getAccount(conn, a)).amount);
 
   before(async () => {
@@ -194,11 +196,8 @@ describe("whitedon v5", () => {
     expect((await bal(donorAta)) - b1).to.eq(300e6); // 600 × 500 / 1000
     expect((await bal(donor2Ata)) - b2).to.eq(200e6); // 400 × 500 / 1000
     await expectErr(refund(c, 0, donor, donorAta), "already in use");
-    // a gift that arrives after the close comes back in full
-    await give(c, donor, donorAta, 50e6); // receipt 2
-    const b3 = await bal(donorAta);
-    await refund(c, 2, donor, donorAta);
-    expect((await bal(donorAta)) - b3).to.eq(50e6);
+    // v9: a closed campaign takes no new gifts (web, Blink and Solana Pay use the same instruction)
+    await expectErr(give(c, donor, donorAta, 50e6), "CampaignClosed");
     expect((await bal(c.vault))).to.eq(0);
   });
 

@@ -1,7 +1,7 @@
 // Blink (Solana Actions) for one campaign: GET describes the buttons, POST builds the donate
 // transaction for the account the Blink client sends. The donor's wallet signs it.
 import { actionsJson, ACTIONS_HEADERS } from "@/lib/actionsHeaders";
-import { findCampaign, parseAmount, parseKey, phoneTx, PRESETS, MAX_PHONE_GIFT } from "@/lib/phonePay";
+import { findCampaign, parseAmount, parseKey, phoneTx, closedNow, PRESETS, MAX_PHONE_GIFT } from "@/lib/phonePay";
 import { listOrgs } from "@/lib/orgs";
 import { canTakeGifts } from "@/lib/orgTypes";
 import { archived } from "@/lib/catalog";
@@ -18,14 +18,15 @@ export async function GET(req: Request, { params }: Ctx) {
   const origin = new URL(req.url).origin;
   const base = `${origin}/api/actions/give/${slug}`;
   const old = !!archived(meta.id);
-  const ok = !old && canTakeGifts(await listOrgs(), meta.org);
+  const closed = await closedNow(meta.id);
+  const ok = !old && !closed && canTakeGifts(await listOrgs(), meta.org);
   return actionsJson({
     type: "action",
     icon: meta.photo.startsWith("http") ? meta.photo : origin + meta.photo,
     title: `${meta.title} · WhiteDon`,
     description: `${meta.blurb} ${isPublicId(meta.id) ? "Sample campaign, fictional organization. " : ""}The gift goes into an on-chain vault and is paid to a supplier only after independent signers approve an invoice. Devnet test dollars, no real money.`,
     label: "Give",
-    ...(ok ? {} : { disabled: true, error: { message: old ? "This campaign is in the archive and takes no new gifts." : `${meta.org} is not verified yet.` } }),
+    ...(ok ? {} : { disabled: true, error: { message: old ? "This campaign is in the archive and takes no new gifts." : closed ? "This campaign is closed or past its deadline and takes no new gifts." : `${meta.org} is not verified yet.` } }),
     links: {
       actions: [
         ...PRESETS.map((a) => ({ type: "transaction", label: `$${a}`, href: `${base}?amount=${a}` })),

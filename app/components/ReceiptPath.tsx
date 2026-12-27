@@ -3,7 +3,7 @@
 // sample campaign's newest invoice that was paid and that a witness confirmed. The invoice and the
 // photo are files this site hosts, and the visitor can hash them and compare with Solana.
 import Link from "next/link";
-import { cleanName, explorer, isUsdc, short, usd, type CampaignView, type ChainState } from "@/lib/chain";
+import { cleanName, explorer, fundOf, isUsdc, short, usd, type CampaignView, type ChainState } from "@/lib/chain";
 import { LEAD_ID, metaById } from "@/lib/catalog";
 import { ASNAF, ELIGIBILITY_NOTE, asnafLong, asnafOf } from "@/lib/zakat";
 import { deliveryPhoto, invoiceFile, SAMPLE_PHOTO } from "@/lib/samples";
@@ -49,7 +49,7 @@ function PoolLine({ c, paid }: { c: CampaignView; paid: number }) {
   return (
     <p className="rp-pool">
       <b>Why don&apos;t the two amounts match?</b> Gifts are pooled in the campaign&apos;s vault: {usd(c.raised)} from {c.donationCount} test {c.donationCount === 1 ? "gift" : "gifts"}. The {usd(paid)} invoice
-      was paid from that pool. After all payouts so far, {usd(c.raised - c.spent)} stays in the vault for the next invoices.
+      was paid from that pool. After all payouts{fundOf(c).refunded ? " and refunds" : ""} so far, {usd(fundOf(c).vault)} stays in the vault{c.zakatRaised ? `, of which ${usd(fundOf(c).zakat)} is zakat` : ""}.
     </p>
   );
 }

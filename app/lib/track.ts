@@ -4,7 +4,7 @@
 // plus the anchored evidence records (photos, invoice files) from lib/evidence.
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
-import { CHAIN, cleanName, requiredApprovals, short, type DonationView } from "./chain";
+import { CHAIN, cleanName, fundOf, requiredApprovals, short, type DonationView } from "./chain";
 import { seatLabel } from "./ownCampaign";
 import { campaignName, metaById, SIGNER_ROLES } from "./catalog";
 import { deliveryPhoto, invoiceFile } from "./samples";
@@ -97,7 +97,7 @@ export async function track(ref: string): Promise<Track | null> {
       {
         kind: "vault",
         title: "Held in the campaign vault on Solana",
-        detail: `Vault now holds ${usd(c.raised - c.spent)} of ${usd(c.raised)} given; ${usd(c.spent)} paid to suppliers. Only the program can move it, and only after the signers approve an audited invoice.`,
+        detail: `Vault now holds ${usd(fundOf(c).vault)} of ${usd(c.raised)} given${fundOf(c).refunded ? ` (${usd(fundOf(c).refunded)} refunded)` : ""}; ${usd(c.spent)} paid to suppliers. Only the program can move it, and only after the signers approve an audited invoice.`,
         addr: c.vault,
         at: d.time,
       },
