@@ -9,10 +9,10 @@ The app talks to one program, set in `app/lib/chain-config.json` (`programId`). 
 
 | Address (devnet) | Runs | Used by | Notes |
 | --- | --- | --- | --- |
-| `Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu` | **v7** (since 2026-12-25, binary SHA-256 `ac9f5aaa…3f20`) | the live site (main) | must not be upgraded without Mali's own approval |
+| `Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu` | **v9.1** (since 2026-12-27, slot 537738218, binary SHA-256 `e1c5922c…2807fd`; v7 backup in `whitedon-backups/2026-12-27-Gu1y-pre-v9.1`, site before it = tag `pre-zakat-v9`) | the live site (main) | upgraded with Mali's approval of 2026-12-27; zakat ledgers on the sample zakat campaigns, tagged sample SAMPLE-1004 |
 | `4Tdr913yzFNB2XS9vbdLEVqGttYYgNwQHhbePNqhPxDX` | **v9.1** (since 2026-12-27, slot 537691494, binary SHA-256 `140735fd…c1a5e0`; v9 backup in `whitedon-backups/2026-12-27-4Tdr-pre-v9.1`, v8 in `…-pre-v9`) | the `zakat-fixes` test links | a separate test program; v9.1 = no asnaf tag once an invoice has an approval (`TagAfterApproval` 6041) |
 
-## v9 is not deployed
+## v9 history (before 2026-12-27)
 
 The code on `zakat-fixes` needs v9: approvals are records per signer, `execute` checks them, closing and
 refunds read the zakat ledger, receipts carry the asnaf tag. Against v7 or v8 those calls fail. The 45
