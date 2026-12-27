@@ -165,7 +165,11 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
     const c = state?.campaigns.find((x) => x.id === m.id);
     return !!c && !ended(c) && canTakeGifts(orgs?.orgs, m.org);
   };
-  const eligible = CAMPAIGNS.filter((m) => ELIGIBLE.includes(m.category) && open(m));
+  // Zakat goes only to a campaign whose charity recorded an eligibility review (who it serves, how,
+  // under which policy); the on-chain category alone is not enough. The sample campaigns have no
+  // review record: they stay payable in this devnet demo with test money and say so on screen.
+  const reviewed = (id: number) => reviews.some((r) => r.campaign === id);
+  const eligible = CAMPAIGNS.filter((m) => ELIGIBLE.includes(m.category) && open(m) && (reviewed(m.id) || isPublicId(m.id)));
   const others = CAMPAIGNS.filter((m) => !ELIGIBLE.includes(m.category) && open(m));
   // Rule-based suggestion (explained on screen, not AI): split by what each campaign still needs.
   const plan = useMemo(() => {
