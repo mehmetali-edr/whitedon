@@ -13,6 +13,7 @@ import { metaById } from "@/lib/catalog";
 import { ASNAF, ELIGIBILITY_NOTE, zakatEligible } from "@/lib/zakat";
 import { confirmReceipt, issueReceiptCode, newReceiptCode } from "@/lib/v5";
 import { programError } from "@/lib/errors";
+import { PAYOUT_LABEL, deliverySteps, payoutState } from "@/lib/invoiceState";
 
 export default function ReceivedPage() {
   return (
@@ -52,7 +53,7 @@ function Received() {
     if (!wallet.publicKey) return setVisible(true);
     const sig = await confirmReceipt(connection, wallet, camp!, inv!, cls);
     refreshChain();
-    setMsg({ ok: true, text: "Thank you. Your confirmation is on Solana: only a fingerprint of your wallet and the asnaf class.", sig });
+    setMsg({ ok: true, text: "Thank you. Your confirmation is on Solana with the asnaf class. Your wallet address is public as its signer.", sig });
   });
   const byCode = () => run("code", async () => {
     const j = await fetch("/api/receipt", { method: "POST", body: JSON.stringify({ invoice: inv!.pda, code }) }).then((r) => r.json());
@@ -76,7 +77,7 @@ function Received() {
         <div>
           <h1 style={{ fontSize: 30 }}>I received it</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
-            The last step of a gift belongs to the person it reached. They confirm it with their own wallet, or with a one-time code from the witness who handed it over. Solana keeps only a fingerprint and the class of recipient (asnaf), never a name.
+            The last step of a gift belongs to the person it reached. They confirm it with a one-time code from the witness who handed it over (no wallet, no name), or with their own wallet. Payment, the witness's delivery record, a partial delivery, the recipient's confirmation and the charity's eligibility assessment are shown as separate steps.
           </p>
         </div>
       </div>
@@ -91,6 +92,17 @@ function Received() {
           <div className="note">
             {meta?.title} · {inv.description} · paid {usd(inv.amount)} · <a className="x" href={explorer("address", inv.pda)} target="_blank" rel="noreferrer">on Solana ↗</a>
             {inv.asnaf ? <> · tagged for zakat: <b>{ASNAF[inv.asnaf - 1]?.name}</b> ({ASNAF[inv.asnaf - 1]?.en})</> : null}
+          </div>
+        )}
+        {inv && camp && (
+          <div className="grid" style={{ gap: 4 }}>
+            <div className="note"><b>Payout:</b> {PAYOUT_LABEL[payoutState(camp, inv)]}</div>
+            {deliverySteps(inv).map((s) => (
+              <div key={s.key} className="row" style={{ gap: 8, alignItems: "baseline" }}>
+                <span className={"chip " + (s.state === "done" ? "ok" : s.state === "warn" ? "warn" : "")}>{s.state === "done" ? "✓" : s.state === "warn" ? "!" : "·"} {s.label}</span>
+                <span className="note">{s.detail}</span>
+              </div>
+            ))}
           </div>
         )}
         {inv && zakat && (
@@ -126,7 +138,7 @@ function Received() {
             <div className="grid" style={{ gap: 6 }}>
               <b>Or with my own wallet</b>
               <button className="btn ghost" style={{ justifySelf: "start" }} disabled={busy !== null} onClick={byWallet}>{busy === "wallet" ? "Waiting for your wallet…" : wallet.publicKey ? "I received it (sign)" : "Connect wallet"}</button>
-              <span className="note">Needs a little devnet SOL for the record. Solana stores sha256 of your wallet, not the wallet itself.</span>
+              <span className="note">Needs a little devnet SOL. Be aware: your wallet address signs this transaction, so it is public on Solana and linked to this delivery. If that matters, use a code from the witness instead.</span>
             </div>
           </section>
           <section className="card pad grid" style={{ gap: 10 }}>

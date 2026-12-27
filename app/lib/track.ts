@@ -167,7 +167,7 @@ export async function track(ref: string): Promise<Track | null> {
         steps.push({
           kind: "delivery",
           title: "The recipient confirmed: “I received it”",
-          detail: `${r.byCode ? "With a one-time code from the witness" : "With the recipient's own wallet"}. Only a fingerprint${r.asnaf ? ` and the class of recipient (${ASNAF[r.asnaf - 1]?.name}, ${ASNAF[r.asnaf - 1]?.en})` : ""} are on chain, never a name. ${r.asnaf ? ELIGIBILITY_NOTE : ""}`.trim(),
+          detail: `${r.byCode ? "With a one-time code from the witness: only the code's fingerprint is on chain, no name and no wallet" : "With the recipient's own wallet: that wallet address is public on Solana as the signer; no name"}${r.asnaf ? `. Class of recipient: ${ASNAF[r.asnaf - 1]?.name} (${ASNAF[r.asnaf - 1]?.en}), as the charity assessed it` : ""}. ${r.asnaf ? ELIGIBILITY_NOTE : ""}`.trim(),
           addr: r.pda,
           at: r.at,
           tone: "ok",
