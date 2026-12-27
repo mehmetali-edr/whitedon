@@ -10,8 +10,7 @@ The app talks to one program, set in `app/lib/chain-config.json` (`programId`). 
 | Address (devnet) | Runs | Used by | Notes |
 | --- | --- | --- | --- |
 | `Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu` | **v7** (since 2026-12-25, binary SHA-256 `ac9f5aaa…3f20`) | the live site (main) | must not be upgraded without Mali's own approval |
-| `4Tdr913yzFNB2XS9vbdLEVqGttYYgNwQHhbePNqhPxDX` | **v9** (since 2026-12-27, slot 537630113; v8 backup in `whitedon-backups/2026-12-27-4Tdr-pre-v9`) | the `zakat-fixes` test links | a separate test program |
-| none | **v9.1** (branch `zakat-fixes`: no asnaf tag once an invoice has an approval, error `TagAfterApproval` 6041; binary SHA-256 `e1c5922c…2807fd` built for Gu1y) | local tests only (46/46) | not deployed anywhere; the site refuses late tags on its own meanwhile |
+| `4Tdr913yzFNB2XS9vbdLEVqGttYYgNwQHhbePNqhPxDX` | **v9.1** (since 2026-12-27, slot 537691494, binary SHA-256 `140735fd…c1a5e0`; v9 backup in `whitedon-backups/2026-12-27-4Tdr-pre-v9.1`, v8 in `…-pre-v9`) | the `zakat-fixes` test links | a separate test program; v9.1 = no asnaf tag once an invoice has an approval (`TagAfterApproval` 6041) |
 
 ## v9 is not deployed
 

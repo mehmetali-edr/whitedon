@@ -116,6 +116,13 @@ try {
   await act(s0, i2.pda);
   const pre = await act(ind, i2.pda);
   ok(!pre.paid && (await inv(i2.pda)).status === "pending", "approved before the audit: not paid");
+  // the program itself (v9.1) refuses a tag once there is an approval, even signed by the charity directly
+  const f9 = pdf("Z9-" + id, 1, 18);
+  const i9 = await post(f9, { qty: 1 }, "Z9-" + id);
+  await act(s0, i9.pda);
+  const i9k = new PublicKey(i9.pda);
+  const late = await programAs(org).methods.tagAsnaf(1).accounts({ authority: org.publicKey, campaign: camp, invoice: i9k, tag: asnafTagPda(i9k) }).rpc().then(() => "accepted", (e) => String(e).match(/Error Code: (\w+)/)?.[1] ?? String(e));
+  ok(late === "TagAfterApproval", "on chain: no tag after an approval: " + late);
   ok((await call("/api/payout", { invoice: i2.pda })).status === 400, "the payout route refuses before the audit");
   await i2.send();
   const po = await call("/api/payout", { invoice: i2.pda });
@@ -166,7 +173,7 @@ try {
   const rep = campaignReport(cv, st.invoices, book.reviews, book.disputes);
   ok(rep.collected === 200 && rep.distributed === 144 && rep.left === 56, `books: collected ${rep.collected}, paid ${rep.distributed}, left ${rep.left}`);
   const fu = rep.asnaf.find((a) => a.asnaf === 1)!;
-  ok(fu.allocated === 108 && fu.paid === 108 && fu.delivered === 108 && fu.short === 108 && fu.disputes === 1, "Fuqara: allocated, paid, confirmed, short and disputed shown apart");
+  ok(fu.allocated === 108 && fu.paid === 108 && fu.delivered === 18 && fu.confirmedUnits === 1 && fu.units === 6 && fu.short === 108 && fu.disputes === 1, "Fuqara: allocated, paid, 1/6 kits confirmed by code ($18), short and disputed shown apart");
   ok(rep.expertMissing, "the missing expert review is shown");
   const work = workList([cv], st.invoices, book.reviews, book.disputes).map((w) => w.what);
   ok(["Expert review", "Short delivery", "Dispute", "Delivery"].every((k) => work.includes(k)), "work list: " + [...new Set(work)].join(", "));
