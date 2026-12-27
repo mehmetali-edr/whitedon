@@ -257,7 +257,7 @@ function Verification({ org, rec, busy, run }: {
       {rec?.status === "pending" ? (
         <>
           <span className="chip warn" style={{ justifySelf: "start" }}><Glyph name="hourglass" size={13} /> Waiting for the desk</span>
-          <div className="note">Licence {rec.licenseNo} · <a className="x" href={explorer("tx", rec.applyTx)} target="_blank" rel="noreferrer">signed application</a>. <Link className="x" href="/org/desk">Open the verification desk →</Link></div>
+          <div className="note">Licence {rec.licenseNo} · <a className="x" href={explorer("tx", rec.applyTx)} target="_blank" rel="noreferrer">signed application</a>. <Link className="x" href="/org/desk">Open the verification desk →</Link> · <Link className="x" href="/org/zakat">Zakat books →</Link></div>
         </>
       ) : (
         <>

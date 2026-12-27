@@ -26,6 +26,7 @@ import { ASSETS_KEY, calcZakat, cents, readSaved, remainingOf, usdOf, type Basis
 import PeopleBar, { usePeople } from "@/components/People";
 import { ME, WAKALAH_NOTE, personHash, personKey, personName } from "@/lib/people";
 import { periodReminder } from "@/lib/backup";
+import type { Review } from "@/lib/zakatReport";
 
 /** Mirrors the program's rule: zakat only reaches these categories (disaster relief, scholarships). */
 const ELIGIBLE = [0, 5];
@@ -144,6 +145,8 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
   const left = v?.hawl ? Math.max(0, v.hawl.startedAt + v.hawlSecs - Math.floor(now / 1000)) : null;
   const complete = left === 0;
   // this period: the estimate, what was paid (verified through WhiteDon, or declared), what is left
+  const [reviews, setReviews] = useState<Review[]>([]);
+  useEffect(() => { fetch("/api/zakat-review", { cache: "no-store" }).then((r) => r.json()).then((j) => setReviews(j.reviews ?? [])).catch(() => {}); }, []);
   const paidPeriod = (v?.period.verified ?? 0) + (v?.period.declared ?? 0);
   const remaining = usdOf(remainingOf(cents(due), cents(paidPeriod)));
 
@@ -395,7 +398,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
               <div className="note">Suggested split (a rule, not AI): the {usd(remaining, 2)} left for this period is shared by what each eligible campaign still needs. Change any amount.</div>
               {plan.map((p) => (
                 <label key={p.campaign} className="row between" style={{ gap: 12 }}>
-                  <span>{metaById(p.campaign)?.title} <span className="chip ok">zakat-eligible</span> <span className="chip">{isPublicId(p.campaign) ? "sample campaign" : "charity campaign"}</span>{isUsdc(state?.campaigns.find((c) => c.id === p.campaign)?.mint) && <span className="chip"> takes USDC</span>}</span>
+                  <span>{metaById(p.campaign)?.title} <span className="chip ok">zakat category</span> <span className="chip">{isPublicId(p.campaign) ? "sample campaign" : "charity campaign"}</span>{(() => { const rv = reviews.filter((r) => r.campaign === p.campaign).sort((a, b) => b.at - a.at)[0]; return rv ? <span className="chip" title={`${rv.method} · policy: ${rv.policy}`}>reviewed by {rv.reviewer}{rv.expert ? ` with ${rv.expert.name}` : ", no expert review"}</span> : <span className="chip warn">no eligibility review recorded</span>; })()}{isUsdc(state?.campaigns.find((c) => c.id === p.campaign)?.mint) && <span className="chip"> takes USDC</span>}</span>
                   <input className="input" style={{ maxWidth: 130 }} type="number" min={0} step={0.01} value={p.amount} onChange={(e) => setCustom({ ...custom, [p.campaign]: Math.max(0, Number(e.target.value)) })} />
                 </label>
               ))}
