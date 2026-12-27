@@ -70,7 +70,7 @@ export function PriceStatus({ prices, demo = false }: { prices: Metals | null; d
         const st = stateOf(p);
         return (
           <div key={m} className="grid" style={{ gap: 4 }}>
-            <span className="note">{m === "gold" ? "Gold" : "Silver"}: {p.usdPerGram ? `${p.usdPerGram.toFixed(2)} / g · ` : ""}{priceLabel(p)}</span>
+            <span className="note">{m === "gold" ? "Gold" : "Silver"}: {p.usdPerGram ? `$${p.usdPerGram.toFixed(2)} / g · ` : ""}{priceLabel(p)}</span>
             {st === "manual" && <span className="note">You entered this price. It is kept with your calculation and labelled as yours. <button className="linkish x" onClick={() => prices.setManual(m, null)}>Remove it</button></span>}
             {!demo && !usable(prices.live[m]) && st !== "manual" && (
               <span className="row wrap" style={{ gap: 6 }}>
