@@ -287,3 +287,4 @@ a.wm-item { display: block; text-decoration: none; }
 .zd-panel td { padding: 8px 10px; border-top: 1px solid rgba(255, 220, 180, 0.14); vertical-align: top; }
 .zd-panel td:first-child { color: #f3c98a; font-weight: 700; white-space: nowrap; }
 .zd-panel a.x { color: #f3c98a; }
+.demo-stage .verdict { color: #2a1712; }

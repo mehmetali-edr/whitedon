@@ -207,6 +207,13 @@ export default function Demo() {
                 {!r && cur && s.key === "deliver" && <p>A village headman, verified as a delivery witness, confirms the parcels arrived and gives a family a one-time code.</p>}
                 {!r && cur && s.key === "receipt" && <p>The family types the code to say they received it. Then you see your receipt and your yearly statement.</p>}
 
+                {cur && (
+                  <div className="row wrap" style={{ gap: 10, alignItems: "center", marginTop: 12 }}>
+                    <button className="btn gold" onClick={next} disabled={busy || !run}>{busy ? "Writing to Solana…" : s.next + " →"}</button>
+                    {busy && <span className="note">This takes about 10 to 30 seconds.</span>}
+                  </div>
+                )}
+                {cur && err && <div className="verdict hold" style={{ marginTop: 8 }}>{err}</div>}
                 {r && (
                   <>
                     <Visual k={s.key} r={r} receipt={receipt} />
