@@ -17,6 +17,7 @@ import { programError } from "@/lib/errors";
 import { memoIx } from "@/lib/memo";
 import { sendMemo } from "@/lib/walletMemo";
 import { useChain, refreshChain } from "@/lib/useChain";
+import { useSession } from "@/lib/useSession";
 import { useOrgs } from "@/lib/useOrgs";
 import { useTokenBalance } from "@/components/WalletCard";
 import { GOLD_NISAB_G, SILVER_NISAB_G, priceSource, useMetals } from "@/components/ZakatCalculator";
@@ -81,11 +82,12 @@ function ZakatWallet() {
   const [sadaqah, setSadaqah] = useState<{ campaign: number; amount: number }>({ campaign: 0, amount: 0 });
 
   const w = publicKey?.toBase58() ?? "";
+  const sess = useSession(); // zakat records are private: only the signed-in owner reads them
   const load = useCallback(async () => {
-    if (!w) return setV(null);
+    if (!w || !sess.active) return setV(null);
     const r = await fetch("/api/zakat?wallet=" + w, { cache: "no-store" });
     if (r.ok) setV(await r.json());
-  }, [w]);
+  }, [w, sess.active]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -215,6 +217,8 @@ function ZakatWallet() {
 
       {!publicKey ? (
         <div className="card pad row between wrap"><span>Connect your wallet to start your hawl. The calculator works without one.</span><button className="btn" onClick={() => setVisible(true)}>Connect wallet</button></div>
+      ) : !sess.active ? (
+        <div className="card pad row between wrap"><span>Your zakat records (wealth, school, receipts) are private. Sign in with this wallet to see and add them; signing in costs nothing.</span><button className="btn" disabled={busy !== null} onClick={async () => { setBusy("signin"); try { await sess.signIn(); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(null); } }}>{busy === "signin" ? "Waiting for your wallet…" : "Sign in with this wallet"}</button></div>
       ) : (
         <div className="c-grid" style={{ marginTop: 0 }}>
           <div className="grid" style={{ gap: 16 }}>
