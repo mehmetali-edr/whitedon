@@ -57,3 +57,22 @@ export function dueFor(assets: number, debts: number, nisab: number) {
   const above = nisab > 0 && net >= nisab;
   return { net: Math.round(net * 100) / 100, above, due: above ? Math.floor(net * 0.025 * 100) / 100 : 0 };
 }
+
+/**
+ * One shared wallet checked for everyone at once. `owners` = each person who lists the wallet, with
+ * their fixed part (undefined = "the rest"). A conflict blocks a final zakat summary until fixed:
+ * two people both counting "the rest", or parts that add up to more than the wallet holds.
+ */
+export type SharedOwner = { person: string; share?: number };
+export type SharedConflict = { wallet: string; reason: "two-rest" | "over"; people: string[] };
+export function sharedConflicts(wallets: { wallet: string; value: number; owners: SharedOwner[] }[]): SharedConflict[] {
+  const out: SharedConflict[] = [];
+  for (const w of wallets) {
+    if (w.owners.length < 2) continue;
+    const rest = w.owners.filter((o) => o.share === undefined);
+    if (rest.length > 1) out.push({ wallet: w.wallet, reason: "two-rest", people: rest.map((o) => o.person) });
+    const fixed = w.owners.filter((o) => o.share !== undefined).map((o) => o.share!);
+    if (w.value > 0 && overAllocated(w.value, fixed)) out.push({ wallet: w.wallet, reason: "over", people: w.owners.filter((o) => o.share !== undefined).map((o) => o.person) });
+  }
+  return out;
+}

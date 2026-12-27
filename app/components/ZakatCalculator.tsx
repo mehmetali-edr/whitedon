@@ -7,14 +7,14 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useTokenBalance } from "./WalletCard";
 import PeopleBar, { usePeople } from "./People";
 import { ME, personKey } from "@/lib/people";
-import ZakatWallets, { type WalletSum } from "./ZakatWallets";
+import ZakatWallets, { NO_WALLETS, type WalletSum } from "./ZakatWallets";
+import { ASSETS_KEY, EMPTY_MANUAL, GOLD_NISAB_G, SILVER_NISAB_G, calcZakat, readSaved, usdOf, type Manual } from "@/lib/zakatCalc";
+export { GOLD_NISAB_G, SILVER_NISAB_G };
 
 type Price = { usdPerGram: number; source: "pyth" | "coingecko" | "fallback"; at: number };
-type Assets = { goldG: number; silverG: number; cash: number; invest: number; business: number; owed: number; debts: number };
-const EMPTY: Assets = { goldG: 0, silverG: 0, cash: 0, invest: 0, business: 0, owed: 0, debts: 0 };
-const KEY = "whitedon-my-assets";
-export const GOLD_NISAB_G = 85;
-export const SILVER_NISAB_G = 595;
+type Assets = Manual;
+const EMPTY: Assets = EMPTY_MANUAL;
+const KEY = ASSETS_KEY;
 const $ = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const priceSource = (p?: { source: string }) => (p?.source === "pyth" ? "Pyth oracle" : p?.source === "coingecko" ? "CoinGecko (PAX Gold / Kinesis Silver)" : "fixed demo price (price feeds unreachable)");
 
@@ -55,19 +55,15 @@ function Calc({ person }: { person: string }) {
   const [basis, setBasis] = useState<"gold" | "silver">("gold");
   const prices = useMetals();
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [wallets, setWallets] = useState<WalletSum>({ real: 0, test: 0, counted: 0, includeTest: true, entries: [] });
+  const [wallets, setWallets] = useState<WalletSum>(NO_WALLETS);
 
   useEffect(() => {
-    try {
-      const s = JSON.parse(localStorage.getItem(personKey(KEY, person)) ?? "null");
-      if (s?.v) {
-        setV({ ...EMPTY, ...s.v });
-        setSavedAt(s.at ?? null);
-        if (s.basis === "silver") setBasis("silver");
-      }
-    } catch {}
+    const s = readSaved(localStorage.getItem(personKey(KEY, person)));
+    setV(s.v);
+    setSavedAt(s.at ?? null);
+    setBasis(s.basis);
     setLoaded(true);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!loaded) return;
     const at = new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -79,24 +75,11 @@ function Calc({ person }: { person: string }) {
   const s = prices?.silver.usdPerGram ?? 0;
   // the connected wallet once: not again when its address is in "My wallets", and only while test money counts
   const onChain = person === ME && publicKey && bal && wallets.includeTest && !wallets.entries.includes("devnet:" + publicKey.toBase58()) ? bal : 0;
-  const rows = [
-    { label: "Gold", value: v.goldG * g, note: `${v.goldG} g × ${$(g)}` },
-    { label: "Silver", value: v.silverG * s, note: `${v.silverG} g × ${$(s)}` },
-    { label: "Cash and bank", value: v.cash },
-    { label: "Investments and crypto", value: v.invest },
-    { label: "Business stock", value: v.business },
-    { label: "Money owed to you", value: v.owed },
-    ...(onChain ? [{ label: "Connected wallet: test dollars (tUSD)", value: onChain }] : []),
-    ...(wallets.real ? [{ label: "My wallets (real money)", value: wallets.real }] : []),
-    ...(wallets.test && wallets.includeTest ? [{ label: "My wallets on Solana devnet (test money)", value: wallets.test }] : []),
-  ];
-  const assets = rows.reduce((t, r) => t + r.value, 0);
-  const net = Math.max(0, assets - v.debts);
-  const nisab = basis === "gold" ? GOLD_NISAB_G * g : SILVER_NISAB_G * s;
-  const above = nisab > 0 && net >= nisab;
-  const due = above ? Math.floor(net * 0.025 * 100) / 100 : 0;
-  const outside = Math.max(0, Math.round(assets - onChain));
-  const testPart = onChain + (wallets.includeTest ? wallets.test : 0);
+  // the same calculation as the zakat wallet (lib/zakatCalc), in cents
+  const c = calcZakat({ manual: v, goldUsdPerG: g, silverUsdPerG: s, basis, walletsReal: wallets.real, walletsTest: wallets.test, connectedTest: onChain || 0, includeTest: wallets.includeTest });
+  const rows = c.rows.map((r) => ({ label: r.label, value: usdOf(r.cents), note: r.key === "gold" ? `${v.goldG} g × ${$(g)}` : r.key === "silver" ? `${v.silverG} g × ${$(s)}` : undefined }));
+  const assets = usdOf(c.assets), net = usdOf(c.net), nisab = usdOf(c.nisab), above = c.above, due = usdOf(c.due), testPart = usdOf(c.testPart);
+  const blocked = wallets.conflicts > 0;
 
   return (
     <>
@@ -158,8 +141,9 @@ function Calc({ person }: { person: string }) {
                 <tr><td><b>Net wealth</b></td><td style={{ textAlign: "right" }}><b>{$(net)}</b></td></tr>
               </tbody>
             </table>
-            <Link className="btn" href={`/zakat/wallet?outside=${outside}&debts=${Math.round(v.debts)}&basis=${basis}`}>Pay with the zakat wallet →</Link>
-            <div className="note">Your totals go to the zakat wallet, which tracks the hawl with signed records on Solana and splits the payment across eligible campaigns.</div>
+            {blocked && <div className="verdict hold">A shared wallet is counted for two people, or its parts add up to more than it holds. Fix it in step 1; until then this is not a final figure.</div>}
+            <Link className="btn" href="/zakat/wallet">Pay with the zakat wallet →</Link>
+            <div className="note">Total assets {$(assets)}. The zakat wallet reads this same list for {person === ME ? "you" : "this person"} (nothing goes in the link), which tracks the hawl with signed records on Solana and splits the payment across eligible campaigns.</div>
           </section>
         </aside>
       </div>

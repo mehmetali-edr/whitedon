@@ -6,7 +6,7 @@
 // and devnet to tell real from test money; EVM addresses are read on five chains.
 import { useEffect, useState } from "react";
 import { allLists, usePeople } from "./People";
-import { ME, overAllocated, ownedValue, personKey, personName } from "@/lib/people";
+import { ME, overAllocated, ownedValue, personKey, personName, sharedConflicts } from "@/lib/people";
 import { addWallet, addressKind, classify, coinKey, coinUsd, walletTotals, type Coin, type Net, type WalletEntry, type WalletRead } from "@/lib/walletZakat";
 
 const KEY = "whitedon-zakat-wallets";
@@ -17,7 +17,9 @@ const amt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n 
 const coinName = (c: Coin) => (c.symbol || c.name || short(c.mint.split(":").pop()!)) + (c.chain ? " · " + c.chain : "");
 const WHY = { unpriced: "no price found", spam: "possible spam: not verified or very little trading", dust: "worth less than $1", nft: "NFT" } as const;
 
-export type WalletSum = { real: number; test: number; counted: number; includeTest: boolean; entries: string[] };
+/** conflicts: shared wallets whose parts do not add up across people; no final summary until fixed */
+export type WalletSum = { real: number; test: number; counted: number; includeTest: boolean; entries: string[]; conflicts: number };
+export const NO_WALLETS: WalletSum = { real: 0, test: 0, counted: 0, includeTest: false, entries: [], conflicts: 0 };
 type Pick = "auto" | Net;
 
 async function read(w: WalletEntry): Promise<WalletRead> {
@@ -37,7 +39,8 @@ export default function ZakatWallets({ onChange, step = 1, person = ME }: { onCh
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [addr, setAddr] = useState("");
   const [net, setNet] = useState<Pick>("auto");
-  const [includeTest, setIncludeTest] = useState(true);
+  // test money (devnet) is not real wealth: off unless the donor turns it on
+  const [includeTest, setIncludeTest] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [adding, setAdding] = useState(false);
@@ -48,7 +51,7 @@ export default function ZakatWallets({ onChange, step = 1, person = ME }: { onCh
       const s = JSON.parse(localStorage.getItem(KEYP) ?? "null");
       if (Array.isArray(s?.list)) setList(s.list);
       if (s?.picked && typeof s.picked === "object") setPicked(s.picked);
-      if (s?.includeTest === false) setIncludeTest(false);
+      if (s?.includeTest === true) setIncludeTest(true);
     } catch {}
     setLoaded(true);
   }, []);
@@ -73,7 +76,17 @@ export default function ZakatWallets({ onChange, step = 1, person = ME }: { onCh
   };
   const t = walletTotals(shown, picked, includeTest, own);
   const setShare = (w: WalletEntry, share: number | undefined) => setList(list.map((x) => (id(x) === id(w) ? { ...x, share } : x)));
-  useEffect(() => { onChange({ real: t.real, test: t.test, counted: t.counted, includeTest, entries: list.map(id) }); }, [t.real, t.test, t.counted, includeTest, list.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // every shared wallet checked for all people together
+  const fullOf = (w: WalletEntry) => {
+    const r = reads[id(w)];
+    if (!r?.coins) return 0;
+    return r.coins.reduce((v, c) => {
+      const cls = classify(c), k = coinKey(r.net, c.mint), usd = coinUsd(c);
+      return v + ((cls === "counted" ? picked[k] !== false : picked[k] === true && usd > 0) ? usd : 0);
+    }, 0);
+  };
+  const conflicts = sharedConflicts(list.map((w) => ({ wallet: id(w), value: fullOf(w), owners: [{ person, share: w.share }, ...sharesElsewhere(w)] }))).length;
+  useEffect(() => { onChange({ real: t.real, test: t.test, counted: t.counted, includeTest, entries: list.map(id), conflicts }); }, [t.real, t.test, t.counted, includeTest, list.length, conflicts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const kind = addressKind(addr);
   const add = async () => {

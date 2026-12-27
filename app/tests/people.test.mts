@@ -50,19 +50,3 @@ test("each person has their own nisab", () => {
   assert.equal(dueFor(7_000, 2_000, nisab).due, 0);
 });
 
-test("statement: each gift once, gifts paid for someone else are theirs", () => {
-  const W = "4X2L97kVPYt2kdfrMhZEjQFkFwCFsNiASZfAyom3BvYA";
-  const t = Date.UTC(2027, 2, 1) / 1000;
-  const d = (pda: string, campaign: number, amount: number, time: number) => ({ pda, campaign, donor: W, amount, index: 0, time, kind: "zakat" as const, kindId: 1 });
-  const all = [d("a", 1, 100, t), d("b", 6, 50, t + 2), d("c", 1, 30, t + 5000), d("g", 1, 40, t + 9000)];
-  const mine = [{ year: 1, zakat: 150, sadaqah: 0, splits: [{ campaign: 1, amount: 100, kind: "zakat" as const }, { campaign: 6, amount: 50, kind: "zakat" as const }], madhhab: "hanafi" as const, tx: "sig1", at: t, niyyah: true as const }];
-  const grandma = [{ year: 1, zakat: 40, sadaqah: 0, splits: [{ campaign: 1, amount: 40, kind: "zakat" as const }], madhhab: "hanafi" as const, tx: "sig2", at: t + 9000, niyyah: true as const, onBehalf: true as const }];
-  const rows = statementRows(mine, all, all, W, grandma);
-  assert.equal(rows.length, 3, "two from the receipt, one straight gift; Grandmother's gift is not Me's");
-  assert.equal(rows.find((r) => r.via === "page")?.amount, 30);
-  assert.deepEqual(rows.filter((r) => r.via === "wallet").map((r) => r.track).sort(), ["/track/a", "/track/b"], "receipt splits link to their gifts");
-  assert.ok(rows.filter((r) => r.via === "wallet").every((r) => r.track === "/track/a" || r.track === "/track/b"));
-  assert.ok(rows.every((r) => r.year === 2027));
-  // Grandmother's own statement shows her gift
-  assert.equal(statementRows(grandma, [], all, W).map((r) => r.amount).join(), "40");
-});

@@ -1,0 +1,81 @@
+// The one zakat calculation both screens use (calculator and zakat wallet), in whole cents.
+// Inputs are what the donor declared for one person (kept per person in this browser) plus what
+// their wallets hold. Each source is counted once: manual entries are only what is NOT in a wallet
+// listed in step 1, and the connected wallet is added only when it is not already listed there.
+// Test money (Solana devnet) is left out unless the donor turns it on or uses demo mode.
+// The rate (2.5%) and the gold / silver nisab weights are the widely used figures; which nisab to
+// use is the donor's choice, not ours.
+
+export type Manual = { goldG: number; silverG: number; cash: number; invest: number; business: number; owed: number; debts: number };
+export const EMPTY_MANUAL: Manual = { goldG: 0, silverG: 0, cash: 0, invest: 0, business: 0, owed: 0, debts: 0 };
+export type Basis = "gold" | "silver";
+export const GOLD_NISAB_G = 85;
+export const SILVER_NISAB_G = 595;
+export const ASSETS_KEY = "whitedon-my-assets";
+
+/** dollars (as typed) -> whole cents; negatives and junk become 0 */
+export const cents = (usd: unknown) => Math.max(0, Math.round((Number(usd) || 0) * 100));
+export const usdOf = (c: number) => c / 100;
+
+export type CalcInput = {
+  manual: Manual;
+  goldUsdPerG: number;
+  silverUsdPerG: number;
+  basis: Basis;
+  /** step 1 wallets, real money, each person's own part already applied (dollars) */
+  walletsReal: number;
+  /** step 1 wallets on devnet (test money, dollars) */
+  walletsTest: number;
+  /** test dollars in the connected wallet that are not already in step 1 */
+  connectedTest: number;
+  /** count test money (off by default; demo mode turns it on) */
+  includeTest: boolean;
+  /** labelled demo assets (demo mode only), dollars */
+  demo?: number;
+};
+export type Row = { key: string; label: string; cents: number; test?: boolean; note?: string };
+export type Calc = { rows: Row[]; assets: number; debts: number; net: number; nisab: number; above: boolean; due: number; testPart: number };
+
+/** All amounts in the result are cents. */
+export function calcZakat(i: CalcInput): Calc {
+  const m = i.manual;
+  const rows: Row[] = [
+    { key: "gold", label: "Gold", cents: Math.round(Math.max(0, m.goldG) * i.goldUsdPerG * 100), note: `${m.goldG} g` },
+    { key: "silver", label: "Silver", cents: Math.round(Math.max(0, m.silverG) * i.silverUsdPerG * 100), note: `${m.silverG} g` },
+    { key: "cash", label: "Cash and bank", cents: cents(m.cash) },
+    { key: "invest", label: "Investments and crypto outside the wallets above", cents: cents(m.invest) },
+    { key: "business", label: "Business stock", cents: cents(m.business) },
+    { key: "owed", label: "Money owed to you", cents: cents(m.owed) },
+    { key: "wallets", label: "My wallets (real money)", cents: cents(i.walletsReal) },
+  ];
+  if (i.includeTest) {
+    rows.push({ key: "walletsTest", label: "My wallets on Solana devnet (test money)", cents: cents(i.walletsTest), test: true });
+    rows.push({ key: "connected", label: "Connected wallet: test dollars (tUSD)", cents: cents(i.connectedTest), test: true });
+  }
+  if (i.demo) rows.push({ key: "demo", label: "Demo assets (labelled test numbers)", cents: cents(i.demo), test: true });
+  const shown = rows.filter((r) => r.cents > 0);
+  const assets = shown.reduce((t, r) => t + r.cents, 0);
+  const debts = cents(m.debts);
+  const net = Math.max(0, assets - debts);
+  const nisab = Math.round((i.basis === "gold" ? GOLD_NISAB_G * i.goldUsdPerG : SILVER_NISAB_G * i.silverUsdPerG) * 100);
+  const above = nisab > 0 && net >= nisab;
+  // 2.5% rounded down to the cent
+  const due = above ? Math.floor((net * 25) / 1000) : 0;
+  return { rows: shown, assets, debts, net, nisab, above, due, testPart: shown.filter((r) => r.test).reduce((t, r) => t + r.cents, 0) };
+}
+
+/** What a period still needs: the estimate minus verified and declared payments, never below 0. */
+export const remainingOf = (estimate: number, paid: number) => Math.max(0, estimate - paid);
+
+/** The stored per-person entry (calculator and zakat wallet read and write the same one). */
+export type Saved = { v: Manual; basis: Basis; at?: string };
+export function readSaved(raw: string | null): Saved {
+  try {
+    const s = JSON.parse(raw ?? "null");
+    const v = { ...EMPTY_MANUAL };
+    for (const k of Object.keys(v) as (keyof Manual)[]) v[k] = Math.max(0, Number(s?.v?.[k]) || 0);
+    return { v, basis: s?.basis === "silver" ? "silver" : "gold", at: typeof s?.at === "string" ? s.at : undefined };
+  } catch {
+    return { v: { ...EMPTY_MANUAL }, basis: "gold" };
+  }
+}
