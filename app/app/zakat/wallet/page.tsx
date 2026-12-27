@@ -151,7 +151,11 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
   const [reviews, setReviews] = useState<Review[]>([]);
   useEffect(() => { fetch("/api/zakat-review", { cache: "no-store" }).then((r) => r.json()).then((j) => setReviews(j.reviews ?? [])).catch(() => {}); }, []);
   const paidPeriod = (v?.period.verified ?? 0) + (v?.period.declared ?? 0);
-  const remaining = usdOf(remainingOf(cents(due), cents(paidPeriod)));
+  // once a payment or declaration is recorded, the period keeps the estimate it was made with:
+  // paying from the wallet lowers its balance, and that must not move what was due
+  const fixed = (v?.period.estimate ?? 0) > 0 ? v!.period.estimate : null;
+  const periodDue = fixed ?? due;
+  const remaining = usdOf(remainingOf(cents(periodDue), cents(paidPeriod)));
 
   // open = on chain, not closed or past its deadline, and run by a verified organization: the
   // showcase samples and campaigns that charities opened themselves, each labelled as such
@@ -204,7 +208,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
     if (!publicKey) return setVisible(true);
     const splits: Split[] = [...plan.filter((p) => p.amount > 0).map((p) => ({ ...p, kind: "zakat" as const })), ...(sadaqah.amount > 0 && sadaqah.campaign ? [{ ...sadaqah, kind: "sadaqah" as const }] : [])];
     if (blocked) throw new Error("Fix the shared wallet in step 1 first.");
-    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "pay", wallet: w, balance, nisab, splits, niyyah, person: ph, onBehalf: forOther ? onBehalf : undefined, estimate: due });
+    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "pay", wallet: w, balance, nisab, splits, niyyah, person: ph, onBehalf: forOther ? onBehalf : undefined, estimate: periodDue });
     const tx = await buildDonateTx(connection, publicKey, plan.filter((p) => p.amount > 0).map((p) => ({ campaignId: p.campaign, amount: p.amount })), KIND.zakat);
     if (sadaqah.amount > 0 && sadaqah.campaign) {
       const t2 = await buildDonateTx(connection, publicKey, [{ campaignId: sadaqah.campaign, amount: sadaqah.amount }], KIND.gift);
@@ -225,7 +229,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
   });
 
   const declare = () => run("declare", async () => {
-    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "declare", wallet: w, balance, nisab, amount: declared.amount, note: declared.note, niyyah: declared.niyyah, person: ph, onBehalf: forOther ? onBehalf : undefined, estimate: due });
+    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "declare", wallet: w, balance, nisab, amount: declared.amount, note: declared.note, niyyah: declared.niyyah, person: ph, onBehalf: forOther ? onBehalf : undefined, estimate: periodDue });
     const sig = await sendMemo(connection, wallet, memo);
     const nv = await api<View>({ action: "commit", record, sig });
     setV(nv);
@@ -309,7 +313,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
               <div className="kpis">
                 <div><span className="note">Net wealth</span><b>{usd(balance, 2)}</b></div>
                 <div><span className="note">Nisab ({basis})</span><b>{usd(nisab, 2)}</b></div>
-                <div><span className="note">2.5% estimate</span><b style={{ color: due ? "var(--brand)" : undefined }}>{usd(due, 2)}</b></div>
+                <div><span className="note">{fixed ? "This period's estimate (kept from the first payment)" : "2.5% estimate"}</span><b style={{ color: periodDue ? "var(--brand)" : undefined }}>{usd(periodDue, 2)}</b>{fixed && Math.abs(fixed - due) >= 0.01 && <span className="note">today&apos;s figure: {usd(due, 2)}</span>}</div>
               </div>
               {v?.hawl && (
                 <div className="kpis">
