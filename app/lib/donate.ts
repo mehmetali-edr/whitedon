@@ -4,7 +4,7 @@ import { Connection, PublicKey, Transaction, VersionedTransaction } from "@solan
 import { MINT, isUsdc } from "./chain";
 import { needsOf } from "./donateTx";
 import { tokenBalanceOf } from "./tokenBalance";
-export { buildDonateTx, KIND, type Gift } from "./donateTx";
+export { buildDonateTx, buildPlanTx, KIND, type Gift } from "./donateTx";
 
 /**
  * Checks a donate transaction before the wallet sees it, so the donor gets a

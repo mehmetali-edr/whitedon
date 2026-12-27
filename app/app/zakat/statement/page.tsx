@@ -15,7 +15,7 @@ import { metaById } from "@/lib/catalog";
 import { asnafLong, asnafOf, ELIGIBILITY_NOTE } from "@/lib/zakat";
 import { ME, WAKALAH_NOTE, personHash, personName } from "@/lib/people";
 import PeopleBar, { usePeople } from "@/components/People";
-import { statementRows, statementTotals, type StatementRow } from "@/lib/statement";
+import { statementRows, statementTotals, unclaimedZakat, type DirectClass, type StatementRow } from "@/lib/statement";
 import type { ZakatReceipt } from "@/lib/hawl";
 
 const NAME_KEY = "whitedon-statement-name";
@@ -29,6 +29,8 @@ export default function StatementPage() {
   const fx = useFx();
   const [receipts, setReceipts] = useState<ZakatReceipt[] | null>(null);
   const [otherReceipts, setOther] = useState<ZakatReceipt[]>([]);
+  // what the server found in the transactions of zakat gifts no receipt names (null = not checked)
+  const [classes, setClasses] = useState<Record<string, DirectClass> | null>(null);
   const [year, setYear] = useState(new Date().getFullYear());
   const [giver, setGiver] = useState("");
   useEffect(() => { setGiver(localStorage.getItem(NAME_KEY) ?? ""); }, []);
@@ -42,28 +44,42 @@ export default function StatementPage() {
     if (!w || !people || !sess.active) return setReceipts(null);
     let live = true;
     (async () => {
+      // a failed read is null, never an empty list: the statement then holds everything for review
+      const read = async (q: string) => {
+        const r = await fetch("/api/zakat?wallet=" + w + q, { cache: "no-store" }).catch(() => null);
+        if (!r?.ok) return null;
+        return ((await r.json().catch(() => null))?.receipts ?? null) as ZakatReceipt[] | null;
+      };
       const get = async (id: string) => {
         const ph = await personHash(people.salt, id);
-        const r = await fetch("/api/zakat?wallet=" + w + (ph ? "&person=" + ph : ""), { cache: "no-store" }).then((x) => x.json()).catch(() => null);
-        return (r?.receipts ?? []) as ZakatReceipt[];
+        return read(ph ? "&person=" + ph : "");
       };
       if (demoMode) {
-        const r = await fetch("/api/zakat?wallet=" + w + "&person=demo", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
-        if (live) { setReceipts((r?.receipts ?? []) as ZakatReceipt[]); setOther([]); }
+        const r = await read("&person=demo");
+        if (live) { setReceipts(r ?? []); setOther([]); setClasses({}); }
         return;
       }
       const mine = await get(person);
-      // for Me: what was paid for others from this wallet is theirs, not mine
-      const others = person === ME ? (await Promise.all(people.list.map((x) => get(x.id)))).flat() : [];
-      if (live) { setReceipts(mine); setOther(others); }
+      // for Me: what was paid for others, and in the demo period, from this wallet is not mine
+      const lists = person === ME ? await Promise.all([...people.list.map((x) => get(x.id)), read("&person=demo")]) : [];
+      const others: ZakatReceipt[] = lists.flatMap((x) => x ?? []);
+      if (!live) return;
+      setReceipts(mine ?? []); setOther(others);
+      if (person !== ME) return setClasses({});
+      // a missing list means some gifts may be someone else's or demo: nothing is counted unchecked
+      if (!mine || lists.some((x) => x === null)) return setClasses(null);
+      const open = unclaimedZakat(state?.donations ?? [], w, [...mine, ...others]);
+      if (!open.length) return setClasses({});
+      const c = await fetch("/api/zakat?wallet=" + w + "&classify=" + open.join(","), { cache: "no-store" }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      if (live) setClasses(c?.classes ?? null);
     })();
     return () => { live = false; };
-  }, [w, people, person, sess.active, demoMode]);
+  }, [w, people, person, sess.active, demoMode, state]);
 
   // Zakat gifts this wallet made straight on campaign pages count for Me (not for someone else).
   // this wallet's donation records; zakat gifts made on campaign pages count for Me only
   const mine: DonationView[] = useMemo(() => (state ? state.donations.filter((d) => d.donor === w) : []), [state, w]);
-  const rows = useMemo(() => statementRows(receipts ?? [], demoMode ? [] : mine, w, otherReceipts, person === ME), [receipts, mine, w, otherReceipts, person, demoMode]);
+  const rows = useMemo(() => statementRows(receipts ?? [], demoMode ? [] : mine, w, otherReceipts, person === ME, classes, demoMode ? "demo" : "personal"), [receipts, mine, w, otherReceipts, person, demoMode, classes]);
   const years = [...new Set([new Date().getFullYear(), ...rows.map((r) => r.year)])].sort((a, b) => b - a);
   const shown = rows.filter((r) => r.year === year);
   const tot = statementTotals(shown);
@@ -121,7 +137,7 @@ export default function StatementPage() {
                       <td>{new Date(r.at * 1000).toLocaleDateString("en-GB")}</td>
                       <td>
                         <b>{r.campaign === 0 ? "Paid outside WhiteDon" : m?.title ?? `Campaign ${r.campaign}`}</b>
-                        <div className="note">{m && asnafOf(m).length ? asnafLong(asnafOf(m)) : "zakat-eligible campaign"}{r.via === "declared" ? "" : r.via === "wallet" ? " · through the zakat wallet, niyyah recorded" : " · given on the campaign page as zakat"} · <b>{r.status === "verified" ? "verified" : r.status === "declared" ? "declared" : "needs review"}</b>{r.note ? ` · ${r.note}` : ""}{r.refunded ? ` · refunded ${usd(r.refunded, 2)}` : ""}{r.year && r.receiptYear ? ` · receipt ${r.receiptYear}` : ""}</div>
+                        <div className="note">{m && asnafOf(m).length ? asnafLong(asnafOf(m)) : "zakat-eligible campaign"}{r.via === "declared" ? "" : r.via === "wallet" ? " · through the zakat wallet, niyyah recorded" : " · given on the campaign page as zakat"} · <b>{r.status === "verified" ? "verified" : r.status === "declared" ? "declared" : r.status === "demo" ? "demo, not counted" : r.status === "pending" ? "pending reconciliation" : "needs review"}</b>{r.note ? ` · ${r.note}` : ""}{r.refunded ? ` · refunded ${usd(r.refunded, 2)}` : ""}{r.year && r.receiptYear ? ` · receipt ${r.receiptYear}` : ""}</div>
                       </td>
                       <td style={{ textAlign: "right" }}>{usd(r.amount, 2)}{fx.currency !== "USD" && <div className="note">{r.fx && snapOf(r.fx as FxTable, fx.currency) ? `≈ ${money(r.amount, snapOf(r.fx as FxTable, fx.currency))} (rate of ${r.fx.date})` : "no rate stored then"}</div>}</td>
                       <td className="no-print">

@@ -10,8 +10,10 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CAMPAIGNS, metaById } from "@/lib/catalog";
 import { canTakeGifts } from "@/lib/orgTypes";
 import { isPublicId } from "@/lib/publicTotals";
-import { MINT, confirmTx, ended, explorer, isUsdc, usd } from "@/lib/chain";
-import { KIND, buildDonateTx, preflight } from "@/lib/donate";
+import { MINT, USDC_MINT, confirmTx, ended, explorer, isUsdc, tokenName, usd } from "@/lib/chain";
+import { buildPlanTx, preflight } from "@/lib/donate";
+import { allocate, autoReason, buildPlan, centsToUsd, parseCents, planGifts, planSplits, remainingNeed } from "@/lib/zakatAllocation";
+import { stateOf } from "@/lib/metalPricing";
 import { programError } from "@/lib/errors";
 import { memoIx } from "@/lib/memo";
 import { sendMemo } from "@/lib/walletMemo";
@@ -19,8 +21,8 @@ import { useChain, refreshChain } from "@/lib/useChain";
 import { useSession } from "@/lib/useSession";
 import { useOrgs } from "@/lib/useOrgs";
 import { useTokenBalance } from "@/components/WalletCard";
-import { priceSource, useMetals } from "@/components/ZakatCalculator";
-import type { Madhhab, Split, ZakatState } from "@/lib/hawl";
+import { PriceStatus, resultText, useMetals } from "@/components/ZakatCalculator";
+import type { Madhhab, ZakatState } from "@/lib/hawl";
 import { Glyph } from "@/components/Glyph";
 import ZakatWallets, { NO_WALLETS, type WalletSum } from "@/components/ZakatWallets";
 import { ASSETS_KEY, NISAB_METHODS, calcZakat, cents, methodOf, readSaved, remainingOf, usdOf, type Basis, type Saved } from "@/lib/zakatCalc";
@@ -38,7 +40,8 @@ const MADHHAB: { key: Madhhab; name: string; rule: string }[] = [
   { key: "shafii", name: "Shafi'i", rule: "Wealth must stay at or above nisab the whole year. A checkpoint below nisab stops the hawl." },
   { key: "hanbali", name: "Hanbali", rule: "Like Shafi'i: falling below nisab during the year stops the hawl." },
 ];
-type View = ZakatState & { hawlSecs: number; secondsLeft: number | null; complete: boolean; period: { estimate: number; verified: number; declared: number; remaining: number } };
+type Sums = { estimate: number; verified: number; declared: number; remaining: number };
+type View = ZakatState & { hawlSecs: number; secondsLeft: number | null; complete: boolean; period: Sums; history?: (Sums & { n: number; period: string; startedAt: number; closedAt?: number; current: boolean; demo: boolean })[] };
 
 async function api<T>(body: object): Promise<T> {
   const r = await fetch("/api/zakat", { method: "POST", body: JSON.stringify(body) });
@@ -58,6 +61,8 @@ export default function ZakatWalletPage() {
 /** One person at a time: Me, or someone the donor pays zakat for (wakalah, lib/people). */
 function ZakatWallet() {
   const [people] = usePeople();
+  const { publicKey } = useWallet();
+  const wk = publicKey?.toBase58() ?? "none";
   const person = people?.active ?? ME;
   const [hash, setHash] = useState<string | undefined | null>(null);
   // Demo mode: a separate demo period for this wallet (fast-forward allowed); the real records are not touched
@@ -82,8 +87,8 @@ function ZakatWallet() {
         </details>
       )}
       {people && hash !== null && (demoMode
-        ? <PersonWallet key="demo" person={ME} personHash="demo" name="Me (demo)" demoTrack onDemo={setDemoMode} />
-        : <PersonWallet key={person} person={person} personHash={hash} name={personName(people, person)} onDemo={setDemoMode} />)}
+        ? <PersonWallet key={"demo:" + wk} person={ME} personHash="demo" name="Me (demo)" demoTrack onDemo={setDemoMode} />
+        : <PersonWallet key={person + ":" + wk} person={person} personHash={hash} name={personName(people, person)} onDemo={setDemoMode} />)}
     </>
   );
 }
@@ -96,13 +101,18 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   const { publicKey, sendTransaction } = wallet;
   const { setVisible } = useWalletModal();
   const { bal, refresh } = useTokenBalance();
+  const { bal: usdcBal, refresh: refreshUsdc } = useTokenBalance(USDC_MINT.toBase58());
   const { state } = useChain();
   const orgs = useOrgs();
-  const prices = useMetals();
+  // the demo may fill a missing price with a labelled demo price; the personal track never does
+  const prices = useMetals({ demo: demoTrack });
+  // demo mode keeps its own list, nisab method and madhhab in this browser: nothing it does touches the person's
+  const slot = demoTrack ? "demo" : person;
+  const MADHHAB_KEY = demoTrack ? "whitedon-madhhab:demo" : "whitedon-madhhab";
   const [wallets, setWallets] = useState<WalletSum>(NO_WALLETS);
   // the same per-person list as the calculator (read from this browser, never from the link)
   const [saved, setSaved] = useState<Saved | null>(null);
-  useEffect(() => { setSaved(readSaved(localStorage.getItem(personKey(ASSETS_KEY, person)))); }, [person]);
+  useEffect(() => { setSaved(readSaved(localStorage.getItem(personKey(ASSETS_KEY, slot)))); }, [slot]);
   const basis: Basis = saved?.basis ?? "gold";
   // the person (or their scholar) picks the nisab method; WhiteDon picks none
   const chosen = !!saved?.chosen;
@@ -110,7 +120,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
     if (!saved) return;
     const n = { ...saved, basis: b, chosen: true };
     setSaved(n);
-    localStorage.setItem(personKey(ASSETS_KEY, person), JSON.stringify(n));
+    localStorage.setItem(personKey(ASSETS_KEY, slot), JSON.stringify(n));
   };
   const [demoAssets, setDemoAssets] = useState(0);
   const [startDate, setStartDate] = useState("");
@@ -121,12 +131,12 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   const [demo, setDemo] = useState(false);
   const [topping, setTopping] = useState(false);
   useEffect(() => {
-    const m = localStorage.getItem("whitedon-madhhab");
+    const m = localStorage.getItem(MADHHAB_KEY);
     if (m === "hanafi" || m === "shafii" || m === "hanbali") setMadhhabState(m);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const setMadhhab = (m: Madhhab) => {
     setMadhhabState(m);
-    localStorage.setItem("whitedon-madhhab", m);
+    localStorage.setItem(MADHHAB_KEY, m);
   };
   const [v, setV] = useState<View | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -134,8 +144,10 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   const [msg, setMsg] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
   const [niyyah, setNiyyah] = useState(false);
   const [quiet, setQuiet] = useState(false);
-  const [custom, setCustom] = useState<Record<number, number>>({});
-  const [sadaqah, setSadaqah] = useState<{ campaign: number; amount: number }>({ campaign: 0, amount: 0 });
+  // what the person typed, as typed (validated by the payment plan)
+  const [custom, setCustom] = useState<Record<number, string>>({});
+  const [sadaqah, setSadaqah] = useState<{ campaign: number; amount: string }>({ campaign: 0, amount: "" });
+  const [overpayOk, setOverpayOk] = useState(false);
 
   const w = publicKey?.toBase58() ?? "";
   const sess = useSession(); // zakat records are private: only the signed-in owner reads them
@@ -152,6 +164,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   useEffect(() => { if (v?.hawl) setMadhhabState(v.hawl.madhhab); }, [v?.hawl]);
 
   const g = prices?.gold.usdPerGram ?? 0, s = prices?.silver.usdPerGram ?? 0;
+  const goldState = prices ? stateOf(prices.gold) : "loading", silverState = prices ? stateOf(prices.silver) : "loading";
   // The connected wallet pays (test dollars on devnet). It counts toward nisab once: not again when
   // its address is also in "My wallets", and only while test money is counted (or in demo mode).
   const connectedListed = !!publicKey && wallets.entries.includes("devnet:" + publicKey.toBase58());
@@ -160,7 +173,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   // Someone else's zakat: their money is in their own wallets (step 1), not in the payer's.
   const connectedPart = !forOther && !connectedListed ? bal ?? 0 : 0;
   // one calculation for both screens (lib/zakatCalc), in cents
-  const calc = saved ? calcZakat({ manual: saved.v, goldUsdPerG: g, silverUsdPerG: s, basis, walletsReal: wallets.real, walletsTest: wallets.test, connectedTest: connectedPart, includeTest, demo: demo ? demoAssets : 0, priceSource: prices?.gold.source, unpriced: wallets.unpriced }) : null;
+  const calc = saved ? calcZakat({ manual: saved.v, goldUsdPerG: g, silverUsdPerG: s, basis, walletsReal: wallets.real, walletsTest: wallets.test, connectedTest: connectedPart, includeTest, demo: demo ? demoAssets : 0, goldState, silverState, unpriced: wallets.unpriced }) : null;
   const manualCents = calc ? calc.rows.filter((r) => !["wallets", "walletsTest", "connected", "demo"].includes(r.key)).reduce((t, r) => t + r.cents, 0) : 0;
   const nisab = usdOf(calc?.nisab ?? 0);
   const balance = usdOf(calc?.net ?? 0);
@@ -190,23 +203,30 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   const reviewed = (id: number) => reviews.some((r) => r.campaign === id);
   const eligible = CAMPAIGNS.filter((m) => ELIGIBLE.includes(m.category) && open(m) && (reviewed(m.id) || isPublicId(m.id)));
   const others = CAMPAIGNS.filter((m) => !ELIGIBLE.includes(m.category) && open(m));
-  // Rule-based suggestion (explained on screen, not AI): split by what each campaign still needs.
-  const plan = useMemo(() => {
-    const need = eligible.map((m) => {
-      const c = state?.campaigns.find((x) => x.id === m.id);
-      if (c?.mint && c.mint !== MINT.toBase58()) return 0;
-      return Math.max(1, (c ? c.goal - c.raised : m.goalUsd));
-    });
-    const total = need.reduce((a, b) => a + b, 0);
-    let rest = remaining;
-    return eligible.map((m, i) => {
-      const last = need.map((n, j) => (n > 0 ? j : -1)).filter((j) => j >= 0).at(-1);
-      const auto = !need[i] ? 0 : i === last ? Math.round(rest * 100) / 100 : Math.floor((remaining * need[i]) / total * 100) / 100;
-      rest -= auto;
-      return { campaign: m.id, amount: custom[m.id] ?? auto };
-    });
-  }, [eligible, state, remaining, custom]);
-  const zakatTotal = Math.round(plan.reduce((t, p) => t + p.amount, 0) * 100) / 100;
+  // Rule-based suggestion (explained on screen, not AI), lib/zakatAllocation: what is left for the period
+  // goes to eligible campaigns by what each still needs, never past its goal, only in a token the wallet
+  // holds; amounts the person types stay, and the rest is shared again among the others.
+  const mintOf = (id: number) => state?.campaigns.find((x) => x.id === id)?.mint ?? MINT.toBase58();
+  const balances: Record<string, number | null> = { [MINT.toBase58()]: bal === null ? null : Math.round(bal * 100), [USDC_MINT.toBase58()]: usdcBal === null ? null : Math.round(usdcBal * 100) };
+  const held = new Set(Object.entries(balances).filter(([, v]) => (v ?? 0) > 0).map(([k]) => k));
+  const cands = eligible.map((m) => {
+    const c = state?.campaigns.find((x) => x.id === m.id);
+    const why = c ? autoReason({ id: m.id, mint: c.mint, goal: c.goal, raised: c.raised, open: open(m), zakatCategory: ELIGIBLE.includes(m.category), verifiedOrg: canTakeGifts(orgs?.orgs, m.org), reviewed: reviewed(m.id), sample: isPublicId(m.id) }, demoTrack) : "not on chain";
+    return { id: m.id, mint: mintOf(m.id), need: why ? 0 : c ? remainingNeed(c.goal, c.raised) : 0, why };
+  });
+  const typed = Object.fromEntries(Object.entries(custom).map(([k, v]) => [Number(k), parseCents(v) ?? -1]));
+  const alloc = allocate(cents(remaining), cands, typed, held);
+  const badInput = Object.values(typed).some((v) => v < 0) || parseCents(sadaqah.amount) === null;
+  const plan = buildPlan({
+    zakat: alloc.lines.map((l) => ({ campaign: l.campaign, cents: Math.max(0, l.cents), mint: l.mint })),
+    sadaqah: { campaign: sadaqah.campaign, cents: parseCents(sadaqah.amount) ?? 0, mint: sadaqah.campaign ? state?.campaigns.find((x) => x.id === sadaqah.campaign)?.mint : undefined },
+    remaining: cents(remaining), balances, overpayConfirmed: overpayOk,
+  });
+  if (badInput) plan.errors.unshift("Amounts must be positive dollars with at most two decimals.");
+  const zakatTotal = centsToUsd(plan.totalZakat);
+  // the estimate can be fixed for the period only from a complete valuation (every price it needs)
+  const valuationOk = !!calc?.complete;
+  const payBlocked = !fixed && !valuationOk;
 
   async function run(key: string, f: () => Promise<void>) {
     setBusy(key);
@@ -231,16 +251,15 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
 
   const pay = () => run("pay", async () => {
     if (!publicKey) return setVisible(true);
-    const splits: Split[] = [...plan.filter((p) => p.amount > 0).map((p) => ({ ...p, kind: "zakat" as const })), ...(sadaqah.amount > 0 && sadaqah.campaign ? [{ ...sadaqah, kind: "sadaqah" as const }] : [])];
     if (blocked) throw new Error("Fix the shared wallet in step 1 first.");
-    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "pay", wallet: w, balance, nisab, splits, niyyah, person: ph, onBehalf: forOther ? onBehalf : undefined, estimate: periodDue });
-    const tx = await buildDonateTx(connection, publicKey, plan.filter((p) => p.amount > 0).map((p) => ({ campaignId: p.campaign, amount: p.amount })), KIND.zakat);
-    if (sadaqah.amount > 0 && sadaqah.campaign) {
-      const t2 = await buildDonateTx(connection, publicKey, [{ campaignId: sadaqah.campaign, amount: sadaqah.amount }], KIND.gift);
-      tx.add(...t2.instructions.slice(1));
-    }
+    if (plan.errors.length) throw new Error(plan.errors[0]);
+    if (payBlocked) throw new Error("Some prices are missing, so the estimate is not complete yet.");
+    // the plan is the one source: the record, the transaction and the receipt check all use it
+    const splits = planSplits(plan);
+    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "pay", wallet: w, balance, nisab, splits, niyyah, person: ph, onBehalf: forOther ? onBehalf : undefined, estimate: periodDue, basis, prices: { gold: goldState, silver: silverState }, valuation: valuationOk ? "complete" : "incomplete" });
+    const tx = await buildPlanTx(connection, publicKey, planGifts(plan));
     tx.add(memoIx(publicKey, memo));
-    const problem = await preflight(connection, tx, publicKey, zakatTotal + (sadaqah.amount || 0));
+    const problem = await preflight(connection, tx, publicKey, centsToUsd(plan.total));
     if (problem) throw new Error(problem.reason + (problem.faucet ? " Use “Get test dollars” on the home page first." : ""));
     const sig = await sendTransaction(tx, connection);
     await confirmTx(connection, sig);
@@ -258,13 +277,16 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
       }
     }
     refresh();
+    refreshUsdc();
     refreshChain();
     setCustom({});
+    setSadaqah({ campaign: 0, amount: "" });
+    setOverpayOk(false);
     setMsg({ ok: true, text: `Zakat of ${usd(zakatTotal, 2)} paid in one signature and checked against the donation records on Solana. Left for this period: ${usd(nv.period.remaining, 2)}. Start the next period yourself when it begins.${quietNote}`, sig });
   });
 
   const declare = () => run("declare", async () => {
-    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "declare", wallet: w, balance, nisab, amount: declared.amount, note: declared.note, niyyah: declared.niyyah, person: ph, onBehalf: forOther ? onBehalf : undefined, estimate: periodDue });
+    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "declare", wallet: w, balance, nisab, amount: declared.amount, note: declared.note, niyyah: declared.niyyah, person: ph, onBehalf: forOther ? onBehalf : undefined, estimate: periodDue, basis, prices: { gold: goldState, silver: silverState }, valuation: valuationOk ? "complete" : "incomplete" });
     const sig = await sendMemo(connection, wallet, memo);
     const nv = await api<View>({ action: "commit", record, sig });
     setV(nv);
@@ -304,7 +326,10 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
       setTopping(false);
     }
   };
-  const short = Math.max(0, Math.round((zakatTotal + (sadaqah.amount || 0) - (bal ?? 0)) * 100) / 100);
+  // test dollars missing for this plan (the faucet gives tUSD; USDC comes from Circle's faucet)
+  const tusdShort = plan.shortfalls.find((x) => x.mint === MINT.toBase58());
+  const short = tusdShort ? centsToUsd(Math.max(0, tusdShort.need - (tusdShort.have ?? 0))) : 0;
+  const usdcShort = plan.shortfalls.find((x) => x.mint === USDC_MINT.toBase58());
 
   const pct = v?.hawl && left !== null ? 100 - (left / v.hawlSecs) * 100 : 0;
   const fmt = (sec: number) => (sec > 86400 ? `${Math.ceil(sec / 86400)} days` : sec > 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`);
@@ -318,12 +343,14 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   const next: Next = !publicKey ? { text: "Connect your wallet.", button: "Connect wallet", act: () => setVisible(true) }
     : !sess.active ? { text: "Sign in with your wallet (free, no transaction). Your zakat records stay private.", button: busy === "signin" ? "Waiting for your wallet…" : "Sign in", act: signIn }
     : !chosen ? { text: "Choose a nisab method in step 2.", button: "Go to step 2", act: () => go("nisab") }
+    : !v?.hawl && calc?.status === "unknown" ? { text: resultText("unknown") + " Enter the price yourself in step 2, or wait for a live price." }
     : !v?.hawl && nisab > 0 && balance < nisab ? (demoTrack ? { text: "Adding demo wealth…" } : { text: `Below nisab (${usd(balance, 2)} of ${usd(nisab, 2)}), so no zakat is due. You can still try the cycle with test money.`, button: "Try it in demo", act: tryDemo })
     : !v?.hawl && !madhhab ? { text: "Choose your madhhab in step 3.", button: "Go to step 3", act: () => go("hawl") }
     : !v?.hawl ? { text: `Start your ${demoTrack ? "demo " : ""}hawl: one signature in your wallet, no money moves.`, button: busy === "start" ? "Waiting for your wallet…" : `Start my ${demo ? "demo " : ""}hawl`, act: () => signRecord("start") }
     : !complete && v.hawl.demo ? { text: "Your demo hawl is running. Skip to the end of the year.", button: busy === "ff" ? "…" : "Fast-forward a year (demo)", act: fastForward }
     : !complete ? { text: `Your hawl ends in ${fmt(left ?? 0)} (${endsOn}); you pay then. Want to see the payment now?`, button: "Try it in demo", act: tryDemo }
     : !paidAll && short > 0 ? { text: `Zakat due: ${usd(remaining, 2)}. Your wallet needs test dollars first (${usd(short, 2)} short).`, button: topping ? "Sending…" : "Get 500 test dollars", act: topUp }
+    : !paidAll && payBlocked ? { text: "A price this estimate needs is missing, so it cannot be fixed as this period's amount yet. Enter the price yourself in step 2, or wait for a live price." }
     : !paidAll ? { text: `Zakat due: ${usd(remaining, 2)}. Tick the niyyah box and pay in step 4.`, button: "Go to step 4", act: () => go("pay") }
     : { text: "Paid for this period. Your statement is ready.", button: "Open my statement", href: "/zakat/statement" };
   const steps = [
@@ -379,15 +406,17 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
               <div className="row between"><span>Cash, gold and other assets <Link className="x note" href="/zakat/calculator#assets">edit in the calculator</Link></span><b>{usd(usdOf(manualCents), 2)}</b></div>
               <div className="row between"><span>Debts due now</span><b>−{usd(usdOf(calc?.debts ?? 0), 2)}</b></div>
               {!includeTest && (bal ?? 0) > 0 && <div className="note">Test money is not counted as wealth (turn it on in step 1, or use demo).</div>}
-              <div className="note">Prices from {priceSource(prices?.gold)}. Amounts are declared by you; this is an estimate, not a fatwa.</div>
+              <div className="note">Amounts are declared by you; this is an estimate, not a fatwa.</div>
               </div>
               </details>
-              {calc?.nisabReview && <div className="verdict hold">Needs review: no live gold or silver price, so the nisab is not reliable right now.</div>}
+              <PriceStatus prices={prices} demo={demoTrack} />
+              {calc?.nisabReview && <div className="verdict hold">Needs review: no usable {methodOf(basis).metal} price, so there is no nisab to compare with and no result yet.</div>}
+              {calc && !calc.nisabReview && calc.missing.length > 0 && <div className="verdict hold">Needs review: {calc.missing.join(" and ")} you own has no usable price, so it is not counted and the figure is not final.</div>}
               {!!calc?.review.length && <div className="note">Needs review, not counted: {calc.review.map((r) => r.label + (r.note ? ` (${r.note})` : "")).join("; ")}.</div>}
               <div className="kpis">
                 <div><span className="note">Net wealth</span><b>{usd(balance, 2)}</b></div>
-                <div><span className="note">Nisab ({chosen ? `${methodOf(basis).label}: ${methodOf(basis).source}` : "choose a method"})</span><b>{usd(nisab, 2)}</b></div>
-                <div><span className="note">{fixed ? "This period's estimate (kept from the first payment)" : "2.5% estimate"}</span><b style={{ color: periodDue ? "var(--brand)" : undefined }}>{usd(periodDue, 2)}</b>{fixed && Math.abs(fixed - due) >= 0.01 && <span className="note">today&apos;s figure: {usd(due, 2)}</span>}</div>
+                <div><span className="note">Nisab ({chosen ? `${methodOf(basis).label}: ${methodOf(basis).source}` : "choose a method"})</span><b>{calc?.nisabReview ? "–" : usd(nisab, 2)}</b></div>
+                <div><span className="note">{fixed ? "This period's estimate (kept from the first payment)" : "2.5% estimate"}</span><b style={{ color: periodDue ? "var(--brand)" : undefined }}>{!fixed && calc?.status === "unknown" ? "–" : (!fixed && calc?.status === "at-least" ? "≥ " : "") + usd(periodDue, 2)}</b>{fixed && Math.abs(fixed - due) >= 0.01 && <span className="note">today&apos;s figure: {usd(due, 2)}</span>}</div>
               </div>
               {v?.hawl && (
                 <div className="kpis">
@@ -418,6 +447,9 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                 {madhhab ? <div className="note">Saved in this browser and written into the signed hawl record.</div> : <div className="verdict hold">Choose your madhhab: WhiteDon does not choose it for you.</div>}
               </div>}
               {v?.ended && <div className="verdict hold">{v.ended.reason}</div>}
+              {!!v?.history?.filter((h) => !h.current && h.remaining > 0).length && (
+                <div className="verdict hold">Earlier periods with zakat still to pay: {v.history.filter((h) => !h.current && h.remaining > 0).map((h) => `period ${h.n} (${usd(h.remaining, 2)} of ${usd(h.estimate, 2)})`).join(", ")}. They are kept as they were; WhiteDon does not move them into this period.</div>
+              )}
               {!v?.hawl ? (
                 !nisab ? (
                   <div className="note">Loading today's gold and silver prices…</div>
@@ -471,6 +503,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                         )}
                       </div>
                     </details>
+                    {complete && remaining > 0 && <div className="note">Starting the next period closes this one with {usd(remaining, 2)} still to pay. It stays in your records under this period.</div>}
                     {complete && (
                       <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={busy !== null || blocked || !chosen || !madhhab || balance < nisab} onClick={() => signRecord("start")}>
                         {busy === "start" ? "Waiting for your wallet…" : remaining > 0 ? "Close this period and start the next (sign)" : "Start the next period (sign)"}
@@ -495,12 +528,20 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                 </div>
               ) : (<>
               <div className="note">Suggested split (a rule, not AI): the {usd(remaining, 2)} left for this period is shared by what each eligible campaign still needs. Change any amount.</div>
-              {plan.map((p) => (
+              {plan && alloc.lines.map((p) => {
+                const cand = cands.find((x) => x.id === p.campaign);
+                return (
                 <label key={p.campaign} className="row between" style={{ gap: 12 }}>
-                  <span>{metaById(p.campaign)?.title} <span className="chip ok">zakat category</span> <span className="chip">{isPublicId(p.campaign) ? "sample campaign" : "charity campaign"}</span>{(() => { const rv = reviews.filter((r) => r.campaign === p.campaign).sort((a, b) => b.at - a.at)[0]; return rv ? <span className="chip" title={`${rv.method} · policy: ${rv.policy}`}>reviewed by {rv.reviewer}{rv.expert ? ` with ${rv.expert.name}` : ", no expert review"}</span> : <span className="chip warn">no eligibility review recorded</span>; })()}{isUsdc(state?.campaigns.find((c) => c.id === p.campaign)?.mint) && <span className="chip"> takes USDC</span>}</span>
-                  <input className="input" style={{ maxWidth: 130 }} type="number" min={0} step={0.01} value={p.amount} onChange={(e) => setCustom({ ...custom, [p.campaign]: Math.max(0, Number(e.target.value)) })} />
+                  <span>{metaById(p.campaign)?.title} <span className="chip ok">zakat category</span> <span className="chip">{isPublicId(p.campaign) ? "sample campaign" : "charity campaign"}</span>{(() => { const rv = reviews.filter((r) => r.campaign === p.campaign).sort((a, b) => b.at - a.at)[0]; return rv ? <span className="chip" title={`${rv.method} · policy: ${rv.policy}`}>reviewed by {rv.reviewer}{rv.expert ? ` with ${rv.expert.name}` : ", no expert review"}</span> : <span className="chip warn">no eligibility review recorded</span>; })()}<span className="chip">takes {tokenName(p.mint)}</span>{cand?.why && !p.manual && <span className="note"> · not in the suggestion: {cand.why}</span>}</span>
+                  <input className="input" style={{ maxWidth: 130 }} type="number" min={0} step={0.01} value={custom[p.campaign] ?? centsToUsd(p.cents).toFixed(2)} onChange={(e) => setCustom({ ...custom, [p.campaign]: e.target.value })} aria-label={`Zakat to ${metaById(p.campaign)?.title}`} />
                 </label>
-              ))}
+                );
+              })}
+              {Object.keys(custom).length > 0 && <button className="linkish note" style={{ justifySelf: "start" }} onClick={() => setCustom({})}>Back to the suggested split</button>}
+              {alloc.undistributed > 0 && <div className="note">{usd(centsToUsd(alloc.undistributed), 2)} could not be placed: the eligible campaigns need less than that, or take a token this wallet does not hold. Type an amount yourself, or pay it later.</div>}
+              {plan.overpay > 0 && (
+                <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={overpayOk} onChange={(e) => setOverpayOk(e.target.checked)} /> <span className="note">I mean to give {usd(centsToUsd(plan.overpay), 2)} more zakat than is left for this period (it is recorded as zakat, not turned into sadaqah).</span></label>
+              )}
               <details>
                 <summary className="note">More options: add sadaqah</summary>
                 <div style={{ marginTop: 8 }}>
@@ -510,7 +551,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                   <option value={0}>none</option>
                   {others.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
                 </select>
-                <input className="input" style={{ maxWidth: 110 }} type="number" min={0} value={sadaqah.amount} onChange={(e) => setSadaqah({ ...sadaqah, amount: Math.max(0, Number(e.target.value)) })} />
+                <input className="input" style={{ maxWidth: 110 }} type="number" min={0} step={0.01} value={sadaqah.amount} onChange={(e) => setSadaqah({ ...sadaqah, amount: e.target.value })} aria-label="Sadaqah amount" />
               </div>
                 </div>
               </details>
@@ -530,10 +571,14 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                 Your name, your wealth figures and the people you pay for are not on chain.
               </div>
               <QuietToggle on={quiet} set={setQuiet} />
-              <button className="btn" disabled={!complete || !niyyah || (forOther && !onBehalf) || busy !== null || zakatTotal <= 0 || blocked || !chosen} onClick={pay}>
-                {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(zakatTotal + (sadaqah.amount || 0), 2)} in one signature`}
+              {plan.errors.length > 0 && <div className="verdict hold">{plan.errors.join(" ")}</div>}
+              {payBlocked && <div className="verdict hold">A price this estimate needs is missing, so it cannot be fixed as this period&apos;s amount. Enter the price yourself in step 2, or wait for a live price.</div>}
+              <div className="note">This payment: {usd(zakatTotal, 2)} zakat{plan.totalSadaqah ? ` + ${usd(centsToUsd(plan.totalSadaqah), 2)} sadaqah` : ""}{Object.entries(plan.perMint).length > 1 ? ` (${Object.entries(plan.perMint).map(([m, c]) => `${usd(centsToUsd(c), 2)} in ${tokenName(m)}`).join(", ")})` : ""}. Left for this period after it: {usd(centsToUsd(plan.remainingAfter), 2)}.</div>
+              <button className="btn" disabled={!complete || !niyyah || (forOther && !onBehalf) || busy !== null || plan.errors.length > 0 || payBlocked || blocked || !chosen} onClick={pay}>
+                {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(centsToUsd(plan.total), 2)} in one signature`}
               </button>
               <div className="note">Devnet: you pay in test dollars, which have no real value.</div>
+              {complete && usdcShort && <div className="note">This plan needs devnet USDC. Get free test USDC at faucet.circle.com (Solana Devnet); WhiteDon never swaps tUSD for USDC.</div>}
               {complete && short > 0 && (
                 <div className="row between wrap" style={{ gap: 8 }}>
                   <span className="note">Your wallet holds {usd(bal ?? 0, 2)} test dollars, {usd(short, 2)} short of this payment.</span>

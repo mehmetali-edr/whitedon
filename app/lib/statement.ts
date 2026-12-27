@@ -4,10 +4,18 @@
 // donation record (kind 1). A general gift (kind 0) is never zakat.
 // Receipts written before ids were kept cannot be matched exactly: those rows are shown as
 // "needs review" and kept out of the verified total.
+// Demo payments never count in a personal statement: demo receipts are labelled "demo", and a zakat
+// gift with no receipt counts as a campaign-page gift only when the server checked its transaction
+// (DirectClass: it carried no zakat-wallet memo). Unchecked or unclear gifts are "needs review".
 import type { DonationView } from "./chain";
 import type { ZakatReceipt } from "./hawl";
 
-export type RowStatus = "verified" | "review" | "declared";
+export type RowStatus = "verified" | "review" | "declared" | "demo" | "pending";
+/** What the server found in the transaction of a zakat gift that no receipt names:
+ *  page = given on a campaign page (no zakat-wallet memo); demo = a demo-period payment whose receipt
+ *  was not saved; pending = a zakat-wallet payment of this person whose receipt was not saved;
+ *  other = a zakat-wallet payment made for someone else. */
+export type DirectClass = "page" | "demo" | "pending" | "other";
 export type StatementRow = {
   year: number; at: number; campaign: number; amount: number; via: "wallet" | "page" | "declared";
   status: RowStatus; tx?: string; donation?: string; receiptYear?: number; track?: string; note?: string;
@@ -29,7 +37,7 @@ export function uniqueReceipts(rs: ZakatReceipt[]) {
  * refunds, and for Me also zakat gifts made on campaign pages); otherReceipts: receipts of other
  * people paid from the same wallet (their gifts are theirs, not Me's).
  */
-export function statementRows(receipts: ZakatReceipt[], donations: DonationView[], wallet: string, otherReceipts: ZakatReceipt[] = [], includeDirect = true): StatementRow[] {
+export function statementRows(receipts: ZakatReceipt[], donations: DonationView[], wallet: string, otherReceipts: ZakatReceipt[] = [], includeDirect = true, directClass?: Record<string, DirectClass> | null, mode: "personal" | "demo" = "personal"): StatementRow[] {
   const refundOf = new Map(donations.filter((d) => d.refund).map((d) => [d.pda, d.refund!.amount]));
   const direct = includeDirect ? donations : [];
   const rows: StatementRow[] = [];
@@ -41,11 +49,13 @@ export function statementRows(receipts: ZakatReceipt[], donations: DonationView[
   }
   for (const r of uniqueReceipts(receipts)) {
     for (const s of r.splits.filter((x) => x.kind === "zakat")) {
+      // a demo receipt in a personal statement (an older demo period kept on the personal track) is shown, never counted
+      const demo = mode === "personal" && !!r.demo;
       rows.push({
         year: yearOf(r.at), at: r.at, campaign: s.campaign, amount: s.amount, via: r.declared ? "declared" : "wallet",
-        status: r.declared ? "declared" : s.donation ? "verified" : "review",
+        status: demo ? "demo" : r.declared ? "declared" : s.donation ? "verified" : "review",
         tx: r.tx || undefined, donation: s.donation, receiptYear: r.year, track: s.donation ? `/track/${s.donation}` : undefined, refunded: s.donation ? refundOf.get(s.donation) : undefined,
-        note: r.declared ? "declared by you, paid outside WhiteDon" : s.donation ? undefined : "older receipt without a donation record id: check it on Solana",
+        note: demo ? "demo payment in test money: not counted" : r.declared ? "declared by you, paid outside WhiteDon" : s.donation ? undefined : "older receipt without a donation record id: check it on Solana",
         ...(r.fx ? { fx: r.fx } : {}),
       });
     }
@@ -54,14 +64,29 @@ export function statementRows(receipts: ZakatReceipt[], donations: DonationView[
     if (d.kindId !== 1 || d.donor !== wallet || claimed.has(d.pda)) continue;
     // a zakat gift that an older receipt (without ids) may already cover: shown, not counted
     const maybe = legacy.some((l) => l.campaign === d.campaign && Math.abs(l.amount - d.amount) < 0.005);
-    rows.push({ year: yearOf(d.time), at: d.time, campaign: d.campaign, amount: d.amount, via: "page", status: maybe ? "review" : "verified", donation: d.pda, track: `/track/${d.pda}`, refunded: d.refund?.amount, note: maybe ? "may be part of an older receipt above" : undefined });
+    const cls = directClass?.[d.pda];
+    if (cls === "other") continue; // paid for someone else through the zakat wallet: theirs, not Me's
+    const [status, note]: [RowStatus, string | undefined] =
+      cls === "demo" ? ["demo", "a demo payment (test money) whose receipt was not saved: not counted"]
+      : cls === "pending" ? ["pending", "paid through the zakat wallet, but its receipt was not saved: pending reconciliation, not counted"]
+      : cls !== "page" ? ["review", directClass ? "not checked yet: kept out of the total" : "could not be checked right now: kept out of the total"]
+      : maybe ? ["review", "may be part of an older receipt above"]
+      : ["verified", undefined];
+    rows.push({ year: yearOf(d.time), at: d.time, campaign: d.campaign, amount: d.amount, via: "page", status, donation: d.pda, track: `/track/${d.pda}`, refunded: d.refund?.amount, note });
   }
   return rows.sort((a, b) => b.at - a.at);
+}
+
+/** The zakat gifts of this wallet that no receipt names: the server checks their transactions. */
+export function unclaimedZakat(donations: DonationView[], wallet: string, receipts: ZakatReceipt[]) {
+  const claimed = new Set(receipts.flatMap((r) => r.splits.map((s) => s.donation).filter(Boolean) as string[]));
+  return donations.filter((d) => d.kindId === 1 && d.donor === wallet && !claimed.has(d.pda)).map((d) => d.pda);
 }
 
 /** Totals kept apart: only verified rows make the verified total. In cents, then back to dollars. */
 export function statementTotals(rows: StatementRow[]) {
   const sum = (st: RowStatus) => rows.filter((r) => r.status === st).reduce((t, r) => t + Math.round(r.amount * 100), 0) / 100;
   const refunded = rows.filter((r) => r.status === "verified").reduce((t, r) => t + Math.round((r.refunded ?? 0) * 100), 0) / 100;
-  return { verified: sum("verified"), declared: sum("declared"), review: sum("review"), refunded, net: Math.round((sum("verified") - refunded + sum("declared")) * 100) / 100 };
+  // demo rows count nowhere; pending rows wait with the ones that need review
+  return { verified: sum("verified"), declared: sum("declared"), review: Math.round((sum("review") + sum("pending")) * 100) / 100, demo: sum("demo"), refunded, net: Math.round((sum("verified") - refunded + sum("declared")) * 100) / 100 };
 }

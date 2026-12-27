@@ -65,3 +65,39 @@ export async function buildDonateTx(conn: Connection, donor: PublicKey, gifts: G
   return tx;
 }
 
+
+/**
+ * One transaction for a payment plan with zakat (kind 1) and gift (kind 0) lines, in any of the
+ * campaigns' tokens: each donor token account is created once per mint (none is dropped when the
+ * kinds or mints differ), and two lines to one campaign get consecutive donation records.
+ */
+export async function buildPlanTx(conn: Connection, donor: PublicKey, lines: { campaignId: number; amount: number; kind: number }[]) {
+  const ls = lines.filter((l) => l.amount > 0);
+  if (!ls.length) throw new Error("Choose at least one amount");
+  const program = readOnlyProgram(conn);
+  const ids = [...new Set(ls.map((l) => l.campaignId))];
+  const pdas = ids.map(campaignPda);
+  const states = await program.account.campaign.fetchMultiple(pdas);
+  const tx = new Transaction();
+  const needs: MintNeeds = new Map();
+  const next = new Map<number, number>();
+  for (const l of ls) {
+    const i = ids.indexOf(l.campaignId);
+    if (!states[i]) throw new Error(`Campaign #${l.campaignId} is not on chain.`);
+    const campaign = pdas[i];
+    const mint: PublicKey = states[i].mint;
+    const donorToken = getAssociatedTokenAddressSync(mint, donor);
+    if (!needs.has(mint.toBase58())) tx.add(createAssociatedTokenAccountIdempotentInstruction(donor, donorToken, donor, mint));
+    needs.set(mint.toBase58(), Math.round(((needs.get(mint.toBase58()) ?? 0) + l.amount) * 100) / 100);
+    const index = next.get(l.campaignId) ?? states[i].donationCount.toNumber();
+    next.set(l.campaignId, index + 1);
+    tx.add(
+      await program.methods
+        .donate(toUnits(l.amount), l.kind)
+        .accounts({ donor, campaign, mint, vault: vaultPda(campaign), donorToken, donation: donationPda(campaign, index), tokenProgram: TOKEN_PROGRAM_ID })
+        .instruction()
+    );
+  }
+  (tx as unknown as { whitedonNeeds: MintNeeds }).whitedonNeeds = needs;
+  return tx;
+}

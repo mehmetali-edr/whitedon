@@ -2,7 +2,7 @@
 // or commit (the donor's wallet signed it; checked on Solana). See lib/hawl.ts.
 // Private: declared wealth, nisab, school and receipts are answered only to the wallet's owner,
 // signed in with that wallet (Sign In With Solana).
-import { commit, fastForward, hawlView, personOf, prepare, zakatState } from "@/lib/hawl";
+import { classifyDirect, commit, fastForward, hawlView, personOf, prepare, zakatState } from "@/lib/hawl";
 import { limited } from "@/lib/ratelimit";
 import { sessionAddress } from "@/lib/auth";
 import { SCHEMAS, body } from "@/lib/validate";
@@ -15,6 +15,12 @@ export async function GET(req: Request) {
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) return Response.json({ error: "Invalid wallet" }, { status: 400 });
   const deny = ownerOnly(req, wallet);
   if (deny) return deny;
+  // ?classify=pda,pda: what the transactions of zakat gifts no receipt names were (campaign page, demo, ...)
+  const cl = q.get("classify");
+  if (cl !== null) {
+    const pdas = cl.split(",").filter((x) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(x));
+    return Response.json({ classes: await classifyDirect(wallet, pdas) });
+  }
   return Response.json(hawlView(await zakatState(wallet, personOf(q.get("person")))));
 }
 

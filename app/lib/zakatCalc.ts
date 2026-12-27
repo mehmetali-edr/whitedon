@@ -6,6 +6,8 @@
 // The rate (2.5%) and the gold / silver nisab weights are the widely used figures; which nisab to
 // use is the donor's choice, not ours.
 
+import type { PriceState } from "./metalPricing";
+
 export type Manual = { goldG: number; silverG: number; cash: number; invest: number; business: number; owed: number; debts: number };
 export const EMPTY_MANUAL: Manual = { goldG: 0, silverG: 0, cash: 0, invest: 0, business: 0, owed: 0, debts: 0 };
 export type Basis = "gold" | "goldTr" | "silver";
@@ -41,14 +43,20 @@ export type CalcInput = {
   includeTest: boolean;
   /** labelled demo assets (demo mode only), dollars */
   demo?: number;
-  /** where the metal prices came from; "fallback" = no live price */
+  /** each metal's price state (lib/metalPricing): only live, manual and demo prices can give a final figure */
+  goldState?: PriceState;
+  silverState?: PriceState;
+  /** older callers: "fallback" = no live price for either metal */
   priceSource?: "pyth" | "coingecko" | "fallback";
   /** wallet coins with no price (not counted) */
   unpriced?: number;
 };
 export type Row = { key: string; label: string; cents: number; test?: boolean; note?: string };
-/** review: assets with no live price, listed but not counted; nisabReview: the nisab itself has no live price */
-export type Calc = { rows: Row[]; assets: number; debts: number; net: number; nisab: number; above: boolean; due: number; testPart: number; review: Row[]; nisabReview: boolean };
+/** review: assets with no live price, listed but not counted; nisabReview: the nisab itself has no live price.
+ *  complete: every metal the result needs has a usable price, so the figure can be final (and fixed for a
+ *  period). status: due / below = final; at-least = due, but metal holdings with no price may add to it;
+ *  unknown = no final answer (never shown as "no zakat due"). */
+export type Calc = { rows: Row[]; assets: number; debts: number; net: number; nisab: number; above: boolean; due: number; testPart: number; review: Row[]; nisabReview: boolean; complete: boolean; missing: ("gold" | "silver")[]; status: "due" | "below" | "at-least" | "unknown" };
 
 /** All amounts in the result are cents. */
 export function calcZakat(i: CalcInput): Calc {
@@ -67,12 +75,19 @@ export function calcZakat(i: CalcInput): Calc {
     rows.push({ key: "connected", label: "Connected wallet: test dollars (tUSD)", cents: cents(i.connectedTest), test: true });
   }
   if (i.demo) rows.push({ key: "demo", label: "Demo assets (labelled test numbers)", cents: cents(i.demo), test: true });
-  // no live metal price: the grams are listed as "needs review" and not counted at a made-up price
-  const noPrice = i.priceSource === "fallback" || !(i.goldUsdPerG > 0) || !(i.silverUsdPerG > 0);
+  // each metal on its own: one with no usable price is listed as "needs review" and not counted at a
+  // made-up price, and the other metal is not affected
+  const ok = (st: PriceState | undefined, p: number) => Number.isFinite(p) && p > 0 && (st === undefined ? i.priceSource !== "fallback" : st === "live" || st === "manual" || st === "demo");
+  const usableOf = { gold: ok(i.goldState, i.goldUsdPerG), silver: ok(i.silverState, i.silverUsdPerG) };
   const review: Row[] = [];
-  if (noPrice) for (const k of ["gold", "silver"]) {
+  const missing: ("gold" | "silver")[] = [];
+  for (const k of ["gold", "silver"] as const) {
+    if (usableOf[k]) continue;
     const r = rows.find((x) => x.key === k)!;
-    if ((k === "gold" ? m.goldG : m.silverG) > 0) review.push({ ...r, cents: 0, note: `${r.note}: needs review, no live price` });
+    if ((k === "gold" ? m.goldG : m.silverG) > 0) {
+      review.push({ ...r, cents: 0, note: `${r.note}: needs review, no live ${k} price` });
+      missing.push(k);
+    }
     r.cents = 0;
   }
   if (i.unpriced) review.push({ key: "unpriced", label: `${i.unpriced} wallet coin${i.unpriced === 1 ? "" : "s"} with no price`, cents: 0, note: "needs review, not counted" });
@@ -81,18 +96,23 @@ export function calcZakat(i: CalcInput): Calc {
   const debts = cents(m.debts);
   const net = Math.max(0, assets - debts);
   const m0 = methodOf(i.basis);
-  const nisab = Math.round(m0.grams * (m0.metal === "gold" ? i.goldUsdPerG : i.silverUsdPerG) * 100);
+  // the chosen method's metal needs a usable price, or there is no nisab to compare with
+  const nisabReview = !usableOf[m0.metal];
+  if (nisabReview && !missing.includes(m0.metal)) missing.push(m0.metal);
+  const nisab = nisabReview ? 0 : Math.round(m0.grams * (m0.metal === "gold" ? i.goldUsdPerG : i.silverUsdPerG) * 100);
   const above = nisab > 0 && net >= nisab;
   // 2.5% rounded down to the cent
   const due = above ? Math.floor((net * 25) / 1000) : 0;
-  return { rows: shown, assets, debts, net, nisab, above, due, testPart: shown.filter((r) => r.test).reduce((t, r) => t + r.cents, 0), review, nisabReview: noPrice };
+  const complete = missing.length === 0;
+  const status = nisabReview ? "unknown" : complete ? (above ? "due" : "below") : above ? "at-least" : "unknown";
+  return { rows: shown, assets, debts, net, nisab, above, due, testPart: shown.filter((r) => r.test).reduce((t, r) => t + r.cents, 0), review, nisabReview, complete, missing, status };
 }
 
 /** Both methods side by side (method, threshold, result), so the person sees the effect of the choice. */
 export function compareBases(i: Omit<CalcInput, "basis">) {
   return NISAB_METHODS.map(({ basis, grams, label, source }) => {
     const c = calcZakat({ ...i, basis });
-    return { basis, grams, label, source, nisab: c.nisab, above: c.above, due: c.due };
+    return { basis, grams, label, source, nisab: c.nisab, above: c.above, due: c.due, status: c.status };
   });
 }
 

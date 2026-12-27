@@ -6,6 +6,7 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
+import { queued } from "./keyQueue";
 
 export interface Store {
   get<T>(key: string): Promise<T | null>;
@@ -64,24 +65,19 @@ const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 export const store: Store = REDIS_URL && REDIS_TOKEN ? upstash(REDIS_URL, REDIS_TOKEN) : fileStore;
 
-const queues = new Map<string, Promise<unknown>>();
 /**
- * Runs f alone for this key: one queue per key inside this server, and with Upstash a lock that
- * every instance honours, so two saves at the same moment cannot overwrite each other.
+ * Runs f alone for this key: one queue per key inside this server (lib/keyQueue), and with Upstash a
+ * lock that every instance honours, so two saves at the same moment cannot overwrite each other.
  */
 export async function withKeyLock<T>(key: string, f: () => Promise<T>): Promise<T> {
-  const prev = queues.get(key) ?? Promise.resolve();
-  const run = async () => {
+  return queued(key, async () => {
     let release: (() => Promise<void>) | null = null;
     if (store.tryLock) {
       for (let i = 0; i < 60 && !(release = await store.tryLock(key, 8000)); i++) await new Promise((r) => setTimeout(r, 100 + Math.random() * 100));
       if (!release) throw new Error("Another save is still running. Try again in a moment.");
     }
     try { return await f(); } finally { await release?.(); }
-  };
-  const next = prev.catch(() => {}).then(run);
-  queues.set(key, next);
-  try { return await next; } finally { if (queues.get(key) === next) queues.delete(key); }
+  });
 }
 
 /** Read-modify-write, under the key lock: concurrent updates are applied one after the other. */

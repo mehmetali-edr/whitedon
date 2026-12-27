@@ -43,8 +43,10 @@ test("2. $100 zakat + $100 general gift to the same campaign a minute apart: zak
     // through the zakat wallet: the receipt names its donation record
     const viaWallet = statementTotals(statementRows([rec("sig1", 1, 100, "Z", zakat.time)], donations, W));
     assert.equal(viaWallet.verified, 100);
-    // given on the campaign page: only the kind-1 record is zakat
-    assert.equal(statementTotals(statementRows([], donations, W)).verified, 100);
+    // given on the campaign page: only the kind-1 record is zakat (once the server checked its
+    // transaction carried no zakat-wallet memo: P0-02; unchecked it is held for review)
+    assert.equal(statementTotals(statementRows([], donations, W, [], true, { Z: "page" })).verified, 100);
+    assert.equal(statementTotals(statementRows([], donations, W)).verified, 0);
   }
 });
 

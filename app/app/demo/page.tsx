@@ -9,6 +9,7 @@ import { TxLink } from "@/components/Bits";
 import { Glyph } from "@/components/Glyph";
 import { useMetals } from "@/components/ZakatCalculator";
 import { EMPTY_MANUAL, NISAB_METHODS, calcZakat, usdOf, type Basis } from "@/lib/zakatCalc";
+import { stateOf } from "@/lib/metalPricing";
 import { ASNAF } from "@/lib/zakat";
 
 const RUN_KEY = "whitedon-zakat-demo-run";
@@ -33,7 +34,7 @@ type Key = (typeof STEPS)[number]["key"];
 const GLYPH = { calc: "chart", pay: "lock", invoices: "receipt", decide: "pen", deliver: "box", receipt: "check" } as const;
 
 export default function Demo() {
-  const prices = useMetals();
+  const prices = useMetals({ demo: true }); // the demo may use labelled demo prices; personal screens never do
   const [run, setRun] = useState("");
   const [res, setRes] = useState<Partial<Record<Key, Res>>>({});
   const [busy, setBusy] = useState(false);
@@ -69,7 +70,7 @@ export default function Demo() {
 
   const calc = useMemo(() => {
     if (!prices || !basis) return null;
-    return calcZakat({ manual: { ...EMPTY_MANUAL, cash: Number(cash) || 0, goldG: Number(goldG) || 0, debts: Number(debts) || 0 }, goldUsdPerG: prices.gold.usdPerGram, silverUsdPerG: prices.silver.usdPerGram, basis, walletsReal: 0, walletsTest: 0, connectedTest: 0, includeTest: false, priceSource: prices.gold.source as never });
+    return calcZakat({ manual: { ...EMPTY_MANUAL, cash: Number(cash) || 0, goldG: Number(goldG) || 0, debts: Number(debts) || 0 }, goldUsdPerG: prices.gold.usdPerGram ?? 0, silverUsdPerG: prices.silver.usdPerGram ?? 0, basis, walletsReal: 0, walletsTest: 0, connectedTest: 0, includeTest: false, goldState: stateOf(prices.gold), silverState: stateOf(prices.silver) });
   }, [prices, basis, cash, goldG, debts]);
   const due = calc ? usdOf(calc.due) : 0;
   const pay = Math.min(5000, due);
