@@ -12,7 +12,7 @@ export { periodSums };
 import { canonical, memoText } from "./memo";
 import { checkWalletMemo } from "./memoServer";
 import { conn, keys, programAs } from "./server";
-import { store } from "./store";
+import { store, withKeyLock } from "./store";
 
 export type Madhhab = "hanafi" | "shafii" | "hanbali";
 export const MADHHABS: Madhhab[] = ["hanafi", "shafii", "hanbali"];
@@ -163,13 +163,7 @@ export async function commit(b: { record?: Rec; sig?: unknown }) {
 /** the period's number for this donor + person: 1 for the first period */
 const periodYear = (s: ZakatState) => (s.periods?.length ?? 0) + 1;
 
-const locks = new Map<string, Promise<unknown>>();
-async function withLock<T>(k: string, f: () => Promise<T>): Promise<T> {
-  const prev = locks.get(k) ?? Promise.resolve();
-  const next = prev.catch(() => {}).then(f);
-  locks.set(k, next);
-  try { return await next; } finally { if (locks.get(k) === next) locks.delete(k); }
-}
+const withLock = withKeyLock;
 
 async function verifiedSplits(sig: string, wallet: string, splits: Split[]): Promise<Split[]> {
   const tx = await conn.getTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });

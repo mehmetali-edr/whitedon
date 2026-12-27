@@ -11,6 +11,8 @@ export interface Store {
   get<T>(key: string): Promise<T | null>;
   set<T>(key: string, value: T): Promise<void>;
   kind: "upstash" | "file" | "temporary";
+  /** a lock shared by every server instance (Upstash only); returns the release, or null if busy */
+  tryLock?(key: string, ms: number): Promise<(() => Promise<void>) | null>;
 }
 
 const DATA_DIR = process.env.VERCEL ? "/tmp/whitedon-store" : path.resolve(process.cwd(), ".data", "store");
@@ -49,6 +51,12 @@ function upstash(url: string, token: string): Store {
     async set<T>(key: string, value: T) {
       await call(["SET", "whitedon-sol:" + key, JSON.stringify(value)]);
     },
+    async tryLock(key: string, ms: number) {
+      const k = "whitedon-sol:lock:" + key, me = Math.random().toString(36).slice(2);
+      if ((await call(["SET", k, me, "NX", "PX", ms])) !== "OK") return null;
+      // release only our own lock (it may have expired and been taken by another writer)
+      return async () => { await call(["EVAL", "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end", 1, k, me]).catch(() => {}); };
+    },
   };
 }
 
@@ -56,10 +64,32 @@ const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 export const store: Store = REDIS_URL && REDIS_TOKEN ? upstash(REDIS_URL, REDIS_TOKEN) : fileStore;
 
-/** Read-modify-write helper (single writer in a demo; fine for testnet). */
+const queues = new Map<string, Promise<unknown>>();
+/**
+ * Runs f alone for this key: one queue per key inside this server, and with Upstash a lock that
+ * every instance honours, so two saves at the same moment cannot overwrite each other.
+ */
+export async function withKeyLock<T>(key: string, f: () => Promise<T>): Promise<T> {
+  const prev = queues.get(key) ?? Promise.resolve();
+  const run = async () => {
+    let release: (() => Promise<void>) | null = null;
+    if (store.tryLock) {
+      for (let i = 0; i < 60 && !(release = await store.tryLock(key, 8000)); i++) await new Promise((r) => setTimeout(r, 100 + Math.random() * 100));
+      if (!release) throw new Error("Another save is still running. Try again in a moment.");
+    }
+    try { return await f(); } finally { await release?.(); }
+  };
+  const next = prev.catch(() => {}).then(run);
+  queues.set(key, next);
+  try { return await next; } finally { if (queues.get(key) === next) queues.delete(key); }
+}
+
+/** Read-modify-write, under the key lock: concurrent updates are applied one after the other. */
 export async function update<T>(key: string, init: T, f: (v: T) => T | void): Promise<T> {
-  const cur = (await store.get<T>(key)) ?? init;
-  const next = (f(cur) ?? cur) as T;
-  await store.set(key, next);
-  return next;
+  return withKeyLock(key, async () => {
+    const cur = (await store.get<T>(key)) ?? init;
+    const next = (f(cur) ?? cur) as T;
+    await store.set(key, next);
+    return next;
+  });
 }
