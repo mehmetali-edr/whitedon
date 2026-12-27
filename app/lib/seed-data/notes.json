@@ -470,6 +470,17 @@
       "mode": "rules",
       "at": 1798300835133,
       "tx": "3kiW6kFWDUSj8fDg1DtpXkadcx7cB4XhBh7oMdMebZboN6UQ9CzvUw7RNcroixW2YwiRAyP1EW9C99e5eoV1jtkM"
+    },
+    "B8iVbZze75fxeU7R1VfwmZpkZkmXviEQjJbvDKJmbwrw": {
+      "score": 5,
+      "hold": false,
+      "verdict": "No rule found a problem. The price was compared only with sample reference data, so the signers still check it. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $36.00 is inside the sample reference range for Food parcel (family, 1 week) ($30.00–$55.00). That range is demo data, not a market check."
+      ],
+      "mode": "rules",
+      "at": 1798391895321,
+      "tx": "zEm6viRRtmT1ZdJgPCQLqnkS88yhHdGkDriqeLU1wFU4F3Ze7wpyDLGNqdqH99rTg4VJvx6TRMiNw6E43kVNCRZ"
     }
   }
 }
