@@ -4,7 +4,15 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import idl from "./idl/whitedon.json";
 import cfg from "./chain-config.json";
 
-export const PROGRAM_ID = new PublicKey(idl.address);
+/**
+ * The program this app talks to. One source: chain-config.json (the same id as declare_id!, Anchor.toml
+ * and the docs), or NEXT_PUBLIC_PROGRAM_ID for a preview that points at a test deployment. The IDL is
+ * the generated interface of the code in this branch; its address is replaced by this one at runtime.
+ * See docs/PROGRAM-VERSIONS.md for which version runs at which address.
+ */
+export const PROGRAM_ID = new PublicKey(process.env.NEXT_PUBLIC_PROGRAM_ID || cfg.programId);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const IDL: any = JSON.parse(JSON.stringify(idl).split(idl.address).join(PROGRAM_ID.toBase58()));
 /** WhiteDon's own devnet test dollar (tUSD). The first campaigns hold it; the faucet mints it. */
 export const MINT = new PublicKey(cfg.mint);
 /** Circle's USDC on Solana devnet (developers.circle.com/stablecoins/usdc-contract-addresses). New campaigns hold it. */
@@ -42,7 +50,7 @@ export function invoicePda(campaign: PublicKey, hash: Uint8Array) {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function getProgram(provider: AnchorProvider): any {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return new Program(idl as any, provider);
+  return new Program(IDL, provider);
 }
 
 export function connection() {

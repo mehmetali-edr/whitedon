@@ -27,7 +27,7 @@ const wallet = donor.publicKey.toBase58();
 const ok = (m: string) => console.log("✓", m);
 const fail = (m: string) => { console.log("✗", m); process.exitCode = 1; };
 const MINT = new PublicKey(cfg.mint);
-const PID = new PublicKey(idl.address);
+const PID = new PublicKey(process.env.NEXT_PUBLIC_PROGRAM_ID || idl.address);
 const pda = (...s: (Buffer | Uint8Array)[]) => PublicKey.findProgramAddressSync(s, PID)[0];
 console.log("program", PID.toBase58(), "app", BASE);
 
