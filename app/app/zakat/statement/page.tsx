@@ -34,6 +34,9 @@ export default function StatementPage() {
   useEffect(() => { setGiver(localStorage.getItem(NAME_KEY) ?? ""); }, []);
   const w = publicKey?.toBase58() ?? "";
   const sess = useSession(); // receipts are private: only the signed-in owner reads them
+  // demo mode (switched on in the zakat wallet): the separate demo period's receipts, labelled demo
+  const [demoMode, setDemoMode] = useState(false);
+  useEffect(() => { setDemoMode(sessionStorage.getItem("whitedon-zakat-demo") === "1"); }, []);
 
   useEffect(() => {
     if (!w || !people || !sess.active) return setReceipts(null);
@@ -44,18 +47,23 @@ export default function StatementPage() {
         const r = await fetch("/api/zakat?wallet=" + w + (ph ? "&person=" + ph : ""), { cache: "no-store" }).then((x) => x.json()).catch(() => null);
         return (r?.receipts ?? []) as ZakatReceipt[];
       };
+      if (demoMode) {
+        const r = await fetch("/api/zakat?wallet=" + w + "&person=demo", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
+        if (live) { setReceipts((r?.receipts ?? []) as ZakatReceipt[]); setOther([]); }
+        return;
+      }
       const mine = await get(person);
       // for Me: what was paid for others from this wallet is theirs, not mine
       const others = person === ME ? (await Promise.all(people.list.map((x) => get(x.id)))).flat() : [];
       if (live) { setReceipts(mine); setOther(others); }
     })();
     return () => { live = false; };
-  }, [w, people, person, sess.active]);
+  }, [w, people, person, sess.active, demoMode]);
 
   // Zakat gifts this wallet made straight on campaign pages count for Me (not for someone else).
   // this wallet's donation records; zakat gifts made on campaign pages count for Me only
   const mine: DonationView[] = useMemo(() => (state ? state.donations.filter((d) => d.donor === w) : []), [state, w]);
-  const rows = useMemo(() => statementRows(receipts ?? [], mine, w, otherReceipts, person === ME), [receipts, mine, w, otherReceipts, person]);
+  const rows = useMemo(() => statementRows(receipts ?? [], demoMode ? [] : mine, w, otherReceipts, person === ME), [receipts, mine, w, otherReceipts, person, demoMode]);
   const years = [...new Set([new Date().getFullYear(), ...rows.map((r) => r.year)])].sort((a, b) => b - a);
   const shown = rows.filter((r) => r.year === year);
   const tot = statementTotals(shown);
@@ -64,7 +72,9 @@ export default function StatementPage() {
 
   return (
     <>
-      <div className="no-print"><PeopleBar /></div>
+      {demoMode
+        ? <div className="verdict fair" style={{ marginBottom: 12 }}><b>Demo statement</b>: only the payments of your demo period (test dollars, no real value). Turn demo mode off in the zakat wallet to see your real statement.</div>
+        : <div className="no-print"><PeopleBar /></div>}
       {w && !sess.active && (
         <div className="card pad row between wrap no-print" style={{ marginBottom: 12 }}><span>Your zakat receipts are private. Sign in with this wallet to see the statement.</span><button className="btn" onClick={() => sess.signIn().catch(() => {})}>Sign in with this wallet</button></div>
       )}
@@ -72,7 +82,7 @@ export default function StatementPage() {
         <div className="row between wrap" style={{ gap: 12 }}>
           <div>
             <span className="note">WhiteDon · yearly zakat statement</span>
-            <h1 style={{ fontSize: 28 }}>{forOther ? `Zakat of ${name} for ${year}` : `My zakat for ${year}`}</h1>
+            <h1 style={{ fontSize: 28 }}>{demoMode ? "DEMO · " : ""}{forOther ? `Zakat of ${name} for ${year}` : `My zakat for ${year}`}</h1>
             <div className="note">
               {forOther ? <>Given on their behalf by {giver || (w ? short(w) : "this wallet")}{w && giver ? ` (wallet ${short(w)})` : ""}, with their permission and intention.</> : <>From wallet {w ? short(w) : "…"}{giver ? ` · ${giver}` : ""}.</>} Solana devnet demo: test money, no real value.
             </div>

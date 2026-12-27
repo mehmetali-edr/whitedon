@@ -58,6 +58,10 @@ function ZakatWallet() {
   const [people] = usePeople();
   const person = people?.active ?? ME;
   const [hash, setHash] = useState<string | undefined | null>(null);
+  // Demo mode: a separate demo period for this wallet (fast-forward allowed); the real records are not touched
+  const [demoMode, setDemoModeRaw] = useState(false);
+  useEffect(() => { setDemoModeRaw(sessionStorage.getItem("whitedon-zakat-demo") === "1"); }, []);
+  const setDemoMode = (on: boolean) => { setDemoModeRaw(on); sessionStorage.setItem("whitedon-zakat-demo", on ? "1" : "0"); };
   useEffect(() => {
     if (!people) return;
     setHash(null);
@@ -65,13 +69,24 @@ function ZakatWallet() {
   }, [people, person]);
   return (
     <>
-      <PeopleBar />
-      {people && hash !== null && <PersonWallet key={person} person={person} personHash={hash} name={personName(people, person)} />}
+      <div className={"card pad row between wrap" + (demoMode ? " verdict fair" : "")} style={{ gap: 10, marginBottom: 12 }}>
+        <span>
+          <b>Demo mode {demoMode ? "is on" : "is off"}</b>
+          {demoMode
+            ? <>: a separate demo period with labelled demo wealth, and a “Fast-forward a year (demo)” button so you can pay right away in test dollars. Your real period and receipts are not touched; turn demo mode off to see them again.</>
+            : <>: your real period runs a full lunar year. To try paying now, turn on demo mode (a separate demo period; your real records stay as they are).</>}
+        </span>
+        <button className={"btn sm" + (demoMode ? " ghost" : "")} onClick={() => setDemoMode(!demoMode)}>{demoMode ? "Turn demo mode off" : "Turn on demo mode"}</button>
+      </div>
+      {!demoMode && <PeopleBar />}
+      {people && hash !== null && (demoMode
+        ? <PersonWallet key="demo" person={ME} personHash="demo" name="Me (demo)" demoTrack />
+        : <PersonWallet key={person} person={person} personHash={hash} name={personName(people, person)} />)}
     </>
   );
 }
 
-function PersonWallet({ person, personHash: ph, name }: { person: string; personHash?: string; name: string }) {
+function PersonWallet({ person, personHash: ph, name, demoTrack = false }: { person: string; personHash?: string; name: string; demoTrack?: boolean }) {
   const forOther = person !== ME;
   const [onBehalf, setOnBehalf] = useState(false);
   const { connection } = useConnection();
@@ -251,6 +266,8 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
     setDemo(true);
     setMsg(null);
   };
+  // demo mode: labelled demo wealth goes in as soon as a nisab method is chosen
+  useEffect(() => { if (demoTrack && !demo && chosen && nisab > 0 && !v?.hawl) useDemoWealth(); }, [demoTrack, chosen, nisab, v?.hawl]); // eslint-disable-line react-hooks/exhaustive-deps
   const leaveDemo = () => {
     setDemo(false);
     setDemoAssets(0);
