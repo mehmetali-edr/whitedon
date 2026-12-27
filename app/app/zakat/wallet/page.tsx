@@ -97,7 +97,8 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
   const [demoAssets, setDemoAssets] = useState(0);
   const [startDate, setStartDate] = useState("");
   const [declared, setDeclared] = useState({ amount: 0, note: "", niyyah: false });
-  const [madhhab, setMadhhabState] = useState<Madhhab>("hanafi");
+  // no school is pre-selected: the person (or their scholar) picks it
+  const [madhhab, setMadhhabState] = useState<Madhhab | null>(null);
   // Demo wealth: labelled test numbers so anyone can try the whole cycle; real wallets keep real rules.
   const [demo, setDemo] = useState(false);
   const [topping, setTopping] = useState(false);
@@ -192,7 +193,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
 
   const signRecord = (kind: "start" | "check") => run(kind, async () => {
     const startAt = kind === "start" && !demo && startDate ? Math.floor(new Date(startDate + "T00:00:00").getTime() / 1000) : undefined;
-    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind, wallet: w, madhhab, balance, nisab, demo: kind === "start" && demo, person: ph, startAt });
+    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind, wallet: w, madhhab: madhhab ?? undefined, balance, nisab, demo: kind === "start" && demo, person: ph, startAt });
     const sig = await sendMemo(connection, wallet, memo);
     const nv = await api<View>({ action: "commit", record, sig });
     setV(nv);
@@ -336,7 +337,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                     <b>{m.name}{madhhab === m.key ? " ✓" : ""}</b><span>{m.rule}</span>
                   </div>
                 ))}
-                {v?.hawl ? <div className="note">The madhhab is fixed while this hawl runs.</div> : <div className="note">Your choice is saved in this browser and written into the signed hawl record.</div>}
+                {v?.hawl ? <div className="note">The madhhab is fixed while this hawl runs.</div> : madhhab ? <div className="note">Your choice is saved in this browser and written into the signed hawl record.</div> : <div className="verdict hold">Choose your school first: WhiteDon does not choose it for you.</div>}
               </div>
               {v?.ended && <div className="verdict hold">{v.ended.reason}</div>}
               {!v?.hawl ? (
@@ -359,7 +360,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                         <input className="input" style={{ maxWidth: 180 }} type="date" value={startDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setStartDate(e.target.value)} aria-label="Period start date" />
                       </label>
                     )}
-                    <button className="btn" style={{ justifySelf: "start" }} disabled={busy !== null || blocked || !chosen} onClick={() => signRecord("start")}>
+                    <button className="btn" style={{ justifySelf: "start" }} disabled={busy !== null || blocked || !chosen || !madhhab} onClick={() => signRecord("start")}>
                       {busy === "start" ? "Waiting for your wallet…" : `Start my ${demo ? "demo " : ""}hawl (sign)`}
                     </button>
                   </div>
@@ -389,7 +390,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                     )}
                     {v.hawl.demo && <span className="chip" style={{ justifySelf: "start" }}>demo hawl</span>}
                     {complete && (
-                      <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={busy !== null || blocked || !chosen || balance < nisab} onClick={() => signRecord("start")}>
+                      <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={busy !== null || blocked || !chosen || !madhhab || balance < nisab} onClick={() => signRecord("start")}>
                         {busy === "start" ? "Waiting for your wallet…" : remaining > 0 ? "Close this period and start the next (sign)" : "Start the next period (sign)"}
                       </button>
                     )}

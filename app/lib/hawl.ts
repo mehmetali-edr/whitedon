@@ -70,7 +70,10 @@ export async function prepare(b: { kind?: string; wallet?: string; madhhab?: str
   const person = personOf(b.person);
   if (b.person !== undefined && b.person !== null && !person) throw new Error("Unknown person.");
   const s = await zakatState(wallet, person);
-  const madhhab = (kind === "start" ? MADHHABS.find((m) => m === b.madhhab) : s.hawl?.madhhab) ?? "hanafi";
+  // the school is the person's choice: a new period needs one, and WhiteDon never fills one in
+  const picked = kind === "start" ? MADHHABS.find((m) => m === b.madhhab) : s.hawl?.madhhab;
+  if (kind === "start" && !picked) throw new Error("Choose your school (madhhab) first.");
+  const madhhab = picked ?? "hanafi"; // only for records of a period started before schools were required
   const rec: Rec = { kind, wallet, at: Math.floor(Date.now() / 1000), madhhab, balance: num(b.balance), nisab: num(b.nisab) };
   if (kind === "start" && b.demo === true) rec.demo = true;
   if (person) rec.person = person;

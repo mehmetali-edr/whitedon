@@ -85,13 +85,14 @@ if (JSON.stringify(rec).includes("Grandmother")) fail("a name reached the server
 // ---- 2. her statement
 await new Promise((r) => setTimeout(r, 6000));
 const state = await (await fetch(BASE + "/api/state", { cache: "no-store" })).json();
-const rows = statementRows(v.receipts, [], state.donations ?? [], wallet);
-if (rows.length === 2 && rows.every((r) => r.track)) ok(`statement: ${rows.length} gifts, each linked to its trail (${rows.map((r) => r.track).join(", ")})`); else fail("statement rows " + JSON.stringify(rows));
+const mine = (state.donations ?? []).filter((d: { donor: string }) => d.donor === wallet);
+const rows = statementRows(v.receipts, mine, wallet, [], false); // her gifts only: never the wallet owner's own
+if (rows.length === 2 && rows.every((r) => r.track && r.status === "verified")) ok(`statement: ${rows.length} gifts, each linked to its trail (${rows.map((r) => r.track).join(", ")})`); else fail("statement rows " + JSON.stringify(rows));
 const page = await fetch(BASE + "/zakat/statement");
 if (page.ok) ok("statement page serves"); else fail("statement page " + page.status);
 
 // ---- 3. "I received it" with a one-time code
-const program = new Program(idl as never, new AnchorProvider(conn, new Wallet(witness), { commitment: "confirmed" }));
+const program = new Program({ ...idl, address: PID.toBase58() } as never, new AnchorProvider(conn, new Wallet(witness), { commitment: "confirmed" }));
 const camp = pda(Buffer.from("campaign"), Buffer.from(new BigUint64Array([3_000_000_001n]).buffer));
 const file = fs.readFileSync("public/samples/sample-invoice-quake-food-parcels-2.pdf");
 const invoice = pda(Buffer.from("invoice"), camp.toBuffer(), createHash("sha256").update(file).digest());
@@ -104,7 +105,7 @@ const r0 = await (program.account as never as { rules: { fetch(k: PublicKey): Pr
 sig = await (program.methods as never as { issueReceiptCode(p: number[], a: number): { accounts(a: object): { remainingAccounts(r: object[]): { rpc(): Promise<string> } } } })
   .issueReceiptCode([...proof], 2)
   .accounts({ witness: witness.publicKey, witnessReg: pda(Buffer.from("witness"), witness.publicKey.toBuffer()), campaign: camp, invoice, receipt: pda(Buffer.from("receipt"), invoice.toBuffer(), proof) })
-  .remainingAccounts([rules, pda(Buffer.from("independent"), r0.independent.toBuffer())].map((pubkey) => ({ pubkey, isSigner: false, isWritable: false })))
+  .remainingAccounts([rules, pda(Buffer.from("independent"), r0.independent.toBuffer()), pda(Buffer.from("asnaf"), invoice.toBuffer())].map((pubkey) => ({ pubkey, isSigner: false, isWritable: false })))
   .rpc();
 ok("the test witness issued a one-time code; only its fingerprint is on chain " + sig.slice(0, 10));
 const bad = await fetch(BASE + "/api/receipt", { method: "POST", body: JSON.stringify({ invoice: invoice.toBase58(), code: "WD-AAAA-AAAA" }) }).then((r) => r.json());
