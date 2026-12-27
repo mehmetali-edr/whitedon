@@ -16,6 +16,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-      - run: npx tsc --noEmit -p .
+      # route types (LayoutProps, PageProps) are generated, so a fresh checkout needs them first
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build
