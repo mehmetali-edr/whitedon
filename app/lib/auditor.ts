@@ -78,7 +78,7 @@ export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, 
         score += 15;
         reasons.push(`Unit price ${usd(line.unit, 2)} is slightly above the usual ${usd(ref.min, 2)}–${usd(ref.max, 2)} for ${ref.name}.`);
       } else {
-        reasons.push(`Unit price ${usd(line.unit, 2)} is within the fair range for ${ref.name} (${usd(ref.min, 2)}–${usd(ref.max, 2)}).`);
+        reasons.push(`Unit price ${usd(line.unit, 2)} is inside the sample reference range for ${ref.name} (${usd(ref.min, 2)}–${usd(ref.max, 2)}). That range is demo data, not a market check.`);
       }
     }
   }
@@ -189,7 +189,9 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { 
         : rules.ref && rules.line && rules.line.unit > rules.ref.max
         ? `${rules.ref.name} is priced ${Math.round((rules.line.unit / rules.ref.max - 1) * 100)}% above market. Held until every signer approves.`
         : "This invoice needs a closer look. Held until every signer approves."
-      : "Priced within the fair range. Normal signer threshold applies.",
+      : rules.ref
+        ? "No rule found a problem. The price was compared only with sample reference data, so the signers still check it. Normal signer threshold applies."
+        : "No rule found a problem, but there is no price data to compare with. The signers check the price. Normal signer threshold applies.",
     reasons: rules.reasons,
     mode: "rules",
     at: Date.now(),
@@ -229,6 +231,6 @@ export async function auditInvoice(inv: InvoiceView, state: ChainState, doc?: { 
     .accounts({ auditor: auditor.publicKey, campaign: new PublicKey(c.pda), invoice: new PublicKey(inv.pda) })
     .instruction();
   note.tx = await sendTx(new Transaction().add(ix), [org, auditor]);
-  saveAuditNote(inv.pda, note);
+  await saveAuditNote(inv.pda, note);
   return note;
 }

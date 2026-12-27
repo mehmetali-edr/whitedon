@@ -1,6 +1,7 @@
 // Server-only helpers: demo keys, cached chain reads, signed actions.
 // Keys live in ../.keys (gitignored). They are devnet demo keys only.
 import "server-only";
+import { store, update } from "./store";
 import { charityMetas, refreshCharityMetas } from "./charityStore";
 import { isCharityId } from "./openRules";
 import { logServerTx } from "./serverAudit";
@@ -77,18 +78,24 @@ const reader = () => programAs(Keypair.generate());
 // ---------------------------------------------------------------- notes
 type Notes = { audits: Record<string, AuditNote> };
 const NOTES_FILE = path.join(DATA_DIR, "notes.json");
-export function readNotes(): Notes {
+// The audit reasons live in the shared store (Upstash on the hosted demo), so they survive a
+// redeploy and are the same on every server. The old notes file and the seed are read under them.
+const NOTES_KEY = "audit-notes-v1";
+function fileNotes(): Notes {
   try {
     return JSON.parse(fs.readFileSync(NOTES_FILE, "utf8"));
   } catch {
     return structuredClone(seedNotes) as Notes;
   }
 }
-export function saveAuditNote(invoicePda: string, note: AuditNote) {
-  const n = readNotes();
-  n.audits[invoicePda] = note;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(NOTES_FILE, JSON.stringify(n, null, 2));
+export async function readNotes(): Promise<Notes> {
+  const saved = await store.get<Notes>(NOTES_KEY).catch(() => null);
+  return { audits: { ...fileNotes().audits, ...(saved?.audits ?? {}) } };
+}
+export async function saveAuditNote(invoicePda: string, note: AuditNote) {
+  await update<Notes>(NOTES_KEY, { audits: {} }, (n) => {
+    n.audits[invoicePda] = note;
+  });
 }
 
 // ---------------------------------------------------------------- reads
@@ -110,15 +117,15 @@ export async function getState(maxAgeMs = 5000): Promise<ChainState> {
       .finally(() => (inflight = null));
   }
   try {
-    return withNotes(await inflight);
+    return await withNotes(await inflight);
   } catch (e) {
-    if (cache) return withNotes(cache.state); // serve stale on RPC hiccups
+    if (cache) return await withNotes(cache.state); // serve stale on RPC hiccups
     throw e;
   }
 }
 
-function withNotes(s: ChainState): ChainState {
-  const notes = readNotes().audits;
+async function withNotes(s: ChainState): Promise<ChainState> {
+  const notes = (await readNotes()).audits;
   const extra = loadRegistry();
   return { ...s, extra, invoices: s.invoices.map((i) => (notes[i.pda] ? { ...i, note: notes[i.pda] } : i)) };
 }
