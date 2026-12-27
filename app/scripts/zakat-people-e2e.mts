@@ -108,7 +108,7 @@ if (page.ok) ok("statement page serves"); else fail("statement page " + page.sta
 // ---- 3. "I received it" with a one-time code
 const program = new Program({ ...idl, address: PID.toBase58() } as never, new AnchorProvider(conn, new Wallet(witness), { commitment: "confirmed" }));
 const camp = pda(Buffer.from("campaign"), Buffer.from(new BigUint64Array([3_000_000_001n]).buffer));
-const file = fs.readFileSync("public/samples/sample-invoice-quake-food-parcels-2.pdf");
+const file = fs.readFileSync("public/samples/sample-invoice-quake-food-parcels-3.pdf");
 const invoice = pda(Buffer.from("invoice"), camp.toBuffer(), createHash("sha256").update(file).digest());
 const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const raw = Array.from(randomBytes(8), (x) => A[x % A.length]).join("");

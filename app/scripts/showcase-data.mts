@@ -31,6 +31,8 @@ export const STORY: Record<number, Step[]> = {
     { wait: 65 },
     { gift: { usd: 150, donor: 4, zakat: true } },
     { invoice: { file: "sample-invoice-quake-food-parcels-2", no: "SAMPLE-1003", date: "2026-12-26", supplier: 1, qty: 4, item: "Food parcel (family, 1 week)", unit: 36, end: "paid", photo: "sample-photo-food-parcels.jpg", asnaf: 2 } },
+    // tagged before any approval (v9.1), so its receipt card shows the asnaf class and code confirmations
+    { invoice: { file: "sample-invoice-quake-food-parcels-3", no: "SAMPLE-1004", date: "2026-12-27", supplier: 1, qty: 2, item: "Food parcel (family, 1 week)", unit: 36, end: "paid", photo: "sample-photo-food-parcels.jpg", asnaf: 2 } },
   ],
   [library]: [
     { gift: { usd: 300, donor: 1 } }, { gift: { usd: 150, donor: 4 } }, { gift: { usd: 100, donor: 0 } },

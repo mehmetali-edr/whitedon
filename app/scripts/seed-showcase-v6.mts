@@ -129,13 +129,17 @@ async function invoice(id: number, i: Invoice) {
     ], [org]);
   }
   // v8: tag the asnaf class before the payout, so the campaign's zakat may pay it
-  if (i.asnaf && !(await exists(asnafTagPda(pda)))) {
-    const p = programAs(org);
-    await run(`tag ${what} with asnaf ${i.asnaf}`, [
-      ...((await exists(zakatLedgerPda(c))) ? [] : [await p.methods.initZakatLedger().accounts({ payer: org.publicKey, campaign: c, ledger: zakatLedgerPda(c), systemProgram: SystemProgram.programId }).instruction()]),
-      await p.methods.tagAsnaf(i.asnaf).accounts({ authority: org.publicKey, campaign: c, invoice: pda, tag: asnafTagPda(pda), systemProgram: SystemProgram.programId }).instruction(),
-    ], [org]);
+  // only a pending invoice with no approval yet can be tagged (v9.1); an invoice paid before tags existed stays untagged
+  const cur = DRY ? undefined : await view();
+  const taggable = !cur || (cur.status === "pending" && (cur.approvals?.length ?? 0) === 0);
+  if (i.asnaf && !(await exists(zakatLedgerPda(c)))) {
+    await run(`zakat ledger for ${id}`, [await programAs(org).methods.initZakatLedger().accounts({ payer: org.publicKey, campaign: c, ledger: zakatLedgerPda(c), systemProgram: SystemProgram.programId }).instruction()], [org]);
   }
+  if (i.asnaf && taggable && !(await exists(asnafTagPda(pda)))) {
+    await run(`tag ${what} with asnaf ${i.asnaf}`, [
+      await programAs(org).methods.tagAsnaf(i.asnaf).accounts({ authority: org.publicKey, campaign: c, invoice: pda, tag: asnafTagPda(pda), systemProgram: SystemProgram.programId }).instruction(),
+    ], [org]);
+  } else if (i.asnaf && !taggable) say(`${what}: already ${cur?.status} before tags existed, stays untagged`);
   if (DRY) return say(`${what}: Auditor, then ${i.end}${i.photo ? `, then delivery confirmed with ${i.photo}` : ""}`);
 
   let inv = await view();
