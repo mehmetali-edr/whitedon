@@ -19,7 +19,7 @@ import { useChain, refreshChain } from "@/lib/useChain";
 import { useSession } from "@/lib/useSession";
 import { useOrgs } from "@/lib/useOrgs";
 import { useTokenBalance } from "@/components/WalletCard";
-import { GOLD_NISAB_G, SILVER_NISAB_G, priceSource, useMetals } from "@/components/ZakatCalculator";
+import { priceSource, useMetals } from "@/components/ZakatCalculator";
 import type { Madhhab, Split, ZakatState } from "@/lib/hawl";
 import { Glyph } from "@/components/Glyph";
 import ZakatWallets, { NO_WALLETS, type WalletSum } from "@/components/ZakatWallets";
@@ -244,10 +244,10 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
   });
 
   const useDemoWealth = () => {
-    // Silver nisab keeps the demo zakat small (about $25 of test dollars).
-    const sn = Math.round(SILVER_NISAB_G * s * 100) / 100;
-    setBasis("silver");
-    setDemoAssets(Math.max(0, Math.ceil(sn * 1.25 - (bal ?? 0) - usdOf(manualCents))));
+    // labelled test assets that lift the wealth a quarter above the nisab the person chose (WhiteDon
+    // does not switch their method); the demo zakat is then paid in test dollars
+    if (!chosen || !nisab) return;
+    setDemoAssets(Math.max(0, Math.ceil(nisab * 1.25 - (balance - demoAssets))));
     setDemo(true);
     setMsg(null);
   };
@@ -329,11 +329,17 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                   <div><span className="note">Left to pay</span><b style={{ color: remaining ? "var(--brand)" : undefined }}>{usd(remaining, 2)}</b></div>
                 </div>
               )}
+              {!demo && !v?.hawl && chosen && nisab > 0 && balance < nisab && (
+                <div className="verdict hold row between wrap" style={{ gap: 8 }}>
+                  <span>Below nisab ({usd(balance, 2)} of {usd(nisab, 2)}), so no zakat is due. To try the whole cycle anyway, <b>Try with demo wealth</b> adds labelled test assets just above your nisab (no real money), and you pay the demo zakat in test dollars.</span>
+                  <button className="btn sm" onClick={useDemoWealth}>Try with demo wealth</button>
+                </div>
+              )}
               {blocked && <div className="verdict hold">A shared wallet is counted for two people, or its parts add up to more than it holds. Fix it in step 1: until then there is no final figure and paying is off.</div>}
               <div className="note">Prices from {priceSource(prices?.gold)}. Amounts are declared by you; this is an estimate, not a fatwa.</div>
               {demo && (
                 <div className="verdict fair row between wrap" style={{ gap: 8 }}>
-                  <span><b>Demo wealth</b>: {usd(demoAssets, 2)} of labelled test assets plus test dollars, silver nisab. Not real money; it only lets you try the whole cycle.</span>
+                  <span><b>Demo wealth</b>: {usd(demoAssets, 2)} of labelled test assets added, with your nisab method ({methodOf(basis).label}). Not real money; it only lets you try the whole cycle.</span>
                   <button className="btn ghost sm" onClick={leaveDemo}>Use my real numbers</button>
                 </div>
               )}
@@ -359,7 +365,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                     <div className="verdict hold">Below nisab: your net wealth here is {usd(balance, 2)} and today's nisab ({methodOf(basis).label}) is {usd(nisab, 2)}, so no hawl starts and no zakat is due. Sadaqah is always welcome.</div>
                     <div className="row wrap" style={{ gap: 8 }}>
                       <Link className="btn ghost sm" href="/zakat/calculator">Use my assets (calculator) →</Link>
-                      <button className="btn sm" onClick={useDemoWealth}>Try with demo wealth</button>
+                      <button className="btn sm" disabled={!chosen} title={chosen ? undefined : "Choose a nisab method first"} onClick={useDemoWealth}>Try with demo wealth</button>
                     </div>
                     <div className="note">The calculator brings your declared assets (gold, cash, savings…) here. Demo wealth fills in labelled test numbers so you can try hawl → zakat due → pay → receipt in a minute.</div>
                   </div>
@@ -485,7 +491,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                 }}><Glyph name="download" size={13} /> PDF</button>
               </div>
             ))}
-            <div className="note">Zakat goes only to disaster relief and scholarships; the program rejects zakat for other campaigns.</div>
+            <div className="note">Zakat goes only to campaigns whose charity recorded an eligibility review (the devnet samples are labelled as having none); the program also refuses zakat for causes outside disaster relief and scholarships.</div>
           </aside>
         </div>
       )}
