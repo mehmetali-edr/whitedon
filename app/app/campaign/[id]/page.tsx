@@ -1,6 +1,7 @@
 "use client";
 import { use, useState } from "react";
 import Link from "next/link";
+import { zakatEligible } from "@/lib/zakat";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CATEGORIES, SIGNER_ROLES, archived, metaBySlug } from "@/lib/catalog";
@@ -137,7 +138,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
         </div>
 
         <aside className="stack" style={{ position: "sticky", top: 90 }}>
-          {!old && <DonateBox campaignId={meta.id} title={meta.title} org={meta.org} slug={meta.slug} mint={c?.mint} over={!!c && ended(c)} />}
+          {!old && <DonateBox campaignId={meta.id} title={meta.title} org={meta.org} slug={meta.slug} mint={c?.mint} over={!!c && ended(c)} zakatOk={zakatEligible(meta.category)} />}
           <div className="card pad">
             <h3 style={{ fontSize: 16, marginBottom: 6 }}>Recent donors</h3>
             {donations.slice(0, 6).map((d) => (
@@ -154,7 +155,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
   );
 }
 
-function DonateBox({ campaignId, title, org, slug, mint, over }: { campaignId: number; title: string; org: string; slug: string; mint?: string; over?: boolean }) {
+function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { campaignId: number; title: string; org: string; slug: string; mint?: string; over?: boolean; zakatOk?: boolean }) {
   const usdc = isUsdc(mint);
   const verified = useCanGive(org);
   const { connection } = useConnection();
@@ -198,7 +199,8 @@ function DonateBox({ campaignId, title, org, slug, mint, over }: { campaignId: n
   const low = publicKey && bal !== null && bal < amount;
   return (
     <div className="card pad grid" style={{ gap: 14 }}>
-      <h3 style={{ fontSize: 18 }}>Donate</h3>
+      <h3 style={{ fontSize: 18 }}>Give sadaqah</h3>
+      {zakatOk && <div className="note">Paying zakat? Use the <Link className="x" href="/zakat/wallet">zakat wallet</Link>: it records your intention and gives you a zakat receipt. This box is for voluntary sadaqah.</div>}
       <div className="amounts">
         {PRESETS.map((p) => (
           <button key={p} className={amount === p ? "on" : ""} onClick={() => setAmount(p)}>${p}</button>
@@ -208,7 +210,7 @@ function DonateBox({ campaignId, title, org, slug, mint, over }: { campaignId: n
       {verified === false && <div className="verdict hold">{org} is not verified yet, so this campaign takes no donations. <Link className="x" href="/org/desk">Verification desk →</Link></div>}
       {over && <div className="verdict hold">This campaign has ended, so it takes no more gifts. Donors can take back their share on <Link className="x" href="/impact">My giving</Link>.</div>}
       <button className="btn" onClick={donate} disabled={busy || !!low || verified === false || over}>
-        {busy ? "Waiting for wallet…" : publicKey ? `Donate ${usd(amount)} with Phantom` : "Connect wallet to donate"}
+        {busy ? "Waiting for wallet…" : publicKey ? `Give ${usd(amount)} as sadaqah` : "Connect wallet to give"}
       </button>
       {publicKey && (
         <div className="row between note">

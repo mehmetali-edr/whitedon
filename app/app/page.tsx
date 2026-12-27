@@ -13,7 +13,8 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { ELIGIBILITY_NOTE, zakatEligible } from "@/lib/zakat";
 import ReceiptPath from "@/components/ReceiptPath";
 
-/** The home page shows the six sample campaigns only: no demo replays, sandbox runs or archive. */
+/** Zakat first: the home page shows the sample campaigns the program accepts zakat for (by their on-chain
+ *  category); the voluntary (sadaqah) campaigns have their own page, /sadaqah. No demo replays, sandbox runs or archive. */
 const SHOW = SHOWCASE_IDS.map((id) => metaById(id)) as CampaignMeta[];
 const LEAD = metaById(LEAD_ID)!;
 
@@ -26,7 +27,9 @@ export default function Home() {
   const byUrgent = (a: CampaignMeta, b: CampaignMeta) => Number(b.urgent) - Number(a.urgent);
   const zakatList = SHOW.filter((m) => zakatEligible(m.category)).sort(byUrgent);
   const sadaqahList = SHOW.filter((m) => !zakatEligible(m.category)).sort(byUrgent);
-  const featured = [LEAD, ...SHOW.filter((m) => m.id !== LEAD.id).slice(0, 2)];
+  const featured = zakatList.slice(0, 3);
+  void LEAD;
+  const zakatIn = useMemo(() => (state?.campaigns ?? []).reduce((t, c) => ({ raised: t.raised + c.zakatRaised, spent: t.spent + (c.zakatSpent ?? 0) }), { raised: 0, spent: 0 }), [state]);
   const lastAudit = totals.invoices.filter((i) => i.note).sort((a, b) => (b.note!.at - a.note!.at))[0];
 
   return (
@@ -50,19 +53,20 @@ export default function Home() {
           <p>See who your zakat reached, and the proof.</p>
           <div className="row wrap" style={{ gap: 14 }}>
             <Link href="/zakat/calculator" className="btn gold"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h4" /></svg> Calculate my zakat</Link>
-            <Link href="/sandbox#cheat" className="btn outline"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z" /></svg> Try to cheat it</Link>
+            <Link href="/zakat/wallet" className="btn outline">Pay my zakat</Link>
+            <Link href="/impact" className="btn outline">See where it went</Link>
           </div>
           <div className="cine-stats">
-            <span><b>{state ? <CountUp value={totals.raised} format={money} /> : "—"}</b> test dollars raised</span>
-            <span><b>{state ? <CountUp value={totals.spent} format={money} /> : "—"}</b> test dollars paid out</span>
+            <span><b>{state ? <CountUp value={zakatIn.raised} format={money} /> : "—"}</b> test zakat received</span>
+            <span><b>{state ? <CountUp value={zakatIn.spent} format={money} /> : "—"}</b> test zakat paid out</span>
             <span><b>{state ? <CountUp value={totals.donors} format={(n) => String(Math.round(n))} /> : "—"}</b> test donors</span>
             <span><b>{state ? <CountUp value={totals.heldNow} format={(n) => String(Math.round(n))} /> : "—"}</b> {totals.heldNow === 1 ? "invoice" : "invoices"} held right now</span>
           </div>
         </div>
         <div className="cine-featured">
           <div className="row between wrap" style={{ marginBottom: 14 }}>
-            <h2 className="cine-h2">Sample <em>campaigns</em></h2>
-            <a href="#campaigns" className="btn outline sm">All campaigns →</a>
+            <h2 className="cine-h2">Sample <em>zakat campaigns</em></h2>
+            <a href="#campaigns" className="btn outline sm">All zakat campaigns →</a>
           </div>
           <div className="cine-cards">
             {featured.map((m) => {
@@ -106,31 +110,26 @@ export default function Home() {
 
       <div className="section-title" id="campaigns">
         <div>
-          <h2>All sample <em>campaigns</em></h2>
-          <p className="note" style={{ margin: "4px 0 0" }}>Made-up causes, places and organizations, run with test dollars. <Link className="x" href="/archive">Archive: first version, old rules</Link></p>
+          <h2>Sample <em>zakat campaigns</em></h2>
+          <p className="note" style={{ margin: "4px 0 0" }}>Made-up causes and places, run with test dollars.</p>
         </div>
       </div>
       <div className="fund-head">
-        <h3>Zakat</h3>
-        <p className="note">The program on Solana accepts zakat only for these causes, and each one names its class of recipients (asnaf). {ELIGIBILITY_NOTE} <Link className="x" href="/zakat#asnaf">The eight asnaf</Link></p>
+        <p className="note">The program on Solana accepts zakat only for these causes, and each purchase names its class of recipients (asnaf). {ELIGIBILITY_NOTE} <Link className="x" href="/zakat#asnaf">The eight asnaf</Link></p>
       </div>
       <div className="cards">
         {zakatList.map((m) => <CampaignCard key={m.id} meta={m} c={byId.get(m.id)} />)}
       </div>
       <div className="fund-head">
-        <h3>Sadaqah</h3>
-        <p className="note">Voluntary giving. Most scholars do not count mosque building, animals or tree planting as zakat, so the program refuses zakat here.</p>
-      </div>
-      <div className="cards">
-        {sadaqahList.map((m) => <CampaignCard key={m.id} meta={m} c={byId.get(m.id)} />)}
+        <p className="note">Want to give beyond your zakat? {sadaqahList.length} voluntary (sadaqah) campaigns are on their own page. <Link className="x" href="/sadaqah">Sadaqah campaigns →</Link> You can also add sadaqah to a zakat payment in the same signature.</p>
       </div>
 
       <section className="trace" id="trace" style={{ marginTop: 40 }}>
         <div>
-          <h2 style={{ fontSize: 28 }}>Trace your donations</h2>
-          <p>Each gift gets a public receipt. Each payout is tied to an invoice hash, an AI risk score and the signers who approved it.</p>
+          <h2 style={{ fontSize: 28 }}>Trace your zakat</h2>
+          <p>Each payment gets a public receipt. Each payout is tied to an invoice hash, an AI risk score and the signers who approved it.</p>
           <div className="flow">
-            <div><i>1</i> You donate with Phantom. A receipt is written on chain.</div>
+            <div><i>1</i> You pay zakat from your own wallet, with your intention. A receipt is written on chain.</div>
             <div><i>2</i> Funds wait in the campaign vault, owned by the program, not a person.</div>
             <div><i>3</i> The AI Auditor scores each invoice and can hold it.</div>
             <div><i>4</i> Signers approve or veto. Only then is the supplier paid.</div>
@@ -141,7 +140,7 @@ export default function Home() {
 
       <div className="section-title">
         <div>
-          <h2>Latest <em>donations</em></h2>
+          <h2>Latest <em>payments</em></h2>
         </div>
         <Link href="/ledger" className="btn ghost sm">Full ledger</Link>
       </div>

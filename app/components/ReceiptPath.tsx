@@ -60,7 +60,7 @@ function WhoSigns({ c, testRole }: { c: CampaignView; testRole: boolean }) {
     <div className="rp-who">
       <h3>Who signs?</h3>
       <ul>
-        <li>The charity picks the signers, {COUNT[c.signers.length]} in this campaign. {COUNT[c.threshold][0].toUpperCase() + COUNT[c.threshold].slice(1)} must approve a payout, and all of them if the AI Auditor holds it.</li>
+        <li>The campaign names its signers, {COUNT[c.signers.length]} in this campaign. {COUNT[c.threshold][0].toUpperCase() + COUNT[c.threshold].slice(1)} must approve a payout, and all of them if the AI Auditor holds it.</li>
         <li>One must be an independent signer from the <Link className="x" href="/registry">registry</Link>, who has to approve every payout. Any signer can veto.</li>
         <li>The vault holds {isUsdc(c.mint) ? "Circle's USDC on Solana devnet: test money with no real value." : "tUSD, WhiteDon's own test dollar on Solana devnet. It has no real value."}</li>
       </ul>

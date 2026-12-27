@@ -22,10 +22,11 @@ const HeaderWallet = dynamic(() => import("./HeaderWallet"), { ssr: false });
 type Item = { href: string; label: string; icon: (p: { size?: number }) => ReactNode; match?: string[]; tab?: string };
 const MAIN: Item[] = [
   { href: "/", label: "Home", icon: IconHome, tab: "Home" },
-  { href: "/#campaigns", label: "Campaigns", icon: IconHeart, match: ["/campaign", "/give"] },
   { href: "/zakat", label: "Zakat", icon: IconMoonStar, match: ["/zakat", "/faith"], tab: "Zakat" },
+  { href: "/#campaigns", label: "Zakat campaigns", icon: IconHeart, match: ["/campaign", "/give"] },
+  { href: "/impact", label: "Where it went", icon: IconWallet, match: ["/impact", "/track", "/badges"], tab: "Mine" },
+  { href: "/sadaqah", label: "Sadaqah", icon: IconHeart, match: ["/sadaqah"] },
   { href: "/goods", label: "Give goods", icon: IconBox, match: ["/goods"] },
-  { href: "/impact", label: "My giving", icon: IconWallet, match: ["/impact", "/track", "/badges"], tab: "Mine" },
   { href: "/ledger", label: "Transparency", icon: IconLedger, match: ["/ledger", "/verify", "/prices", "/registry", "/audit-log"], tab: "Ledger" },
 ];
 const PRO: Item[] = [
