@@ -86,9 +86,11 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
   const [saved, setSaved] = useState<Saved | null>(null);
   useEffect(() => { setSaved(readSaved(localStorage.getItem(personKey(ASSETS_KEY, person)))); }, [person]);
   const basis: Basis = saved?.basis ?? "gold";
+  // the person (or their scholar) picks the nisab method; WhiteDon picks none
+  const chosen = !!saved?.chosen;
   const setBasis = (b: Basis) => {
     if (!saved) return;
-    const n = { ...saved, basis: b };
+    const n = { ...saved, basis: b, chosen: true };
     setSaved(n);
     localStorage.setItem(personKey(ASSETS_KEY, person), JSON.stringify(n));
   };
@@ -136,7 +138,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
   // Someone else's zakat: their money is in their own wallets (step 1), not in the payer's.
   const connectedPart = !forOther && !connectedListed ? bal ?? 0 : 0;
   // one calculation for both screens (lib/zakatCalc), in cents
-  const calc = saved ? calcZakat({ manual: saved.v, goldUsdPerG: g, silverUsdPerG: s, basis, walletsReal: wallets.real, walletsTest: wallets.test, connectedTest: connectedPart, includeTest, demo: demo ? demoAssets : 0 }) : null;
+  const calc = saved ? calcZakat({ manual: saved.v, goldUsdPerG: g, silverUsdPerG: s, basis, walletsReal: wallets.real, walletsTest: wallets.test, connectedTest: connectedPart, includeTest, demo: demo ? demoAssets : 0, priceSource: prices?.gold.source, unpriced: wallets.unpriced }) : null;
   const manualCents = calc ? calc.rows.filter((r) => !["wallets", "walletsTest", "connected", "demo"].includes(r.key)).reduce((t, r) => t + r.cents, 0) : 0;
   const nisab = usdOf(calc?.nisab ?? 0);
   const balance = usdOf(calc?.net ?? 0);
@@ -297,9 +299,12 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
               <div className="row between"><span>Debts due now</span><b>−{usd(usdOf(calc?.debts ?? 0), 2)}</b></div>
               {!includeTest && (bal ?? 0) > 0 && <div className="note">Test money is not counted as wealth (turn it on in step 1, or use demo wealth).</div>}
               <div className="row wrap" style={{ gap: 8 }}>
-                <button className={"btn sm " + (basis === "gold" ? "" : "ghost")} onClick={() => setBasis("gold")}>Gold nisab ({GOLD_NISAB_G} g)</button>
-                <button className={"btn sm " + (basis === "silver" ? "" : "ghost")} onClick={() => setBasis("silver")}>Silver nisab ({SILVER_NISAB_G} g)</button>
+                <button className={"btn sm " + (chosen && basis === "gold" ? "" : "ghost")} onClick={() => setBasis("gold")}>Gold nisab ({GOLD_NISAB_G} g)</button>
+                <button className={"btn sm " + (chosen && basis === "silver" ? "" : "ghost")} onClick={() => setBasis("silver")}>Silver nisab ({SILVER_NISAB_G} g)</button>
               </div>
+              {!chosen && <div className="verdict hold">Choose gold or silver nisab first: it is your choice (or your scholar&apos;s), and WhiteDon does not make it. Until then no period starts and nothing is paid.</div>}
+              {calc?.nisabReview && <div className="verdict hold">Needs review: no live gold or silver price, so the nisab is not reliable right now.</div>}
+              {!!calc?.review.length && <div className="note">Needs review, not counted: {calc.review.map((r) => r.label + (r.note ? ` (${r.note})` : "")).join("; ")}.</div>}
               <div className="kpis">
                 <div><span className="note">Net wealth</span><b>{usd(balance, 2)}</b></div>
                 <div><span className="note">Nisab ({basis})</span><b>{usd(nisab, 2)}</b></div>
@@ -354,7 +359,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                         <input className="input" style={{ maxWidth: 180 }} type="date" value={startDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setStartDate(e.target.value)} aria-label="Period start date" />
                       </label>
                     )}
-                    <button className="btn" style={{ justifySelf: "start" }} disabled={busy !== null || blocked} onClick={() => signRecord("start")}>
+                    <button className="btn" style={{ justifySelf: "start" }} disabled={busy !== null || blocked || !chosen} onClick={() => signRecord("start")}>
                       {busy === "start" ? "Waiting for your wallet…" : `Start my ${demo ? "demo " : ""}hawl (sign)`}
                     </button>
                   </div>
@@ -384,7 +389,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                     )}
                     {v.hawl.demo && <span className="chip" style={{ justifySelf: "start" }}>demo hawl</span>}
                     {complete && (
-                      <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={busy !== null || blocked || balance < nisab} onClick={() => signRecord("start")}>
+                      <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={busy !== null || blocked || !chosen || balance < nisab} onClick={() => signRecord("start")}>
                         {busy === "start" ? "Waiting for your wallet…" : remaining > 0 ? "Close this period and start the next (sign)" : "Start the next period (sign)"}
                       </button>
                     )}
@@ -420,7 +425,7 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                   <span className="note">{WAKALAH_NOTE} The receipt holds only an anonymous code for {name}; the name stays in this browser.</span>
                 </label>
               )}
-              <button className="btn" disabled={!complete || !niyyah || (forOther && !onBehalf) || busy !== null || zakatTotal <= 0 || blocked} onClick={pay}>
+              <button className="btn" disabled={!complete || !niyyah || (forOther && !onBehalf) || busy !== null || zakatTotal <= 0 || blocked || !chosen} onClick={pay}>
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(zakatTotal + (sadaqah.amount || 0), 2)} in one signature`}
               </button>
               <div className="note">Devnet demo: you pay in test dollars on Solana devnet, which have no real value.</div>

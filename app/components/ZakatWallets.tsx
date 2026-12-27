@@ -18,8 +18,9 @@ const coinName = (c: Coin) => (c.symbol || c.name || short(c.mint.split(":").pop
 const WHY = { unpriced: "no price found", spam: "possible spam: not verified or very little trading", dust: "worth less than $1", nft: "NFT" } as const;
 
 /** conflicts: shared wallets whose parts do not add up across people; no final summary until fixed */
-export type WalletSum = { real: number; test: number; counted: number; includeTest: boolean; entries: string[]; conflicts: number };
-export const NO_WALLETS: WalletSum = { real: 0, test: 0, counted: 0, includeTest: false, entries: [], conflicts: 0 };
+/** unpriced: coins with no price that the person has not picked; listed as "needs review" */
+export type WalletSum = { real: number; test: number; counted: number; includeTest: boolean; entries: string[]; conflicts: number; unpriced?: number };
+export const NO_WALLETS: WalletSum = { real: 0, test: 0, counted: 0, includeTest: false, entries: [], conflicts: 0, unpriced: 0 };
 type Pick = "auto" | Net;
 
 async function read(w: WalletEntry): Promise<WalletRead> {
@@ -86,7 +87,8 @@ export default function ZakatWallets({ onChange, step = 1, person = ME }: { onCh
     }, 0);
   };
   const conflicts = sharedConflicts(list.map((w) => ({ wallet: id(w), value: fullOf(w), owners: [{ person, share: w.share }, ...sharesElsewhere(w)] }))).length;
-  useEffect(() => { onChange({ real: t.real, test: t.test, counted: t.counted, includeTest, entries: list.map(id), conflicts }); }, [t.real, t.test, t.counted, includeTest, list.length, conflicts]); // eslint-disable-line react-hooks/exhaustive-deps
+  const unpriced = shown.reduce((n, w) => n + (reads[id(w)]?.coins ?? []).filter((c) => classify(c) === "unpriced" && !(picked[coinKey(reads[id(w)]!.net, c.mint)] === true && coinUsd(c) > 0)).length, 0);
+  useEffect(() => { onChange({ real: t.real, test: t.test, counted: t.counted, includeTest, entries: list.map(id), conflicts, unpriced }); }, [t.real, t.test, t.counted, includeTest, list.length, conflicts, unpriced]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const kind = addressKind(addr);
   const add = async () => {

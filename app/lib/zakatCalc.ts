@@ -32,9 +32,14 @@ export type CalcInput = {
   includeTest: boolean;
   /** labelled demo assets (demo mode only), dollars */
   demo?: number;
+  /** where the metal prices came from; "fallback" = no live price */
+  priceSource?: "pyth" | "coingecko" | "fallback";
+  /** wallet coins with no price (not counted) */
+  unpriced?: number;
 };
 export type Row = { key: string; label: string; cents: number; test?: boolean; note?: string };
-export type Calc = { rows: Row[]; assets: number; debts: number; net: number; nisab: number; above: boolean; due: number; testPart: number };
+/** review: assets with no live price, listed but not counted; nisabReview: the nisab itself has no live price */
+export type Calc = { rows: Row[]; assets: number; debts: number; net: number; nisab: number; above: boolean; due: number; testPart: number; review: Row[]; nisabReview: boolean };
 
 /** All amounts in the result are cents. */
 export function calcZakat(i: CalcInput): Calc {
@@ -53,6 +58,15 @@ export function calcZakat(i: CalcInput): Calc {
     rows.push({ key: "connected", label: "Connected wallet: test dollars (tUSD)", cents: cents(i.connectedTest), test: true });
   }
   if (i.demo) rows.push({ key: "demo", label: "Demo assets (labelled test numbers)", cents: cents(i.demo), test: true });
+  // no live metal price: the grams are listed as "needs review" and not counted at a made-up price
+  const noPrice = i.priceSource === "fallback" || !(i.goldUsdPerG > 0) || !(i.silverUsdPerG > 0);
+  const review: Row[] = [];
+  if (noPrice) for (const k of ["gold", "silver"]) {
+    const r = rows.find((x) => x.key === k)!;
+    if ((k === "gold" ? m.goldG : m.silverG) > 0) review.push({ ...r, cents: 0, note: `${r.note}: needs review, no live price` });
+    r.cents = 0;
+  }
+  if (i.unpriced) review.push({ key: "unpriced", label: `${i.unpriced} wallet coin${i.unpriced === 1 ? "" : "s"} with no price`, cents: 0, note: "needs review, not counted" });
   const shown = rows.filter((r) => r.cents > 0);
   const assets = shown.reduce((t, r) => t + r.cents, 0);
   const debts = cents(m.debts);
@@ -61,20 +75,29 @@ export function calcZakat(i: CalcInput): Calc {
   const above = nisab > 0 && net >= nisab;
   // 2.5% rounded down to the cent
   const due = above ? Math.floor((net * 25) / 1000) : 0;
-  return { rows: shown, assets, debts, net, nisab, above, due, testPart: shown.filter((r) => r.test).reduce((t, r) => t + r.cents, 0) };
+  return { rows: shown, assets, debts, net, nisab, above, due, testPart: shown.filter((r) => r.test).reduce((t, r) => t + r.cents, 0), review, nisabReview: noPrice };
+}
+
+/** Both methods side by side (method, threshold, result), so the person sees the effect of the choice. */
+export function compareBases(i: Omit<CalcInput, "basis">) {
+  return (["gold", "silver"] as Basis[]).map((basis) => {
+    const c = calcZakat({ ...i, basis });
+    return { basis, grams: basis === "gold" ? GOLD_NISAB_G : SILVER_NISAB_G, nisab: c.nisab, above: c.above, due: c.due };
+  });
 }
 
 /** What a period still needs: the estimate minus verified and declared payments, never below 0. */
 export const remainingOf = (estimate: number, paid: number) => Math.max(0, estimate - paid);
 
 /** The stored per-person entry (calculator and zakat wallet read and write the same one). */
-export type Saved = { v: Manual; basis: Basis; at?: string };
+/** chosen: the person picked gold or silver themselves; until then WhiteDon shows both and picks none */
+export type Saved = { v: Manual; basis: Basis; at?: string; chosen?: boolean };
 export function readSaved(raw: string | null): Saved {
   try {
     const s = JSON.parse(raw ?? "null");
     const v = { ...EMPTY_MANUAL };
     for (const k of Object.keys(v) as (keyof Manual)[]) v[k] = Math.max(0, Number(s?.v?.[k]) || 0);
-    return { v, basis: s?.basis === "silver" ? "silver" : "gold", at: typeof s?.at === "string" ? s.at : undefined };
+    return { v, basis: s?.basis === "silver" ? "silver" : "gold", at: typeof s?.at === "string" ? s.at : undefined, chosen: s?.chosen === true };
   } catch {
     return { v: { ...EMPTY_MANUAL }, basis: "gold" };
   }

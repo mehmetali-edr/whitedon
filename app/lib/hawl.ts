@@ -13,6 +13,8 @@ import { canonical, memoText } from "./memo";
 import { checkWalletMemo } from "./memoServer";
 import { conn, keys, programAs } from "./server";
 import { store, withKeyLock } from "./store";
+import { fxRates } from "./fx";
+import type { FxTable } from "./currency";
 
 export type Madhhab = "hanafi" | "shafii" | "hanbali";
 export const MADHHABS: Madhhab[] = ["hanafi", "shafii", "hanbali"];
@@ -32,7 +34,8 @@ export type Hawl = { madhhab: Madhhab; startedAt: number; startTx: string; balan
 export type Split = { campaign: number; amount: number; kind: "zakat" | "sadaqah"; donation?: string; mint?: string };
 /** period: the startTx of the period it pays. declared: a payment made outside WhiteDon that the
  *  donor declared (signed, but not verified against a donation record). */
-export type ZakatReceipt = { year: number; zakat: number; sadaqah: number; splits: Split[]; madhhab: Madhhab; tx: string; at: number; niyyah: true; onBehalf?: true; period?: string; declared?: true; note?: string };
+/** fx: the exchange rates of the day it was recorded, kept so a later report is never restated at a new rate */
+export type ZakatReceipt = { year: number; zakat: number; sadaqah: number; splits: Split[]; madhhab: Madhhab; tx: string; at: number; niyyah: true; onBehalf?: true; period?: string; declared?: true; note?: string; fx?: FxTable };
 export type ZakatState = { hawl: Hawl | null; receipts: ZakatReceipt[]; periods?: Hawl[]; ended?: { at: number; reason: string } };
 
 /** person: zakat paid for someone else (wakalah) is kept apart under an anonymous hash (lib/people);
@@ -143,7 +146,8 @@ export async function commit(b: { record?: Rec; sig?: unknown }) {
     if (!s.hawl || s.hawl.startTx !== r.period) throw new Error("This period has changed; start again.");
     if (r.estimate) s.hawl.estimate = r.estimate;
     const amount = r.splits?.[0]?.amount ?? 0;
-    s.receipts.push({ year: periodYear(s), zakat: amount, sadaqah: 0, splits: r.splits ?? [], madhhab: s.hawl.madhhab, tx: sig, at: m.at, niyyah: true, period: r.period, declared: true, ...(r.note ? { note: r.note } : {}), ...(r.onBehalf ? { onBehalf: true as const } : {}) });
+    const fx = await fxRates();
+    s.receipts.push({ year: periodYear(s), zakat: amount, sadaqah: 0, splits: r.splits ?? [], madhhab: s.hawl.madhhab, tx: sig, at: m.at, niyyah: true, period: r.period, declared: true, ...(fx ? { fx } : {}), ...(r.note ? { note: r.note } : {}), ...(r.onBehalf ? { onBehalf: true as const } : {}) });
   } else {
     if (!s.hawl || !hawlView(s).complete) throw new Error("Your hawl is not complete yet.");
     if (s.hawl.startTx !== r.period) throw new Error("This period has changed; start again.");
@@ -152,7 +156,8 @@ export async function commit(b: { record?: Rec; sig?: unknown }) {
     const splits = await verifiedSplits(sig, r.wallet, r.splits ?? []);
     const cs = (k: Split["kind"]) => splits.filter((x) => x.kind === k).reduce((t, x) => t + c(x.amount), 0) / 100;
     if (r.estimate) s.hawl.estimate = r.estimate;
-    s.receipts.push({ year: periodYear(s), zakat: cs("zakat"), sadaqah: cs("sadaqah"), splits, madhhab: s.hawl.madhhab, tx: sig, at: m.at, niyyah: true, period: r.period, ...(r.onBehalf ? { onBehalf: true as const } : {}) });
+    const fx = await fxRates();
+    s.receipts.push({ year: periodYear(s), zakat: cs("zakat"), sadaqah: cs("sadaqah"), splits, madhhab: s.hawl.madhhab, tx: sig, at: m.at, niyyah: true, period: r.period, ...(fx ? { fx } : {}), ...(r.onBehalf ? { onBehalf: true as const } : {}) });
     // a payment does NOT start the next period: the donor starts it when they choose
   }
   await store.set(key(r.wallet, person), s);

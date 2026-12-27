@@ -8,7 +8,9 @@ import { useTokenBalance } from "./WalletCard";
 import PeopleBar, { usePeople } from "./People";
 import { ME, personKey } from "@/lib/people";
 import ZakatWallets, { NO_WALLETS, type WalletSum } from "./ZakatWallets";
-import { ASSETS_KEY, EMPTY_MANUAL, GOLD_NISAB_G, SILVER_NISAB_G, calcZakat, readSaved, usdOf, type Manual } from "@/lib/zakatCalc";
+import { ASSETS_KEY, EMPTY_MANUAL, GOLD_NISAB_G, SILVER_NISAB_G, calcZakat, compareBases, readSaved, usdOf, type Manual } from "@/lib/zakatCalc";
+import { CURRENCIES, both, rateLine, type Currency } from "@/lib/currency";
+import { useFx } from "@/lib/useFx";
 export { GOLD_NISAB_G, SILVER_NISAB_G };
 
 type Price = { usdPerGram: number; source: "pyth" | "coingecko" | "fallback"; at: number };
@@ -52,7 +54,11 @@ function Calc({ person }: { person: string }) {
   const { bal } = useTokenBalance();
   const [v, setV] = useState<Assets>(EMPTY);
   const [loaded, setLoaded] = useState(false);
-  const [basis, setBasis] = useState<"gold" | "silver">("gold");
+  const [basis, setBasisRaw] = useState<"gold" | "silver">("gold");
+  // WhiteDon does not pick the nisab method: until the person chooses, both are shown
+  const [chosen, setChosen] = useState(false);
+  const setBasis = (b: "gold" | "silver") => { setBasisRaw(b); setChosen(true); };
+  const fx = useFx();
   const prices = useMetals();
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [wallets, setWallets] = useState<WalletSum>(NO_WALLETS);
@@ -61,22 +67,25 @@ function Calc({ person }: { person: string }) {
     const s = readSaved(localStorage.getItem(personKey(KEY, person)));
     setV(s.v);
     setSavedAt(s.at ?? null);
-    setBasis(s.basis);
+    setBasisRaw(s.basis);
+    setChosen(!!s.chosen);
     setLoaded(true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!loaded) return;
     const at = new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-    localStorage.setItem(personKey(KEY, person), JSON.stringify({ v, basis, at }));
+    localStorage.setItem(personKey(KEY, person), JSON.stringify({ v, basis, at, chosen, ...(fx.snap && fx.snap.currency !== "USD" ? { fx: fx.snap } : {}) }));
     setSavedAt(at);
-  }, [v, basis, loaded]);
+  }, [v, basis, chosen, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const g = prices?.gold.usdPerGram ?? 0;
   const s = prices?.silver.usdPerGram ?? 0;
   // the connected wallet once: not again when its address is in "My wallets", and only while test money counts
   const onChain = person === ME && publicKey && bal && wallets.includeTest && !wallets.entries.includes("devnet:" + publicKey.toBase58()) ? bal : 0;
   // the same calculation as the zakat wallet (lib/zakatCalc), in cents
-  const c = calcZakat({ manual: v, goldUsdPerG: g, silverUsdPerG: s, basis, walletsReal: wallets.real, walletsTest: wallets.test, connectedTest: onChain || 0, includeTest: wallets.includeTest });
+  const input = { manual: v, goldUsdPerG: g, silverUsdPerG: s, walletsReal: wallets.real, walletsTest: wallets.test, connectedTest: onChain || 0, includeTest: wallets.includeTest, priceSource: prices?.gold.source, unpriced: wallets.unpriced };
+  const c = calcZakat({ ...input, basis });
+  const compare = compareBases(input);
   const rows = c.rows.map((r) => ({ label: r.label, value: usdOf(r.cents), note: r.key === "gold" ? `${v.goldG} g × ${$(g)}` : r.key === "silver" ? `${v.silverG} g × ${$(s)}` : undefined }));
   const assets = usdOf(c.assets), net = usdOf(c.net), nisab = usdOf(c.nisab), above = c.above, due = usdOf(c.due), testPart = usdOf(c.testPart);
   const blocked = wallets.conflicts > 0;
@@ -116,20 +125,46 @@ function Calc({ person }: { person: string }) {
             <button className={"btn sm " + (basis === "silver" ? "" : "ghost")} onClick={() => setBasis("silver")}>Silver ({SILVER_NISAB_G} g)</button>
           </div>
           <div className="note">
-            Gold {$(g)} / g, silver {$(s)} / g · live from {priceSource(prices?.gold)}. Many Hanafi scholars use the silver nisab (lower, so more people pay); many others use gold.
+            Gold {$(g)} / g, silver {$(s)} / g · {priceSource(prices?.gold)}{prices ? `, ${new Date(prices.gold.at * 1000).toLocaleString()}` : ""}. Schools differ: many Hanafi scholars use the silver nisab (lower, so more people pay); many others use gold. WhiteDon does not choose for you.
           </div>
+          <table className="table" style={{ fontSize: 13 }}>
+            <thead><tr><th>Method</th><th>Nisab</th><th>Your result</th></tr></thead>
+            <tbody>
+              {compare.map((x) => (
+                <tr key={x.basis} style={chosen && basis === x.basis ? { fontWeight: 700 } : undefined}>
+                  <td>{x.basis === "gold" ? "Gold" : "Silver"}, {x.grams} g</td>
+                  <td>{$(usdOf(x.nisab))}</td>
+                  <td>{x.above ? `above nisab: ${$(usdOf(x.due))} due` : "below nisab: none due"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {c.nisabReview && <div className="verdict hold">Needs review: there is no live gold or silver price right now, so the nisab is not reliable and gold or silver you own is not counted.</div>}
         </section>
 
         <aside className="grid" style={{ gap: 16, alignContent: "start" }}>
           <section className="card pad grid" style={{ gap: 12 }}>
-            <h2 style={{ fontSize: 19 }}>4. Result</h2>
+            <div className="row between">
+              <h2 style={{ fontSize: 19 }}>4. Result</h2>
+              <select className="input" style={{ maxWidth: 110 }} value={fx.currency} onChange={(e) => fx.choose(e.target.value as Currency)} aria-label="Show amounts in">
+                {CURRENCIES.map((x) => <option key={x}>{x}</option>)}
+              </select>
+            </div>
+            {fx.currency !== "USD" && <div className="note">{fx.snap ? `Shown in dollars and ${fx.currency}: ${rateLine(fx.snap)}. Payments are made in (test) dollars.` : `No ${fx.currency} rate could be read, so amounts stay in dollars.`}</div>}
             <div className="grid" style={{ gap: 10 }}>
               <div className="card pad stat" style={{ boxShadow: "none" }}><b>{$(net)}</b><span>net wealth</span></div>
               <div className="card pad stat" style={{ boxShadow: "none" }}><b>{$(nisab)}</b><span>nisab ({basis})</span></div>
             </div>
             <div className="card pad" style={{ boxShadow: "none", background: "color-mix(in srgb, var(--brand) 8%, var(--surface))" }}>
-              <div style={{ fontSize: 30, fontWeight: 800, color: above ? "var(--brand)" : "var(--muted)" }}>{$(due)}</div>
-              <div className="note">{above ? "Estimated zakat due: 2.5% of net wealth, once a lunar year (hawl) has passed above nisab." : "Below nisab, so no zakat is due. You can still give sadaqah to any campaign."}</div>
+              {!chosen ? (
+                <div className="note"><b>Choose gold or silver nisab in step 3</b> (yours or your scholar&apos;s choice). The table there shows what each gives.</div>
+              ) : (
+                <>
+                  <div style={{ fontSize: 30, fontWeight: 800, color: above ? "var(--brand)" : "var(--muted)" }}>{$(due)}</div>
+                  {fx.snap && fx.currency !== "USD" && <div className="note">{both(due, fx.snap)}</div>}
+                  <div className="note">{above ? "Estimated zakat due: 2.5% of net wealth, once a lunar year (hawl) has passed above nisab." : "Below nisab, so no zakat is due. You can still give sadaqah to any campaign."}</div>
+                </>
+              )}
               {testPart > 0 && <div className="note" style={{ marginTop: 6 }}>Includes {$(testPart)} of test money on Solana devnet, counted for the demo only.</div>}
             </div>
             <table className="table" style={{ fontSize: 13 }}>
@@ -137,6 +172,7 @@ function Calc({ person }: { person: string }) {
                 {rows.filter((r) => r.value > 0).map((r) => (
                   <tr key={r.label}><td>{r.label}{r.note && <span className="muted"> · {r.note}</span>}</td><td style={{ textAlign: "right" }}>{$(r.value)}</td></tr>
                 ))}
+                {c.review.map((r) => <tr key={r.key}><td>{r.label} <span className="chip warn">needs review</span><span className="muted"> · {r.note}</span></td><td style={{ textAlign: "right" }}>–</td></tr>)}
                 {v.debts > 0 && <tr><td>Debts due now</td><td style={{ textAlign: "right" }}>−{$(v.debts)}</td></tr>}
                 <tr><td><b>Net wealth</b></td><td style={{ textAlign: "right" }}><b>{$(net)}</b></td></tr>
               </tbody>

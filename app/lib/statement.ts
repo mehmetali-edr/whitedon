@@ -13,6 +13,8 @@ export type StatementRow = {
   status: RowStatus; tx?: string; donation?: string; receiptYear?: number; track?: string; note?: string;
   /** refunded to the donor when the campaign closed (kept visible, taken out of the net total) */
   refunded?: number;
+  /** the rates stored with the receipt, if any (never today's rate) */
+  fx?: { rates: Partial<Record<string, number>>; date: string; source: string };
 };
 export const yearOf = (at: number) => new Date(at * 1000).getUTCFullYear();
 
@@ -44,6 +46,7 @@ export function statementRows(receipts: ZakatReceipt[], donations: DonationView[
         status: r.declared ? "declared" : s.donation ? "verified" : "review",
         tx: r.tx || undefined, donation: s.donation, receiptYear: r.year, track: s.donation ? `/track/${s.donation}` : undefined, refunded: s.donation ? refundOf.get(s.donation) : undefined,
         note: r.declared ? "declared by you, paid outside WhiteDon" : s.donation ? undefined : "older receipt without a donation record id: check it on Solana",
+        ...(r.fx ? { fx: r.fx } : {}),
       });
     }
   }
