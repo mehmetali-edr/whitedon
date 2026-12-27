@@ -86,7 +86,7 @@ export default function Ledger() {
       </div>
 
       <div className="card scroll-x">
-        <table className="t">
+        <table className="t ledger-t">
           <thead>
             <tr><th>When</th><th>Campaign</th><th>Entry</th><th>From / to</th><th style={{ textAlign: "right" }}>Amount</th><th>Status</th><th>Account</th></tr>
           </thead>

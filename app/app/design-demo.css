@@ -334,4 +334,31 @@ a.wm-item { display: block; text-decoration: none; }
 /* one segmented switch instead of two big buttons */
 .seg { display: inline-flex; padding: 3px; border-radius: 99px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 4%, transparent); }
 .seg button { border: 0; background: none; padding: 7px 14px; border-radius: 99px; font: inherit; font-weight: 600; font-size: 14px; color: var(--muted); cursor: pointer; }
-.seg button[aria-selected="true"] { background: var(--card, #fff); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+.seg button[aria-selected="true"] { background: var(--surface, #fff); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+
+/* phone fixes (390 px check, light and dark) */
+@media (max-width: 560px) {
+  .foot { padding-bottom: 150px !important; }            /* the "Ask where to give" button sat over the footer links */
+  .demo-line::before { left: 21px; }
+  .demo-step { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
+  .demo-orb { width: 44px; height: 44px; }
+  .demo-orb .badge-icon, .demo-orb .signer-icon, .demo-orb svg { width: 22px; height: 22px; }
+  .demo-num { width: 20px; height: 20px; font-size: 11px; top: -6px; right: -6px; }
+  .cards:has(> .stat) { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cards > .stat { padding: 14px !important; }
+  .cards > .stat b, .cards > .stat .big { font-size: 22px; }
+  .scroll-x .t th, .scroll-x .t td { padding: 8px 6px; font-size: 12.5px; }
+  /* ledger: one block per row, so the amount and status are not hidden off to the right */
+  .ledger-t thead { display: none; }
+  .ledger-t, .ledger-t tbody { display: block; }
+  .ledger-t tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .ledger-t td { display: block; padding: 0 !important; border: 0 !important; font-size: 13.5px; text-align: left !important; }
+  .ledger-t td:nth-child(2) { grid-column: 1; grid-row: 1; font-weight: 700; }
+  .ledger-t td:nth-child(5) { grid-column: 2; grid-row: 1; text-align: right !important; font-weight: 700; }
+  .ledger-t td:nth-child(3) { grid-column: 1; grid-row: 2; }
+  .ledger-t td:nth-child(6) { grid-column: 2; grid-row: 2; justify-self: end; }
+  .ledger-t td:nth-child(4) { grid-column: 1; grid-row: 3; }
+  .ledger-t td:nth-child(1) { grid-column: 2; grid-row: 3; justify-self: end; }
+  .ledger-t td:nth-child(7) { grid-column: 1 / -1; grid-row: 4; }
+  .ledger-t td br { display: none; }
+}
