@@ -1,0 +1,97 @@
+{
+ "source": "Solana devnet, read on 2026-12-28 through the app /api/state (program Gu1y...RGdu); donor wallets replaced by labels",
+ "campaign": {
+  "id": 3000000006,
+  "pda": "7Hr1pQmLAuQfk4BSBzcjGGHEWtJQv7nv1s5caoWWqAu4",
+  "vault": "96Br4jty7qQwK7McwQV1Jo9gTYaqnwFDvkCE2ghyQs8w",
+  "mint": "3bB2dB3uXeFDqUxXV9FkMK9vr5y54bhxEnbVojhxRLug",
+  "authority": "4kzHUqtNsLr6afNvERXTmAiDXywppuRhN9fahY9jErVz",
+  "category": 5,
+  "urgent": false,
+  "title": "Scholarships for 40 engineering students",
+  "goal": 6000,
+  "raised": 475.2,
+  "spent": 150,
+  "donationCount": 4,
+  "invoiceCount": 1,
+  "signers": [
+   "8R6gfWqrBTz7HK9R6C71UL4194Eztr8uA5secKtdv4c2",
+   "FAkjqn2iq8p8ceMqXw84FbX2UQCi5yvSe3dkoSEPVJWq",
+   "74yqKDbpi9mrpYEWxKEi9cTczzsYZCuMBZCZ78ef3Fwu"
+  ],
+  "threshold": 2,
+  "auditor": "FFJ4yWhrkjhzKfEco1ZjYDMky4bCh82KCBLwEumjcAqA",
+  "zakatRaised": 275.2,
+  "zakatSpent": 0,
+  "rules": {
+   "pda": "DEPDM47Tpd4p3zsKaMV5e7JpqB9yAg8zNJ157DJRfvWM",
+   "independent": "FAkjqn2iq8p8ceMqXw84FbX2UQCi5yvSe3dkoSEPVJWq",
+   "accepted": true,
+   "adoptedAt": 1798156631
+  }
+ },
+ "donations": [
+  {
+   "pda": "EEvCdDwFwSVDr8jRb2UB5VyKhVvbAKBoiJX6aRLKAuRa",
+   "campaign": 3000000006,
+   "donor": "donor-z0",
+   "amount": 173.2,
+   "index": 3,
+   "time": 1798392304,
+   "kind": "zakat",
+   "kindId": 1
+  },
+  {
+   "pda": "BjDCXSkukLHi6u4TH9ePJ7xbN7m8cHRJSzXLvNi1f3Ac",
+   "campaign": 3000000006,
+   "donor": "donor-z1",
+   "amount": 2,
+   "index": 2,
+   "time": 1798391964,
+   "kind": "zakat",
+   "kindId": 1
+  },
+  {
+   "pda": "GhL5Pei1VHyxPvtYiYYdZbARTaFa7K8vmQpSRrTCFnun",
+   "campaign": 3000000006,
+   "donor": "donor-z2",
+   "amount": 100,
+   "index": 1,
+   "time": 1798156638,
+   "kind": "zakat",
+   "kindId": 1
+  },
+  {
+   "pda": "2Tb3dY1BqaoYVCwddyThm7RDha1BY7cZwiEsUiThyvaf",
+   "campaign": 3000000006,
+   "donor": "donor-g3",
+   "amount": 200,
+   "index": 0,
+   "time": 1798156636,
+   "kind": "gift",
+   "kindId": 0
+  }
+ ],
+ "invoices": [
+  {
+   "pda": "5Unchj2dszzBds2LoaJcAk58kWZuGB7CKuVXonYiWLTq",
+   "campaign": 3000000006,
+   "index": 0,
+   "hash": "ee06f044f852a38a294ab64edefaeb20a365130c2480dfde85cfe804e560631f",
+   "payee": "GrrwTibBhk1oN1cphqS4z5D3syiZ1kk3JaivfWCHsLRB",
+   "amount": 150,
+   "description": "1 × Monthly student stipend @ $150",
+   "uri": "/samples/sample-invoice-scholarship-stipend.pdf",
+   "status": "paid",
+   "approvals": [
+    0,
+    1
+   ],
+   "audited": true,
+   "aiScore": 15,
+   "aiHeld": false,
+   "vetoedBy": null,
+   "time": 1798156639
+  }
+ ]
+}

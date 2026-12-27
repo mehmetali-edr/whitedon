@@ -50,14 +50,14 @@ export default function CharityInvoice({ campaigns, busy, own }: {
         <select className="input" value={c.id} onChange={(e) => setId(Number(e.target.value))}>
           {open.map((x) => <option key={x.id} value={x.id}>{campaignName(x.id)}</option>)}
         </select></label>
-      <div className="note">In the vault: {usd(fundOf(c).vault, 2)}{c.zakatRaised > 0 ? ` · zakat ${usd(fundOf(c).zakat, 2)} (only for asnaf-tagged invoices) · general ${usd(fundOf(c).general, 2)}` : ""}</div>
+      <div className="note">In the vault: {usd(fundOf(c).vault, 2)}{c.zakatRaised > 0 ? fundOf(c).known ? ` · zakat ${usd(fundOf(c).zakat!, 2)} (only for asnaf-tagged invoices) · general ${usd(fundOf(c).general!, 2)}` : " · zakat and general split not known (the zakat ledger could not be read)" : ""}</div>
       {zakatEligible(c.category) && (
         <label className="grid" style={{ gap: 6 }}><span className="note">Who it serves (asnaf), for zakat: your charity&apos;s own assessment</span>
           <select className="input" value={asnaf} onChange={(e) => setAsnaf(Number(e.target.value))}>
             <option value={0}>Not for zakat: pay it from the general gifts</option>
             {ASNAF.map((a, i) => <option key={a.key} value={i + 1}>{a.name} ({a.en})</option>)}
           </select>
-          <span className="note">{asnaf ? "The program may pay this invoice from the campaign's zakat. The tag is your assessment, shown as such; it is not a ruling." : c.zakatRaised > 0 ? `Untagged, it can only use the general gifts (${usd(fundOf(c).general, 2)} left).` : "Untagged invoices use the general gifts."}</span>
+          <span className="note">{asnaf ? "The program may pay this invoice from the campaign's zakat. The tag is your assessment, shown as such; it is not a ruling." : c.zakatRaised > 0 ? `Untagged, it can only use the general gifts (${fundOf(c).known ? usd(fundOf(c).general!, 2) : "amount not known"} left).` : "Untagged invoices use the general gifts."}</span>
         </label>
       )}
       {c.rules && !c.rules.accepted && <div className="verdict hold">The independent signer has not accepted the seat yet. You can post the invoice, but nothing can be paid before that.</div>}

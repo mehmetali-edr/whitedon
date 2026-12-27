@@ -19,7 +19,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ ref: string }> 
     if (t.parts.some((p) => quiet[p.receipt]) && sessionAddress(req) !== t.donor) {
       t.donor = "";
       for (const p of t.parts) if (quiet[p.receipt]) {
-        Object.assign(p, { amount: 0, share: 0, quiet: true });
+        Object.assign(p, { amount: 0, used: null, left: null, quiet: true });
         p.steps = p.steps.map((s) => (s.kind === "donation" ? { ...s, title: "A gift, given quietly", detail: "The giver asked WhiteDon not to show their wallet or the amount. The Solana record stays public.", who: undefined } : s));
       }
     }

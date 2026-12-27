@@ -175,7 +175,10 @@ async function fetchState(): Promise<ChainState> {
   ]);
   // v8 (zakat tags and recipient receipts): absent on programs before v8
   const v8 = (name: string) => (p.account[name] ? p.account[name].all().catch(() => []) : Promise.resolve([]));
-  const [tags, recs, ledgers, apps] = await Promise.all([v8("asnafTag"), v8("receipt"), v8("zakatLedger"), v8("approval")]);
+  const [tags, recs, ledgers0, apps] = await Promise.all([v8("asnafTag"), v8("receipt"), p.account.zakatLedger ? p.account.zakatLedger.all().catch(() => null) : Promise.resolve([]), v8("approval")]);
+  // a failed ledger read is "unknown", never "nothing spent from zakat" (lib/fundAccounting)
+  const ledgersRead = ledgers0 !== null;
+  const ledgers = ledgers0 ?? [];
   const zakatSpentBy = new Map<string, number>(ledgers.map(({ account: l }: any) => [l.campaign.toBase58(), fromUnits(l.zakatSpent)]));
   const approvedBy = new Map<string, { signer: string; at: number }[]>();
   for (const { account: a } of apps as any[]) approvedBy.set(a.invoice.toBase58(), [...(approvedBy.get(a.invoice.toBase58()) ?? []), { signer: a.signer.toBase58(), at: n0(a.at) }]);
@@ -236,6 +239,7 @@ async function fetchState(): Promise<ChainState> {
       auditor: a.auditor.toBase58(),
       zakatRaised: a.zakatRaised ? fromUnits(a.zakatRaised) : 0,
       ...(zakatSpentBy.has(publicKey.toBase58()) ? { zakatSpent: zakatSpentBy.get(publicKey.toBase58()) } : {}),
+      zakatLedger: zakatSpentBy.has(publicKey.toBase58()) ? "found" as const : ledgersRead ? "none" as const : "unknown" as const,
       ...(extBy.has(publicKey.toBase58()) ? { ext: extBy.get(publicKey.toBase58()) } : {}),
       ...(rulesBy.has(publicKey.toBase58()) ? { rules: rulesBy.get(publicKey.toBase58()) } : {}),
     };

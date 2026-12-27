@@ -30,7 +30,7 @@ export default function PublicImpact() {
       </div>
       <div className="kpis">
         <div><span className="note">Given</span><b>{usd(t.raised)}</b><span className="note">test dollars, {t.donations.length} receipt accounts</span></div>
-        <div><span className="note">Zakat</span><b>{usd(t.zakat)}</b><span className="note">kept apart, eligible causes only</span></div>
+        <div><span className="note">Zakat</span><b>{usd(t.zakat)}</b><span className="note">kept apart, eligible causes only · {t.zakatSpent === null ? "zakat spent: not known (a zakat ledger could not be read)" : `${usd(t.zakatSpent)} spent from zakat (zakat ledgers)`}</span></div>
         <div><span className="note">Paid to test suppliers</span><b style={{ color: "var(--ok)" }}>{usd(t.paidUsd)}</b><span className="note">{paid.length} invoices, all signed</span></div>
         <div><span className="note">Stopped by veto</span><b style={{ color: "var(--bad)" }}>{usd(t.vetoedUsd)}</b><span className="note">{t.vetoed.length} {t.vetoed.length === 1 ? "invoice" : "invoices"}; money stayed in the vault</span></div>
         <div><span className="note">Held right now</span><b>{t.heldNow}</b><span className="note">{t.flagged} flagged by the AI Auditor so far</span></div>

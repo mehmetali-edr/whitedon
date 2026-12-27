@@ -47,7 +47,7 @@ export default function CampaignRules({ campaigns }: { campaigns: CampaignView[]
       {!c ? (
         <div className="note">Connect the wallet that runs a campaign (its on-chain authority) to change its rules. In the <a className="x" href="/sandbox">role sandbox</a>, pick the charity role.</div>
       ) : ended(c) ? (
-        <div className="verdict hold">{campaignName(c.id)} has {c.ext?.closed ? "been closed" : "passed its deadline"}. Nothing more is paid out and no new gifts are taken. Left in the vault: {usd(fundOf(c).vault, 2)} ({usd(fundOf(c).refunded, 2)} returned so far).{fundOf(c).zakatHeld > 0 ? ` Of it, ${usd(fundOf(c).zakatHeld, 2)} is unused zakat: it is not refunded by formula and waits for the charity's decision with qualified advice (pending review).` : " General gifts go back to donors pro rata."}</div>
+        <div className="verdict hold">{campaignName(c.id)} has {c.ext?.closed ? "been closed" : "passed its deadline"}. Nothing more is paid out and no new gifts are taken. Left in the vault: {usd(fundOf(c).vault, 2)} ({usd(fundOf(c).refunded, 2)} returned so far).{fundOf(c).zakatHeld === null ? " The zakat ledger could not be read, so how much of it is unused zakat is not known yet." : fundOf(c).zakatHeld! > 0 ? ` Of it, ${usd(fundOf(c).zakatHeld!, 2)} is unused zakat. Unused zakat is held for review: it is not refunded by formula and waits for the charity's decision with qualified advice.` : " General gifts go back to donors pro rata."}</div>
       ) : (
         <>
           {mine.length > 1 && (

@@ -3,6 +3,8 @@ import { AnchorProvider, Program, BN } from "@anchor-lang/core";
 import { Connection, PublicKey } from "@solana/web3.js";
 import idl from "./idl/whitedon.json";
 import cfg from "./chain-config.json";
+import { fundTotals } from "./fundAccounting";
+import { refundStatus } from "./refundEligibility";
 
 /**
  * The program this app talks to. One source: chain-config.json (the same id as declare_id!, Anchor.toml
@@ -105,6 +107,9 @@ export type CampaignView = {
   zakatRaised: number;
   /** v8: zakat already paid to asnaf-tagged invoices (the campaign's zakat ledger) */
   zakatSpent?: number;
+  /** whether the zakat ledger account was read: "found", "none" (no account: nothing paid from zakat),
+   *  "unknown" (the read failed). Absent on older state = unknown when the campaign holds zakat. */
+  zakatLedger?: "found" | "none" | "unknown";
   /** v5 settings (close, deadline, auditor timeout, fast path); absent for campaigns without them. */
   ext?: CampaignExtView;
   /** v6 new rules: a desk-verified independent signer must approve every payout, only verified
@@ -152,17 +157,13 @@ export const zakatAccounts = (campaign: PublicKey, invoice: PublicKey) => [
 ];
 /**
  * What is in the vault now (raised - paid out - refunded), split into the zakat and the general
- * gifts the v8/v9 program keeps apart. After a close, general gifts go back by formula; unused zakat
- * is held for review (no rule decides it automatically).
+ * gifts the v8/v9 program keeps apart (lib/fundAccounting has the rules). After a close, general
+ * gifts go back by formula; unused zakat is held for review (no rule decides it automatically).
+ * zakat, general and zakatHeld are null when the zakat ledger could not be read.
  */
-export function fundOf(c: Pick<CampaignView, "raised" | "spent" | "zakatRaised" | "zakatSpent" | "ext">) {
-  const cents = (x: number) => Math.round(x * 100);
-  const refunded = cents(c.ext?.refunded ?? 0);
-  const vault = Math.max(0, cents(c.raised) - cents(c.spent) - refunded);
-  const zakatLeft = Math.max(0, cents(c.zakatRaised) - cents(c.zakatSpent ?? 0));
-  const ended = !!c.ext?.closed || (!!c.ext?.deadline && c.ext.deadline * 1000 <= Date.now());
-  const zakat = Math.min(vault, zakatLeft);
-  return { vault: vault / 100, zakat: zakat / 100, general: (vault - zakat) / 100, refunded: refunded / 100, zakatHeld: ended && zakat > 0 ? zakat / 100 : 0 };
+export function fundOf(c: Pick<CampaignView, "id" | "raised" | "spent" | "zakatRaised" | "zakatSpent" | "zakatLedger" | "ext">) {
+  const t = fundTotals(c);
+  return { vault: t.vault, zakat: t.zakat.left, general: t.general.left, refunded: t.refunded, zakatHeld: t.zakatHeld, known: t.ledger === "known", mismatch: t.mismatch };
 }
 
 /** v9: when each signer seat changed hands, and who approved an invoice (one record per signer). */
@@ -223,12 +224,9 @@ export const auditTimeout = (c: CampaignView) => c.ext?.auditTimeout ?? DEFAULT_
 /** Pending, unaudited, and past the campaign's auditor timeout: payable with every signer. */
 export const timedOut = (c: CampaignView, inv: InvoiceView, now = Date.now() / 1000) =>
   inv.status === "pending" && !inv.audited && now >= inv.time + auditTimeout(c);
-/** What a donor's receipt gets back once the campaign ended (mirrors claim_refund). */
-export function refundShare(c: CampaignView, d: DonationView, vaultNow: number) {
-  const e = c.ext;
-  if (!e) return 0;
-  const share = !e.snapshot ? (c.raised ? (d.amount * vaultNow) / c.raised : d.amount) : d.index >= e.refundCutoff || !e.refundBase ? d.amount : (d.amount * e.refundPool) / e.refundBase;
-  return Math.floor(Math.min(share, vaultNow) * 1e6) / 1e6;
+/** What a donor's receipt can take back now, by the program's claim_refund rule (lib/refundEligibility). */
+export function refundShare(c: CampaignView, d: DonationView) {
+  return refundStatus(c, d).amount ?? 0;
 }
 export function extPda(campaign: PublicKey) {
   return PublicKey.findProgramAddressSync([Buffer.from("ext"), campaign.toBuffer()], PROGRAM_ID)[0];

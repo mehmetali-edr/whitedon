@@ -4,7 +4,8 @@
 // plus the anchored evidence records (photos, invoice files) from lib/evidence.
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
-import { CHAIN, cleanName, fundOf, requiredApprovals, short, type DonationView } from "./chain";
+import { CHAIN, cleanName, requiredApprovals, short, type DonationView } from "./chain";
+import { fundTotals, giftUses } from "./fundAccounting";
 import { seatLabel } from "./ownCampaign";
 import { campaignName, metaById, SIGNER_ROLES } from "./catalog";
 import { deliveryPhoto, invoiceFile } from "./samples";
@@ -32,7 +33,7 @@ export type Step = {
 export type Track = {
   ref: string;
   donor: string;
-  parts: { campaign: number; title: string; slug: string; vault: string; amount: number; kind: string; share: number; receipt: string; steps: Step[]; quiet?: boolean }[];
+  parts: { campaign: number; title: string; slug: string; vault: string; amount: number; kind: string; fund: "zakat" | "general"; used: number | null; left: number | null; estimateNote?: string; receipt: string; steps: Step[]; quiet?: boolean }[];
 };
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -92,18 +93,23 @@ export async function track(ref: string): Promise<Track | null> {
     const meta = metaById(d.campaign);
     if (!c) continue;
     const kind = KIND_LABEL[d.kindId]?.en ?? "Gift";
+    const f = fundTotals(c, state.donations);
+    const use = giftUses({ campaigns: [c], donations: state.donations.filter((x) => x.campaign === c.id), invoices: state.invoices.filter((i) => i.campaign === c.id) }).find((u) => u.d.pda === d.pda);
+    const isZakat = d.kindId === 1 && c.zakatRaised > 0;
+    const money = (n: number | null) => (n === null ? "not known (the zakat ledger could not be read)" : usd(n));
     const steps: Step[] = [
       { kind: "donation", title: `${kind} of ${usd(d.amount)} donated`, detail: d.kindId === 1 && meta && asnafOf(meta).length ? `Zakat, with the niyyah recorded on chain. Asnaf: ${asnafLong(asnafOf(meta))}. ${ELIGIBILITY_NOTE}` : undefined, who: d.donor, tx: sig, addr: sig ? undefined : d.pda, at: d.time, tone: "ok" },
       {
         kind: "vault",
         title: "Held in the campaign vault on Solana",
-        detail: `Vault now holds ${usd(fundOf(c).vault)} of ${usd(c.raised)} given${fundOf(c).refunded ? ` (${usd(fundOf(c).refunded)} refunded)` : ""}; ${usd(c.spent)} paid to suppliers. Only the program can move it, and only after the signers approve an audited invoice.`,
+        detail: `Vault now holds ${usd(f.vault)} of ${usd(c.raised)} given${f.refunded ? ` (${usd(f.refunded)} refunded)` : ""}; ${usd(c.spent)} paid to suppliers.${c.zakatRaised > 0 ? ` Kept apart by the program: zakat ${usd(f.zakat.raised)} given, ${money(f.zakat.spent)} spent (the zakat ledger); other gifts ${usd(f.general.raised)} given, ${money(f.general.spent)} spent.` : ""} Only the program can move it, and only after the signers approve an audited invoice.`,
         addr: c.vault,
         at: d.time,
       },
     ];
-    // Money in a vault is pooled: every invoice from the gift onwards is paid partly with it.
-    const invs = state.invoices.filter((i) => i.campaign === c.id && i.time >= d.time - 60).sort((a, b) => a.time - b.time);
+    // Money in a vault is pooled within its fund: invoices from the gift onwards may be paid partly with it.
+    // Zakat only pays invoices tagged for zakat recipients, so a zakat gift's trail shows only those.
+    const invs = state.invoices.filter((i) => i.campaign === c.id && i.time >= d.time - 60 && (!isZakat || !!i.asnaf)).sort((a, b) => a.time - b.time);
     const SHOW = 8;
     if (invs.length > SHOW)
       steps.push({ kind: "invoice", title: `${invs.length - SHOW} earlier invoices of this campaign`, detail: `${invs.slice(0, -SHOW).filter((i) => i.status === "paid").length} paid, ${invs.slice(0, -SHOW).filter((i) => i.status === "vetoed").length} vetoed. All are on the open ledger.`, addr: c.pda });
@@ -189,7 +195,10 @@ export async function track(ref: string): Promise<Track | null> {
       vault: c.vault,
       amount: d.amount,
       kind,
-      share: c.raised > 0 ? d.amount / c.raised : 0,
+      fund: use?.fund ?? (d.kindId === 1 ? "zakat" : "general"),
+      used: use?.used ?? null,
+      left: use?.left ?? null,
+      ...(use?.reason ? { estimateNote: use.reason } : {}),
       receipt: d.pda,
       steps,
     });

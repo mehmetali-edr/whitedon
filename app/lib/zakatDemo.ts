@@ -8,7 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { BN } from "@anchor-lang/core";
 import { Keypair, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { CHAIN, MINT, PROGRAM_ID, approveAccounts, deliveryAccounts, deliveryPda, asnafTagPda, campaignPda, configPda, fromUnits, independentPda, invoicePda, receiptPda, ruleAccounts, rulesPda, supplierPda, toUnits, vaultPda, vknFrom, witnessPda, zakatLedgerPda } from "./chain";
+import { CHAIN, MINT, PROGRAM_ID, approveAccounts, fundOf, deliveryAccounts, deliveryPda, asnafTagPda, campaignPda, configPda, fromUnits, independentPda, invoicePda, receiptPda, ruleAccounts, rulesPda, supplierPda, toUnits, vaultPda, vknFrom, witnessPda, zakatLedgerPda } from "./chain";
 import { buildDonateTx, KIND } from "./donateTx";
 import { sampleInvoicePdf } from "./sampleInvoice";
 import { auditInvoice } from "./auditor";
@@ -219,7 +219,7 @@ export async function receiptView(id: string) {
   const tents = s.invoices.find((i) => i.pda === r.tents);
   return {
     zakat: r.zakat ?? 0,
-    vault: c ? c.raised - c.spent : 0,
+    vault: c ? fundOf(c).vault : 0,
     zakatSpent: c?.zakatSpent ?? 0,
     food: food && { pda: food.pda, description: food.description, amount: food.amount, status: food.status, asnaf: food.asnaf, approvedBy: food.approvedBy?.length ?? 0, receipts: (food.receipts ?? []).filter((x) => x.confirmed && x.byCode).length },
     tents: tents && { description: tents.description, amount: tents.amount, status: tents.status, held: tents.aiHeld },

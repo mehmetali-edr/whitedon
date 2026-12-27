@@ -2,7 +2,8 @@
 // Invoice values (a tagged invoice may be paid partly from other gifts once the zakat runs out):
 // allocated (asnaf-tagged invoices) vs paid vs confirmed delivered vs short vs disputed, by campaign
 // and by asnaf. Recipient identities never appear: receipts are counted, not listed by wallet.
-import { fundOf, type CampaignView, type ChainState, type InvoiceView } from "./chain";
+import { type CampaignView, type ChainState, type InvoiceView } from "./chain";
+import { fundTotals } from "./fundAccounting";
 import { ASNAF, zakatEligible } from "./zakat";
 import { payoutState, PAYOUT_LABEL } from "./invoiceState";
 
@@ -50,18 +51,20 @@ export function campaignReport(c: CampaignView, invoices: InvoiceView[], reviews
     b.disputes += open.filter((d) => d.invoice === i.pda).length;
     byAsnaf.set(i.asnaf!, b);
   }
-  const f = fundOf(c);
+  // the verified zakat figures, from the zakat ledger (lib/fundAccounting); null = the ledger could not be read
+  const f = fundTotals(c);
   const review = reviews.filter((r) => r.campaign === c.id).sort((a, b) => b.at - a.at)[0] ?? null;
   return {
     campaign: c.id,
     eligible: zakatEligible(c.category),
     collected: c.zakatRaised,
-    distributed: c.zakatSpent ?? 0,
+    distributed: f.zakat.spent,
     pending,
     /** zakat left in a closed campaign: not refunded by formula, waiting for a human decision */
     held: f.zakatHeld,
-    refunded: 0,
-    left: f.zakat,
+    refunded: f.zakat.refunded,
+    left: f.zakat.left,
+    ledger: f.ledger,
     asnaf: [...byAsnaf.entries()].sort((a, b) => a[0] - b[0]).map(([k, v]) => ({ asnaf: k, name: ASNAF[k - 1]?.name ?? "?", ...v })),
     review,
     expertMissing: !review?.expert,
@@ -76,7 +79,9 @@ export function workList(cs: CampaignView[], invoices: InvoiceView[], reviews: R
   for (const c of cs.filter((x) => zakatEligible(x.category))) {
     if (!reviews.some((r) => r.campaign === c.id)) out.push({ campaign: c.id, what: "Eligibility review", detail: "No eligibility review recorded for this campaign." });
     else if (!reviews.filter((r) => r.campaign === c.id).some((r) => r.expert)) out.push({ campaign: c.id, what: "Expert review", detail: "The review names no scholar or board; it is shown as missing." });
-    if (fundOf(c).zakatHeld > 0) out.push({ campaign: c.id, what: "Unused zakat", detail: "The campaign is closed with zakat left; it is held until a person decides what happens to it." });
+    const held = fundTotals(c).zakatHeld;
+    if (held === null) out.push({ campaign: c.id, what: "Zakat ledger", detail: "The campaign's zakat ledger could not be read: its zakat figures are unknown until it can." });
+    else if (held > 0) out.push({ campaign: c.id, what: "Unused zakat", detail: "The campaign is closed with zakat left; it is held until a person decides what happens to it." });
     for (const i of invoices.filter((x) => x.campaign === c.id && live(x))) {
       const p = payoutState(c, i);
       if (i.status === "pending" && c.zakatRaised > 0 && !i.asnaf && !i.approvals.length) out.push({ campaign: c.id, invoice: i.pda, what: "Asnaf tag", detail: "Untagged: it can only use the general gifts. Tag it before any signer approves if it serves zakat recipients." });

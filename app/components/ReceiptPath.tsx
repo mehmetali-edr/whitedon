@@ -50,7 +50,7 @@ function PoolLine({ c, paid }: { c: CampaignView; paid: number }) {
   return (
     <p className="rp-pool">
       <b>Why don&apos;t the two amounts match?</b> Gifts are pooled in the campaign&apos;s vault: {usd(c.raised)} from {c.donationCount} test {c.donationCount === 1 ? "gift" : "gifts"}. The {usd(paid)} invoice
-      was paid from that pool. After all payouts{fundOf(c).refunded ? " and refunds" : ""} so far, {usd(fundOf(c).vault)} stays in the vault{c.zakatRaised ? `, of which ${usd(fundOf(c).zakat)} is zakat` : ""}.
+      was paid from that pool. After all payouts{fundOf(c).refunded ? " and refunds" : ""} so far, {usd(fundOf(c).vault)} stays in the vault{c.zakatRaised ? (fundOf(c).known ? `, of which ${usd(fundOf(c).zakat!)} is zakat` : " (how much of it is zakat is not known: the zakat ledger could not be read)") : ""}.
     </p>
   );
 }

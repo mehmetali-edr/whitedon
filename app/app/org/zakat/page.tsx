@@ -33,7 +33,9 @@ export default function ZakatPanel() {
   const invoices = state?.invoices ?? [];
   const reports = shown.map((c) => ({ c, r: campaignReport(c, invoices, book.reviews, book.disputes) }));
   const work = workList(shown, invoices, book.reviews, book.disputes);
-  const sum = (k: "collected" | "distributed" | "pending" | "held") => reports.reduce((s, x) => s + x.r[k], 0);
+  // in cents; null when any campaign's zakat ledger could not be read (never shown as 0)
+  const sum = (k: "collected" | "distributed" | "pending" | "held") => reports.some((x) => x.r[k] === null) ? null : reports.reduce((s, x) => s + Math.round((x.r[k] ?? 0) * 100), 0) / 100;
+  const money = (n: number | null) => (n === null ? "not known" : usd(n, 2));
 
   const csv = () => {
     const text = zakatCsv({ campaigns: state!.campaigns, invoices }, shown.map((c) => c.id), campaignName);
@@ -72,10 +74,10 @@ export default function ZakatPanel() {
           </div>
 
           <div className="kpis" style={{ marginBottom: 16 }}>
-            <div className="stat"><b>{usd(sum("collected"), 2)}</b><span>zakat collected</span></div>
-            <div className="stat"><b>{usd(sum("distributed"), 2)}</b><span>paid to suppliers</span></div>
-            <div className="stat"><b>{usd(sum("pending"), 2)}</b><span>on invoices waiting</span></div>
-            <div className="stat"><b>{usd(sum("held"), 2)}</b><span>held for a human decision (closed campaigns)</span></div>
+            <div className="stat"><b>{money(sum("collected"))}</b><span>zakat collected</span></div>
+            <div className="stat"><b>{money(sum("distributed"))}</b><span>paid to suppliers</span></div>
+            <div className="stat"><b>{money(sum("pending"))}</b><span>on invoices waiting</span></div>
+            <div className="stat"><b>{money(sum("held"))}</b><span>held for a human decision (closed campaigns)</span></div>
             <div className="stat"><b>{usd(0, 2)}</b><span>refunded (zakat is not refunded by formula)</span></div>
           </div>
 
@@ -93,7 +95,7 @@ export default function ZakatPanel() {
             <div className="card pad grid" key={c.id} style={{ gap: 10, marginBottom: 16 }}>
               <div className="row between wrap">
                 <h2 style={{ fontSize: 19 }}>{campaignName(c.id)}</h2>
-                <span className="note">collected {usd(r.collected, 2)} · paid {usd(r.distributed, 2)} · waiting {usd(r.pending, 2)} · left {usd(r.left, 2)}{r.held ? ` · held ${usd(r.held, 2)}` : ""}</span>
+                <span className="note">collected {usd(r.collected, 2)} · paid {money(r.distributed)} · waiting {usd(r.pending, 2)} · left {money(r.left)}{r.held === null ? " · held: not known" : r.held ? ` · held ${usd(r.held, 2)}` : ""}{r.ledger === "unknown" ? " · zakat ledger could not be read" : ""}</span>
               </div>
               <table className="org-table">
                 <thead><tr><th>Asnaf</th><th>Tagged invoices</th><th>Paid invoices</th><th>Confirmed by recipients</th><th>Short delivery</th><th>Open disputes</th></tr></thead>
@@ -104,7 +106,7 @@ export default function ZakatPanel() {
                   ))}
                 </tbody>
               </table>
-              {r.asnaf.length > 0 && <div className="note">Confirmed counts only the recipients who used a one-time code from a registered witness (shown as confirmed/units); a wallet&apos;s own “I received it” is not counted. Invoice values. A tagged invoice spends zakat first and, once the zakat runs out, the rest of it comes from the campaign&apos;s other gifts; the chain keeps the campaign&apos;s zakat total ({usd(r.distributed, 2)} paid from zakat), not the zakat part of each invoice.</div>}
+              {r.asnaf.length > 0 && <div className="note">Confirmed counts only the recipients who used a one-time code from a registered witness (shown as confirmed/units); a wallet&apos;s own “I received it” is not counted. Invoice values. A tagged invoice spends zakat first and, once the zakat runs out, the rest of it comes from the campaign&apos;s other gifts; the chain keeps the campaign&apos;s zakat total ({money(r.distributed)} paid from zakat), not the zakat part of each invoice.</div>}
               <div className="note">
                 <b>Eligibility review:</b>{" "}
                 {r.review ? <>by {r.review.reviewer} on {day(r.review.at)} · serves {r.review.asnaf.map((k) => ASNAF[k - 1]?.name).join(", ")} · {r.review.method} · policy: {r.review.policy}{r.review.expert ? <> · expert: {r.review.expert.name}{r.review.expert.role ? ` (${r.review.expert.role})` : ""}, {day(r.review.expert.at)}</> : null}</> : "none recorded."}{" "}

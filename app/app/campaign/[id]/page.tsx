@@ -5,7 +5,7 @@ import { zakatEligible } from "@/lib/zakat";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CATEGORIES, SIGNER_ROLES, archived, metaBySlug } from "@/lib/catalog";
-import { USDC_FAUCET, ended, isUsdc, requiredApprovals, short, tokenName, usd } from "@/lib/chain";
+import { USDC_FAUCET, ended, fundOf, isUsdc, requiredApprovals, short, tokenName, usd } from "@/lib/chain";
 import { confirmTx } from "@/lib/chain";
 import { EventCard, useDisasters } from "@/components/DisasterAlerts";
 import { InvoiceProof } from "@/components/Fingerprint";
@@ -74,7 +74,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
             <div className="row wrap" style={{ gap: 28 }}>
               <div className="stat"><b>{usd(view.raised)}</b><span>test dollars raised</span></div>
               <div className="stat"><b>{usd(view.spent)}</b><span>paid to suppliers</span></div>
-              <div className="stat"><b>{usd(view.raised - view.spent)}</b><span>in the vault</span></div>
+              <div className="stat"><b>{usd(c ? fundOf(c).vault : 0)}</b><span>in the vault{c && fundOf(c).refunded ? ` (${usd(fundOf(c).refunded)} refunded)` : ""}</span></div>
               <div className="stat"><b>{donations.length}</b><span>donations</span></div>
             </div>
             {c?.ext && (
