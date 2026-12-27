@@ -59,6 +59,31 @@ export async function buildInvoice(me: string, b: { campaign: number; qty: unkno
   return { invoice: invoice.toBase58(), description: l.description, total: l.total, asnaf, transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") };
 }
 
+/** Tags an invoice that is ALREADY on Solana with an asnaf class, so the program may pay it from the
+ *  zakat. Only while it is pending, only once (the tag account cannot be made twice), only by the
+ *  wallet that runs the campaign; the zakat ledger is opened in the same transaction if needed. */
+export async function buildTag(me: string, b: { invoice: string; asnaf: number }) {
+  const state = await getState(0);
+  const inv = state.invoices.find((i) => i.pda === b.invoice);
+  if (!inv) throw new Error("Unknown invoice.");
+  const { c } = await campaignOf(me, inv.campaign);
+  if (!zakatEligible(c.category)) throw new Error("Only zakat campaigns (disaster relief, scholarships) take an asnaf class.");
+  if (inv.status !== "pending") throw new Error("Only an invoice that is still waiting can be tagged; this one is " + inv.status + ".");
+  if (inv.asnaf) throw new Error("This invoice already has an asnaf tag; a tag cannot be changed.");
+  const asnaf = Math.round(Number(b.asnaf));
+  if (!(asnaf >= 1 && asnaf <= 8)) throw new Error("Choose an asnaf class, 1 to 8.");
+  const authority = new PublicKey(me), camp = new PublicKey(c.pda), invoice = new PublicKey(inv.pda);
+  const p = programAs(Keypair.generate()); // only encodes the instructions; this key signs nothing
+  const tx = new Transaction();
+  if (!(await conn.getAccountInfo(zakatLedgerPda(camp)))) tx.add(await p.methods.initZakatLedger().accounts({ payer: authority, campaign: camp, ledger: zakatLedgerPda(camp) }).instruction());
+  tx.add(await p.methods.tagAsnaf(asnaf).accounts({ authority, campaign: camp, invoice, tag: asnafTagPda(invoice) }).instruction());
+  tx.feePayer = authority;
+  tx.recentBlockhash = (await conn.getLatestBlockhash("confirmed")).blockhash;
+  const sim = await conn.simulateTransaction(new VersionedTransaction(tx.compileMessage()), { sigVerify: false, replaceRecentBlockhash: true });
+  if (sim.value.err) throw new Error(programError(new Error((sim.value.logs ?? []).join("\n").match(/Error Message: ([^\n]+)/)?.[1] ?? "Solana would refuse this tag. Try again in a moment.")));
+  return { invoice: inv.pda, asnaf, transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") };
+}
+
 export async function recordInvoice(me: string, pda: string, file: { name: string; mime: string; bytes: Buffer }, words: { invoiceNo?: string; date?: string; ettn?: string }) {
   const inv0 = (await getState(0)).invoices.find((i) => i.pda === pda);
   if (!inv0) throw new Error("The invoice is not on Solana yet. Wait a few seconds and try again.");

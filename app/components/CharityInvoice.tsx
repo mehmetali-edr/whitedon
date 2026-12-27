@@ -7,7 +7,7 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { cleanName, ended, fundOf, short, usd, type CampaignView } from "@/lib/chain";
 import { sha256File } from "@/lib/memo";
 import { MAX_INVOICE_FILE, INVOICE_MIME, invoiceLine, isTestCampaign, payableSuppliers } from "@/lib/ownCampaign";
-import { postInvoice } from "@/lib/ownInvoice";
+import { postInvoice, tagInvoice } from "@/lib/ownInvoice";
 import { useChain } from "@/lib/useChain";
 import { campaignName } from "./Bits";
 import { ASNAF, zakatEligible } from "@/lib/zakat";
@@ -30,6 +30,7 @@ export default function CharityInvoice({ campaigns, busy, own }: {
   const [phase, setPhase] = useState("");
   const [round, setRound] = useState(0); // a fresh file box after each posted invoice
   const [asnaf, setAsnaf] = useState(0);
+  const [tags, setTags] = useState<Record<string, number>>({});
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const open = campaigns.filter((c) => !ended(c));
   const c = open.find((x) => x.id === id) ?? open[open.length - 1];
@@ -105,6 +106,30 @@ export default function CharityInvoice({ campaigns, busy, own }: {
         }
       })}>{busy === "own-invoice" ? phase || "Working…" : "Post the invoice (sign)"}</button>
       {todo && busy === null && <div className="note">{todo}</div>}
+      {(() => {
+        // invoices already on Solana, still waiting, in this zakat campaign, with no asnaf tag yet
+        const untagged = zakatEligible(c.category) ? (state?.invoices ?? []).filter((i) => i.campaign === c.id && i.status === "pending" && !i.asnaf && !i.withdrawn) : [];
+        if (!untagged.length) return null;
+        return (
+          <div className="grid" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+            <b style={{ fontSize: 15 }}>Tag an invoice already on Solana</b>
+            <div className="note">Only a tagged invoice may be paid from the zakat. A tag is your charity&apos;s own assessment, it can be added only while the invoice waits, and it cannot be changed afterwards.</div>
+            {untagged.map((i) => (
+              <div key={i.pda} className="row wrap" style={{ gap: 8 }}>
+                <span className="note" style={{ flex: "1 1 200px" }}>{i.description} · {usd(i.amount, 2)} · <span className="mono">{short(i.pda)}</span></span>
+                <select className="input" style={{ maxWidth: 220 }} value={tags[i.pda] ?? 0} onChange={(e) => setTags({ ...tags, [i.pda]: Number(e.target.value) })} aria-label="Asnaf for this invoice">
+                  <option value={0}>Choose the asnaf</option>
+                  {ASNAF.map((a, k) => <option key={a.key} value={k + 1}>{a.name} ({a.en})</option>)}
+                </select>
+                <button className="btn sm" disabled={busy !== null || !tags[i.pda]} onClick={() => own("tag-" + i.pda, async () => {
+                  const sig = await tagInvoice(connection, wallet, c.authority, i.pda, tags[i.pda]);
+                  return { text: `Tagged ${ASNAF[tags[i.pda] - 1]?.name} from your wallet. The program may now pay it from the zakat.`, sig };
+                })}>{busy === "tag-" + i.pda ? "Waiting for your wallet…" : "Tag it (sign)"}</button>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
       <div className="note">Then your signers decide in their own wallets, and the program pays the supplier. The AI Auditor reads the file (with Google Gemini when it is switched on), and WhiteDon does not store it, so keep your copy. Purchase orders are not available for your own campaigns yet.</div>
     </aside>
   );

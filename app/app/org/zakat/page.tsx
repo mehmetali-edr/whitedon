@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import { campaignName } from "@/components/Bits";
 import { short, usd } from "@/lib/chain";
 import { useChain } from "@/lib/useChain";
+import { archived } from "@/lib/catalog";
+import { isTestCampaign } from "@/lib/ownCampaign";
 import { useSession } from "@/lib/useSession";
 import { ASNAF, zakatEligible } from "@/lib/zakat";
 import { METHODS, campaignReport, workList, zakatCsv, type Dispute, type Method, type Review } from "@/lib/zakatReport";
@@ -23,7 +25,10 @@ export default function ZakatPanel() {
   useEffect(() => { load(); }, []);
   const all = useMemo(() => (state?.campaigns ?? []).filter((c) => zakatEligible(c.category) && (c.zakatRaised > 0 || roles.charity.includes(c.id))), [state, roles]);
   const runs = all.filter((c) => roles.charity.includes(c.id));
-  const shown = mineOnly && runs.length ? runs : all;
+  // signed out (or running none): old archive campaigns and throwaway test campaigns stay out of the public view
+  const pub = all.filter((c) => !archived(c.id) && !isTestCampaign(c, state?.registry));
+  const shown = mineOnly && runs.length ? runs : runs.length ? all : pub;
+  const hidden = runs.length ? 0 : all.length - pub.length;
   const invoices = state?.invoices ?? [];
   const reports = shown.map((c) => ({ c, r: campaignReport(c, invoices, book.reviews, book.disputes) }));
   const work = workList(shown, invoices, book.reviews, book.disputes);
@@ -57,7 +62,7 @@ export default function ZakatPanel() {
               {runs.length > 0 && (
                 <label className="row note" style={{ gap: 6 }}><input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} /> Only the campaigns my wallet runs ({runs.length})</label>
               )}
-              {!runs.length && <span className="note">Read only. Sign in with a charity&apos;s wallet on <Link className="x" href="/org">For charities</Link> to add reviews.</span>}
+              {!runs.length && <span className="note">Read only. Sign in with a charity&apos;s wallet on <Link className="x" href="/org">For charities</Link> to add reviews.{hidden ? ` Archive and test campaigns (${hidden}) are left out here.` : ""}</span>}
             </div>
             <div className="row" style={{ gap: 8 }}>
               <button className="btn ghost sm" onClick={csv} disabled={!shown.length}>Download CSV</button>

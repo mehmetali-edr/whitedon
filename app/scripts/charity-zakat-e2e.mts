@@ -122,6 +122,23 @@ try {
   ok(po.ok && (await inv(i2.pda)).status === "paid", "after the audit, “Complete the payout” paid it " + (po.error ?? po.sig ?? ""));
   ok((await p.account.zakatLedger.fetch(zakatLedgerPda(camp))).zakatSpent.toNumber() === 144e6, "zakat spent $144 of $200");
 
+  // ---- an invoice posted WITHOUT a tag, tagged afterwards from the charity's wallet (the zakat ledger already exists)
+  const f3 = pdf("Z3-" + id, 1, 18);
+  const i3 = await post(f3, { qty: 1 }, "Z3-" + id);
+  ok(!(await conn.getAccountInfo(asnafTagPda(new PublicKey(i3.pda)))), "posted untagged");
+  ok((await call(P, { action: "tag", invoice: i3.pda, asnaf: 4 })).status === 401, "tagging needs the charity's sign-in");
+  const tg = await call(P, { action: "tag", invoice: i3.pda, asnaf: 4 }, me.cookie);
+  ok(!!tg.transaction, "tag transaction built " + (tg.error ?? ""));
+  const ttx = b64(tg.transaction);
+  ok(ttx.signatures.length === 1 && ttx.signatures[0].publicKey.equals(org.publicKey), "only the charity's signature is asked for");
+  await own(ttx, org);
+  ok((await p.account.asnafTag.fetch(asnafTagPda(new PublicKey(i3.pda)))).asnaf === 4, "the invoice already on Solana is now tagged (Muallafat)");
+  await new Promise((r) => setTimeout(r, 2500));
+  const again = await call(P, { action: "tag", invoice: i3.pda, asnaf: 1 }, me.cookie);
+  ok(again.status === 400, "a second tag is refused: " + again.error);
+  const paidTag = await call(P, { action: "tag", invoice: i1.pda, asnaf: 2 }, me.cookie);
+  ok(paidTag.status === 400, "a paid invoice cannot be tagged: " + paidTag.error);
+
   // ---- delivery by the witness (partial), and the recipient's one-time code
   x = await inv(i1.pda);
   await own(new Transaction().add(await confirmDeliveryIx(conn, wit.publicKey, x, new Uint8Array(createHash("sha256").update(randomBytes(64)).digest()), 4, "partial", A(ind))), wit);

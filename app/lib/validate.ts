@@ -19,6 +19,7 @@ export const SCHEMAS = {
   }),
   sign: o({ invoice: addr, signer: addr, action: z.enum(["approve", "veto"]) }),
   withdraw: o({ invoice: addr, reason: text(400).optional(), sig: sig.optional() }),
+  charityTag: o({ action: z.literal("tag"), invoice: addr, asnaf: z.number().int().min(1).max(8) }),
   charityInvoice: o({ action: z.literal("build"), campaign: z.number().int(), payee: text(60), qty: num, item: text(120), unit: num, sha256: z.string().regex(/^[0-9a-f]{64}$/, "must be a SHA-256 in hex"), asnaf: z.number().int().min(0).max(8).optional() }),
   orgs: o({
     action: z.enum(["apply-memo", "apply", "apply-demo", "approve-memo", "approve"]),
