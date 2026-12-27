@@ -709,6 +709,8 @@ pub mod whitedon {
         require!(zakat_eligible(ctx.accounts.campaign.category), WdError::ZakatNotEligible);
         require!((ASNAF_MIN..=ASNAF_MAX).contains(&asnaf), WdError::BadAsnaf);
         require!(ctx.accounts.invoice.status == InvoiceStatus::Pending, WdError::NotPending);
+        // v9.1: the signers must know it is zakat when they approve: no tag once any approval exists
+        require!(ctx.accounts.invoice.approvals == 0, WdError::TagAfterApproval);
         let t = &mut ctx.accounts.tag;
         t.invoice = ctx.accounts.invoice.key();
         t.asnaf = asnaf;
@@ -1899,4 +1901,6 @@ pub enum WdError {
     ZakatHeldForReview,
     #[msg("The recipient class does not match the invoice's asnaf tag")]
     AsnafMismatch,
+    #[msg("An asnaf tag must come before any approval: the signers approve knowing it is zakat")]
+    TagAfterApproval,
 }

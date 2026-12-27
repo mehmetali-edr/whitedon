@@ -55,12 +55,18 @@ describe("whitedon v8 (zakat sub-vault, receipts)", () => {
   const give = (c: Camp, amount: number, kind: number) =>
     program.methods.donate(new BN(amount), kind).accounts({ donor: donor.publicKey, campaign: c.campaign, mint, vault: c.vault, donorToken: donorAta, tokenProgram: TOKEN_PROGRAM_ID }).signers([donor]).rpc();
   /** Submit, audit and approve: ready to pay. */
-  async function ready(c: Camp, name: string, amount: number) {
+  /** posted and audited, not approved yet (an asnaf tag goes here, before any approval) */
+  async function posted(c: Camp, name: string, amount: number) {
     const x = h(name);
     await program.methods.submitInvoice([...x], new BN(amount), supplier.publicKey, name, "").accounts({ authority: payer.publicKey, campaign: c.campaign }).rpc();
     const i = inv(c, x);
     await program.methods.audit(5, false).accounts({ auditor: auditor.publicKey, campaign: c.campaign, invoice: i }).signers([auditor]).rpc();
-    for (const s of [s0, s1]) await program.methods.approve().accounts({ signer: s.publicKey, campaign: c.campaign, invoice: i }).signers([s]).rpc();
+    return i;
+  }
+  const approveBoth = async (c: Camp, i: PublicKey) => { for (const s of [s0, s1]) await program.methods.approve().accounts({ signer: s.publicKey, campaign: c.campaign, invoice: i }).signers([s]).rpc(); };
+  async function ready(c: Camp, name: string, amount: number) {
+    const i = await posted(c, name, amount);
+    await approveBoth(c, i);
     return i;
   }
   const execute = (c: Camp, i: PublicKey, rem: { pubkey: PublicKey; isSigner: boolean; isWritable: boolean }[] = []) =>
@@ -101,7 +107,9 @@ describe("whitedon v8 (zakat sub-vault, receipts)", () => {
 
   it("a tagged invoice spends zakat, recorded in the ledger", async () => {
     const c = C(8001);
-    const big = inv(c, h("v8-untagged-big"));
+    // the untagged invoice the signers already approved can no longer be tagged
+    await expectErr(tag(c, inv(c, h("v8-untagged-big")), 2), "TagAfterApproval");
+    const big = await posted(c, "v8-tagged-big", 150e6);
     await expectErr(tag(c, big, 0), "BadAsnaf");
     await expectErr(tag(c, big, 9), "BadAsnaf");
     await expectErr(
@@ -109,6 +117,7 @@ describe("whitedon v8 (zakat sub-vault, receipts)", () => {
       "ConstraintHasOne"
     );
     await tag(c, big, 2); // masakin
+    await approveBoth(c, big);
     // paying a tagged invoice needs the ledger
     await expectErr(execute(c, big, [acc(tagOf(big))]), "ZakatLedgerMissing");
     await program.methods.initZakatLedger().accounts({ payer: payer.publicKey, campaign: c.campaign, ledger: c.ledger }).rpc();
@@ -119,8 +128,9 @@ describe("whitedon v8 (zakat sub-vault, receipts)", () => {
     const next = inv(c, h("v8-untagged-next"));
     await expectErr(execute(c, next, [acc(c.ledger, true)]), "ZakatNeedsAsnaf");
     // the rest of the zakat (150) can pay another tagged invoice; past it, only the 20 of other money
-    const rest = await ready(c, "v8-tagged-rest", 170e6);
+    const rest = await posted(c, "v8-tagged-rest", 170e6);
     await tag(c, rest, 1);
+    await approveBoth(c, rest);
     await execute(c, rest, [acc(tagOf(rest)), acc(c.ledger, true)]);
     expect((await ledger(c)).zakatSpent.toNumber()).to.eq(300e6);
     const cc: any = await program.account.campaign.fetch(c.campaign);
@@ -139,7 +149,7 @@ describe("whitedon v8 (zakat sub-vault, receipts)", () => {
 
   it("the recipient confirms with their wallet: only a hash and the asnaf are stored", async () => {
     const c = C(8001);
-    const paid = inv(c, h("v8-untagged-big"));
+    const paid = inv(c, h("v8-tagged-big"));
     const pending = inv(c, h("v8-untagged-next"));
     const proof = h(recipient.publicKey.toBuffer());
     const confirm = (i: PublicKey, p: Buffer, asnaf: number, who = recipient) =>

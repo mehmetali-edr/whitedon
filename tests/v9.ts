@@ -159,6 +159,15 @@ describe("whitedon v9 (zakat fund at close, holds, signer history)", () => {
     expect((await program.account.invoice.fetch(i)).status).to.deep.eq({ paid: {} });
   });
 
+  it("an asnaf tag must come before any approval", async () => {
+    const c = await campaign(9008, 0);
+    await give(c, zakatDonor, zakatAta, 100e6, 1);
+    const i = await submit(c, "v9-late-tag", 30e6);
+    await approve(c, i, s0);
+    const tag = pda(Buffer.from("asnaf"), i.toBuffer());
+    await expectErr(program.methods.tagAsnaf(1).accounts({ authority: payer.publicKey, campaign: c.campaign, invoice: i, tag }).rpc(), "TagAfterApproval");
+  });
+
   it("a receipt's asnaf must match the invoice's tag", async () => {
     const c = await campaign(9006, 0);
     await give(c, zakatDonor, zakatAta, 100e6, 1);
