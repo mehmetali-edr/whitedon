@@ -33,7 +33,7 @@ export function pickReceipt(state: ChainState | null, campaign = LEAD_ID) {
   const wit = reg?.witnesses.find((w) => w.wallet === del.witness);
   const pdf = invoiceFile(inv), photo = deliveryPhoto(del.photo);
   // v8: the recipient's own "I received it" (wallet or one-time code), with the asnaf class
-  const got = inv.receipts?.find((r) => r.confirmed);
+  const got = inv.receipts?.find((r) => r.confirmed && r.byCode); // only witness codes count
   const tagged = inv.asnaf ? ASNAF[inv.asnaf - 1] : undefined;
   const steps: Step[] = [
     { icon: "heart", label: zakat ? "Zakat given" : "Given", main: gift ? `${usd(gift.amount)} ${zakat ? "zakat" : "gift"}` : "A gift", sub: gift ? (zakat ? `niyyah recorded on Solana as zakat · test dollars from ${short(gift.donor)}` : `test dollars from ${short(gift.donor)}; a zakat gift is tagged as zakat and takes this same path`) : "held in the campaign vault", href: gift && explorer("address", gift.pda) },

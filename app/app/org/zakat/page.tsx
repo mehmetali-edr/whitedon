@@ -95,15 +95,15 @@ export default function ZakatPanel() {
                 <span className="note">collected {usd(r.collected, 2)} · paid {usd(r.distributed, 2)} · waiting {usd(r.pending, 2)} · left {usd(r.left, 2)}{r.held ? ` · held ${usd(r.held, 2)}` : ""}</span>
               </div>
               <table className="org-table">
-                <thead><tr><th>Asnaf</th><th>Tagged invoices</th><th>Paid invoices</th><th>Confirmed delivered</th><th>Short delivery</th><th>Open disputes</th></tr></thead>
+                <thead><tr><th>Asnaf</th><th>Tagged invoices</th><th>Paid invoices</th><th>Confirmed by recipients</th><th>Short delivery</th><th>Open disputes</th></tr></thead>
                 <tbody>
                   {!r.asnaf.length && <tr><td colSpan={6} className="note">No asnaf-tagged invoice yet.</td></tr>}
                   {r.asnaf.map((a) => (
-                    <tr key={a.asnaf}><td><b>{a.name}</b> <span className="note">{ASNAF[a.asnaf - 1]?.en}</span></td><td>{usd(a.allocated, 2)}</td><td>{usd(a.paid, 2)}</td><td>{usd(a.delivered, 2)}</td><td>{a.short ? usd(a.short, 2) : "–"}</td><td>{a.disputes || "–"}</td></tr>
+                    <tr key={a.asnaf}><td><b>{a.name}</b> <span className="note">{ASNAF[a.asnaf - 1]?.en}</span></td><td>{usd(a.allocated, 2)}</td><td>{usd(a.paid, 2)}</td><td>{usd(a.delivered, 2)} <span className="note">({a.confirmedUnits}/{a.units})</span></td><td>{a.short ? usd(a.short, 2) : "–"}</td><td>{a.disputes || "–"}</td></tr>
                   ))}
                 </tbody>
               </table>
-              {r.asnaf.length > 0 && <div className="note">Invoice values. A tagged invoice spends zakat first and, once the zakat runs out, the rest of it comes from the campaign&apos;s other gifts; the chain keeps the campaign&apos;s zakat total ({usd(r.distributed, 2)} paid from zakat), not the zakat part of each invoice.</div>}
+              {r.asnaf.length > 0 && <div className="note">Confirmed counts only the recipients who used a one-time code from a registered witness (shown as confirmed/units); a wallet&apos;s own “I received it” is not counted. Invoice values. A tagged invoice spends zakat first and, once the zakat runs out, the rest of it comes from the campaign&apos;s other gifts; the chain keeps the campaign&apos;s zakat total ({usd(r.distributed, 2)} paid from zakat), not the zakat part of each invoice.</div>}
               <div className="note">
                 <b>Eligibility review:</b>{" "}
                 {r.review ? <>by {r.review.reviewer} on {day(r.review.at)} · serves {r.review.asnaf.map((k) => ASNAF[k - 1]?.name).join(", ")} · {r.review.method} · policy: {r.review.policy}{r.review.expert ? <> · expert: {r.review.expert.name}{r.review.expert.role ? ` (${r.review.expert.role})` : ""}, {day(r.review.expert.at)}</> : null}</> : "none recorded."}{" "}

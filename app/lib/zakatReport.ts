@@ -17,12 +17,18 @@ export type Review = {
 };
 export type Dispute = { id: string; campaign: number; invoice: string; raisedBy: "recipient" | "donor" | "witness" | "staff"; reason: string; at: number; by: string; resolved?: { at: number; note: string } | null };
 
-type Bucket = { allocated: number; paid: number; delivered: number; short: number; disputes: number };
-const empty = (): Bucket => ({ allocated: 0, paid: 0, delivered: 0, short: 0, disputes: 0 });
+type Bucket = { allocated: number; paid: number; delivered: number; short: number; disputes: number; units: number; confirmedUnits: number };
+const empty = (): Bucket => ({ allocated: 0, paid: 0, delivered: 0, short: 0, disputes: 0, units: 0, confirmedUnits: 0 });
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 const live = (i: InvoiceView) => i.status !== "vetoed" && i.status !== "voided" && !i.withdrawn;
-const confirmed = (i: InvoiceView) => !!i.receipts?.some((r) => r.confirmed);
+/** Only a one-time code a registered witness issued, redeemed by the recipient, counts as a confirmation:
+ *  the program also takes an "I received it" from any wallet, and those are not counted here. */
+export const codeConfirmations = (i: InvoiceView) => (i.receipts ?? []).filter((r) => r.byCode && r.confirmed).length;
+/** How many units an invoice buys ("100 × Food parcel @ $36"), 1 when the line names none. */
+export const unitsOf = (i: InvoiceView) => Math.max(1, Number(i.description.match(/^\s*(\d+)\s*[×x]/i)?.[1] ?? 1));
+const confirmedShare = (i: InvoiceView) => Math.min(codeConfirmations(i), unitsOf(i)) / unitsOf(i);
+const confirmed = (i: InvoiceView) => codeConfirmations(i) >= unitsOf(i);
 const short = (i: InvoiceView) => !!i.deliveries?.some((d) => d.condition !== "ok");
 
 export function campaignReport(c: CampaignView, invoices: InvoiceView[], reviews: Review[], disputes: Dispute[]) {
@@ -35,7 +41,10 @@ export function campaignReport(c: CampaignView, invoices: InvoiceView[], reviews
     b.allocated = r2(b.allocated + i.amount);
     if (i.status === "paid") {
       b.paid = r2(b.paid + i.amount);
-      if (confirmed(i)) b.delivered = r2(b.delivered + i.amount);
+      // confirmed value grows with each recipient's code: 1 of 100 parcels confirmed is 1% of the invoice
+      b.delivered = r2(b.delivered + i.amount * confirmedShare(i));
+      b.units += unitsOf(i);
+      b.confirmedUnits += Math.min(codeConfirmations(i), unitsOf(i));
       if (short(i)) b.short = r2(b.short + i.amount);
     } else pending = r2(pending + i.amount);
     b.disputes += open.filter((d) => d.invoice === i.pda).length;
@@ -74,7 +83,7 @@ export function workList(cs: CampaignView[], invoices: InvoiceView[], reviews: R
       if (p === "audit" || p === "approvals" || p === "ready") out.push({ campaign: c.id, invoice: i.pda, what: "Payout", detail: PAYOUT_LABEL[p] });
       if (i.status === "paid" && !i.deliveries?.length) out.push({ campaign: c.id, invoice: i.pda, what: "Delivery", detail: "Paid; no witness has recorded the delivery yet." });
       else if (i.status === "paid" && short(i)) out.push({ campaign: c.id, invoice: i.pda, what: "Short delivery", detail: "The witness recorded a partial or damaged delivery." });
-      if (i.status === "paid" && i.asnaf && !confirmed(i)) out.push({ campaign: c.id, invoice: i.pda, what: "Recipient confirmation", detail: "No recipient confirmation yet." });
+      if (i.status === "paid" && i.asnaf && !confirmed(i)) out.push({ campaign: c.id, invoice: i.pda, what: "Recipient confirmation", detail: `${Math.min(codeConfirmations(i), unitsOf(i))}/${unitsOf(i)} confirmed with a witness's one-time code.` });
     }
     for (const d of disputes.filter((x) => x.campaign === c.id && !x.resolved)) out.push({ campaign: c.id, invoice: d.invoice, what: "Dispute", detail: `Raised by the ${d.raisedBy}: ${d.reason}` });
   }
@@ -88,12 +97,12 @@ const csvCell = (v: unknown) => {
 };
 /** One row per zakat-tagged invoice, with the Solana references; no recipient wallets or names. */
 export function zakatCsv(state: Pick<ChainState, "campaigns" | "invoices">, ids: number[], name: (id: number) => string) {
-  const head = ["campaign_id", "campaign", "invoice_account", "asnaf", "amount_usd", "invoice_status", "payout_state", "delivery_records", "short_delivery", "recipient_confirmations", "receipt_accounts", "invoice_file_sha256"];
+  const head = ["campaign_id", "campaign", "invoice_account", "asnaf", "amount_usd", "invoice_status", "payout_state", "delivery_records", "short_delivery", "units", "confirmed_by_witness_code", "receipt_accounts", "invoice_file_sha256"];
   const rows = state.invoices
     .filter((i) => ids.includes(i.campaign) && i.asnaf)
     .map((i) => {
       const c = state.campaigns.find((x) => x.id === i.campaign)!;
-      return [i.campaign, name(i.campaign), i.pda, ASNAF[i.asnaf! - 1]?.name, i.amount.toFixed(2), i.withdrawn ? "withdrawn" : i.status, PAYOUT_LABEL[payoutState(c, i)], i.deliveries?.length ?? 0, short(i) ? "yes" : "no", i.receipts?.filter((r) => r.confirmed).length ?? 0, (i.receipts ?? []).map((r) => r.pda).join(" "), i.hash];
+      return [i.campaign, name(i.campaign), i.pda, ASNAF[i.asnaf! - 1]?.name, i.amount.toFixed(2), i.withdrawn ? "withdrawn" : i.status, PAYOUT_LABEL[payoutState(c, i)], i.deliveries?.length ?? 0, short(i) ? "yes" : "no", unitsOf(i), codeConfirmations(i), (i.receipts ?? []).map((r) => r.pda).join(" "), i.hash];
     });
   return [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
 }

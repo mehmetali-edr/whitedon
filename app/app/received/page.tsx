@@ -11,7 +11,7 @@ import { explorer, short, usd } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { metaById } from "@/lib/catalog";
 import { ASNAF, ELIGIBILITY_NOTE, zakatEligible } from "@/lib/zakat";
-import { confirmReceipt, issueReceiptCode, newReceiptCode } from "@/lib/v5";
+import { issueReceiptCode, newReceiptCode } from "@/lib/v5";
 import { programError } from "@/lib/errors";
 import { PAYOUT_LABEL, deliverySteps, payoutState } from "@/lib/invoiceState";
 
@@ -49,12 +49,6 @@ function Received() {
     setMsg(null);
     try { await f(); } catch (e) { setMsg({ ok: false, text: programError(e) }); } finally { setBusy(null); }
   }
-  const byWallet = () => run("wallet", async () => {
-    if (!wallet.publicKey) return setVisible(true);
-    const sig = await confirmReceipt(connection, wallet, camp!, inv!, cls);
-    refreshChain();
-    setMsg({ ok: true, text: "Thank you. Your confirmation is on Solana with the asnaf class. Your wallet address is public as its signer.", sig });
-  });
   const byCode = () => run("code", async () => {
     const j = await fetch("/api/receipt", { method: "POST", body: JSON.stringify({ invoice: inv!.pda, code }) }).then((r) => r.json());
     if (!j.ok) throw new Error(j.error);
@@ -77,7 +71,7 @@ function Received() {
         <div>
           <h1 style={{ fontSize: 30 }}>I received it</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
-            The last step of a gift belongs to the person it reached. They confirm it with a one-time code from the witness who handed it over (no wallet, no name), or with their own wallet. Payment, the witness's delivery record, a partial delivery, the recipient's confirmation and the charity's eligibility assessment are shown as separate steps.
+            The last step of a gift belongs to the person it reached. They confirm it with a one-time code from the witness who handed it over (no wallet, no name); any wallet could claim “I received it”, so only those codes count. Payment, the witness's delivery record, a partial delivery, the recipient's confirmation and the charity's eligibility assessment are shown as separate steps.
           </p>
         </div>
       </div>
@@ -118,7 +112,7 @@ function Received() {
         {inv?.receipts?.length ? (
           <div className="note">
             Already confirmed: {inv.receipts.filter((r) => r.confirmed).length} · waiting for a code: {inv.receipts.filter((r) => !r.confirmed).length}.{" "}
-            {inv.receipts.filter((r) => r.confirmed).map((r) => <span key={r.pda}><a className="x" href={explorer("address", r.pda)} target="_blank" rel="noreferrer">{r.byCode ? "by code" : "by wallet"}{r.asnaf ? `, ${ASNAF[r.asnaf - 1]?.name}` : ""} ↗</a> </span>)}
+            {inv.receipts.filter((r) => r.confirmed).map((r) => <span key={r.pda}><a className="x" href={explorer("address", r.pda)} target="_blank" rel="noreferrer">{r.byCode ? "by code" : "by wallet, not counted"}{r.asnaf ? `, ${ASNAF[r.asnaf - 1]?.name}` : ""} ↗</a> </span>)}
           </div>
         ) : null}
       </section>
@@ -135,11 +129,7 @@ function Received() {
               </div>
               <span className="note">No wallet needed: WhiteDon pays the network fee.</span>
             </div>
-            <div className="grid" style={{ gap: 6 }}>
-              <b>Or with my own wallet</b>
-              <button className="btn ghost" style={{ justifySelf: "start" }} disabled={busy !== null} onClick={byWallet}>{busy === "wallet" ? "Waiting for your wallet…" : wallet.publicKey ? "I received it (sign)" : "Connect wallet"}</button>
-              <span className="note">Needs a little devnet SOL. Be aware: your wallet address signs this transaction, so it is public on Solana and linked to this delivery. If that matters, use a code from the witness instead.</span>
-            </div>
+            <span className="note">Only a code from the witness who handed it over counts as a confirmation: one code per person, used once.</span>
           </section>
           <section className="card pad grid" style={{ gap: 10 }}>
             <h2 style={{ fontSize: 19 }}>3. I&apos;m the witness</h2>
