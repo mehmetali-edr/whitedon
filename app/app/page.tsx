@@ -29,7 +29,8 @@ export default function Home() {
   const sadaqahList = SHOW.filter((m) => !zakatEligible(m.category)).sort(byUrgent);
   const featured = zakatList.slice(0, 3);
   void LEAD;
-  const zakatIn = useMemo(() => (state?.campaigns ?? []).reduce((t, c) => ({ raised: t.raised + c.zakatRaised, spent: t.spent + (c.zakatSpent ?? 0) }), { raised: 0, spent: 0 }), [state]);
+  // only the campaigns this page shows: test, sandbox and demo campaigns on the shared devnet program stay out
+  const zakatIn = useMemo(() => (state?.campaigns ?? []).filter((c) => SHOW.some((m) => m.id === c.id)).reduce((t, c) => ({ raised: t.raised + c.zakatRaised, spent: t.spent + (c.zakatSpent ?? 0) }), { raised: 0, spent: 0 }), [state]);
   const lastAudit = totals.invoices.filter((i) => i.note).sort((a, b) => (b.note!.at - a.note!.at))[0];
 
   return (
