@@ -19,7 +19,7 @@ export async function GET(req: Request) {
       rows: indexTable(points),
       disasters: DISASTERS,
       rules: { flagOver: FLAG_OVER, holdOver: HOLD_OVER, quoteThreshold: QUOTE_THRESHOLD, minQuotes: MIN_QUOTES },
-      counts: { seed: points.filter((p) => p.source === "seed").length, invoices: points.filter((p) => p.source === "invoice").length },
+      counts: { seed: points.filter((p) => p.source === "seed").length, demo: points.filter((p) => p.source === "demo").length, invoices: points.filter((p) => p.source === "invoice").length, total: points.length, lastDate: points.map((p) => p.date).sort().at(-1) ?? null },
     });
   }
   const unit = q.get("unit") ?? "piece";

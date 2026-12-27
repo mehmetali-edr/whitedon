@@ -12,6 +12,8 @@ export type Invoice = {
   end: "paid" | "vetoed" | "held";
   /** Photo under public/samples that the witness confirms with. */
   photo?: string;
+  /** v8: the asnaf class (1-8) the charity tags it with, so the campaign's zakat may pay it. */
+  asnaf?: number;
 };
 export type Step = { gift: Gift } | { invoice: Invoice } | { wait: number };
 
@@ -25,6 +27,12 @@ export const STORY: Record<number, Step[]> = {
     { wait: 65 },
     { gift: { usd: 120, donor: 3 } },
     { invoice: { file: "sample-invoice-quake-food-parcels", no: "SAMPLE-1002", date, supplier: 1, qty: 3, item: "Food parcel (family, 1 week)", unit: 36, end: "paid", photo: "sample-photo-food-parcels.jpg" } },
+    // a zakat gift (niyyah on chain) and the payout after it: the home page card follows this one
+    { wait: 65 },
+    { gift: { usd: 150, donor: 4, zakat: true } },
+    { invoice: { file: "sample-invoice-quake-food-parcels-2", no: "SAMPLE-1003", date: "2026-12-26", supplier: 1, qty: 4, item: "Food parcel (family, 1 week)", unit: 36, end: "paid", photo: "sample-photo-food-parcels.jpg", asnaf: 2 } },
+    // tagged before any approval (v9.1), so its receipt card shows the asnaf class and code confirmations
+    { invoice: { file: "sample-invoice-quake-food-parcels-3", no: "SAMPLE-1004", date: "2026-12-27", supplier: 1, qty: 2, item: "Food parcel (family, 1 week)", unit: 36, end: "paid", photo: "sample-photo-food-parcels.jpg", asnaf: 2 } },
   ],
   [library]: [
     { gift: { usd: 300, donor: 1 } }, { gift: { usd: 150, donor: 4 } }, { gift: { usd: 100, donor: 0 } },
@@ -45,7 +53,7 @@ export const STORY: Record<number, Step[]> = {
   ],
   [scholars]: [
     { gift: { usd: 200, donor: 2 } }, { gift: { usd: 100, donor: 4, zakat: true } },
-    { invoice: { file: "sample-invoice-scholarship-stipend", no: "SAMPLE-6001", date, supplier: 1, qty: 1, item: "Monthly student stipend", unit: 150, end: "paid" } },
+    { invoice: { file: "sample-invoice-scholarship-stipend", no: "SAMPLE-6001", date, supplier: 1, qty: 1, item: "Monthly student stipend", unit: 150, end: "paid", asnaf: 1 } },
   ],
 };
 export const describe = (i: Invoice) => `${i.qty} × ${i.item} @ $${i.unit}`;

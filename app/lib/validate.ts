@@ -11,9 +11,16 @@ const num = z.union([z.number().finite(), z.string().regex(/^-?\d{1,15}(\.\d{1,9
 const o = <T extends z.ZodRawShape>(shape: T) => z.looseObject(shape);
 
 export const SCHEMAS = {
+  zakatReview: o({
+    kind: z.enum(["review", "dispute", "resolve"]), campaign: z.number().int(),
+    asnaf: z.array(z.number().int().min(1).max(8)).max(8).optional(), method: z.enum(["in-kind goods", "cash to the recipient", "voucher", "service"]).optional(),
+    policy: text(300).optional(), reviewer: text(120).optional(), expertName: text(120).optional(), expertRole: text(120).optional(), expertAt: z.number().int().optional(), note: text(600).optional(),
+    invoice: addr.optional(), raisedBy: z.enum(["recipient", "donor", "witness", "staff"]).optional(), reason: text(600).optional(), id: text(64).optional(),
+  }),
   sign: o({ invoice: addr, signer: addr, action: z.enum(["approve", "veto"]) }),
   withdraw: o({ invoice: addr, reason: text(400).optional(), sig: sig.optional() }),
-  charityInvoice: o({ action: z.literal("build"), campaign: z.number().int(), payee: text(60), qty: num, item: text(120), unit: num, sha256: z.string().regex(/^[0-9a-f]{64}$/, "must be a SHA-256 in hex") }),
+  charityTag: o({ action: z.literal("tag"), invoice: addr, asnaf: z.number().int().min(1).max(8) }),
+  charityInvoice: o({ action: z.literal("build"), campaign: z.number().int(), payee: text(60), qty: num, item: text(120), unit: num, sha256: z.string().regex(/^[0-9a-f]{64}$/, "must be a SHA-256 in hex"), asnaf: z.number().int().min(0).max(8).optional() }),
   orgs: o({
     action: z.enum(["apply-memo", "apply", "apply-demo", "approve-memo", "approve"]),
     name: text(80).optional(), wallet: addr.optional(), licenseNo: text(40).optional(), authority: text(80).optional(), sig: sig.optional(),

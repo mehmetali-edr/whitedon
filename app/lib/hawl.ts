@@ -7,54 +7,109 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { campaignPda } from "./chain";
+import { matchSplits, periodSums, type DonationRec } from "./zakatMatch";
+export { periodSums };
 import { canonical, memoText } from "./memo";
 import { checkWalletMemo } from "./memoServer";
-import { conn } from "./server";
-import { store } from "./store";
+import { conn, keys, programAs } from "./server";
+import { store, withKeyLock } from "./store";
+import { fxRates } from "./fx";
+import type { FxTable } from "./currency";
 
 export type Madhhab = "hanafi" | "shafii" | "hanbali";
 export const MADHHABS: Madhhab[] = ["hanafi", "shafii", "hanbali"];
-/** Demo fast mode: a "lunar year" of 120 s unless HAWL_SECONDS is set (354 days = 30585600). */
-export const HAWL_SECS = Number(process.env.HAWL_SECONDS) || 120;
+/** A real period runs a lunar year (354 days) unless HAWL_SECONDS says otherwise; the 120-second
+ *  year is ONLY for a hawl the donor explicitly started in demo mode. */
+export const HAWL_SECS = Number(process.env.HAWL_SECONDS) || 354 * 86400;
+export const DEMO_HAWL_SECS = 120;
+export const secsOf = (h: { demo?: true } | null | undefined) => (h?.demo ? DEMO_HAWL_SECS : HAWL_SECS);
 
 export type Check = { at: number; balance: number; nisab: number; tx: string; broke?: boolean };
 /** demo: started with "demo wealth" (labelled test numbers); only such a hawl may be fast-forwarded. */
-export type Hawl = { madhhab: Madhhab; startedAt: number; startTx: string; balance: number; nisab: number; checks: Check[]; demo?: true };
-export type Split = { campaign: number; amount: number; kind: "zakat" | "sadaqah" };
-export type ZakatReceipt = { year: number; zakat: number; sadaqah: number; splits: Split[]; madhhab: Madhhab; tx: string; at: number; niyyah: true };
-export type ZakatState = { hawl: Hawl | null; receipts: ZakatReceipt[]; ended?: { at: number; reason: string } };
+/** One zakat period. estimate: the latest 2.5% the donor's calculation gave for it (dollars).
+ *  declaredStart: the donor set the period's start date themself (e.g. their usual zakat date). */
+export type Hawl = { madhhab: Madhhab; startedAt: number; startTx: string; balance: number; nisab: number; checks: Check[]; demo?: true; estimate?: number; declaredStart?: true; closedAt?: number };
+/** donation: the on-chain donation record this split created (read from the verified transaction);
+ *  mint: the asset it was paid in. Older receipts have neither. campaign 0 = paid outside WhiteDon. */
+export type Split = { campaign: number; amount: number; kind: "zakat" | "sadaqah"; donation?: string; mint?: string };
+/** period: the startTx of the period it pays. declared: a payment made outside WhiteDon that the
+ *  donor declared (signed, but not verified against a donation record). */
+/** fx: the exchange rates of the day it was recorded, kept so a later report is never restated at a new rate */
+export type ZakatReceipt = { year: number; zakat: number; sadaqah: number; splits: Split[]; madhhab: Madhhab; tx: string; at: number; niyyah: true; onBehalf?: true; period?: string; declared?: true; note?: string; fx?: FxTable; demo?: true };
+export type ZakatState = { hawl: Hawl | null; receipts: ZakatReceipt[]; periods?: Hawl[]; ended?: { at: number; reason: string } };
 
-type Rec = { kind: "start" | "check" | "pay"; wallet: string; at: number; madhhab: Madhhab; balance: number; nisab: number; splits?: Split[]; year?: number; niyyah?: true; demo?: true };
+/** person: zakat paid for someone else (wakalah) is kept apart under an anonymous hash (lib/people);
+ *  onBehalf: the donor confirmed it is given with that person's permission and intention. */
+type Kind = "start" | "check" | "pay" | "declare";
+type Rec = { kind: Kind; wallet: string; at: number; madhhab: Madhhab; balance: number; nisab: number; splits?: Split[]; year?: number; niyyah?: true; demo?: true; person?: string; onBehalf?: true; estimate?: number; startAt?: number; period?: string; note?: string };
 
-const key = (w: string) => "zakat:" + w;
+const PERSON = /^[0-9a-f]{64}$/;
+/** A separate demo track per wallet: its own demo period and demo receipts, apart from the real records. */
+export const DEMO_TRACK = "demo";
+export const personOf = (p: unknown) => (typeof p === "string" && (PERSON.test(p) || p === DEMO_TRACK) ? p : undefined);
+/** someone else's zakat (wakalah), not the demo track */
+const isOther = (p?: string) => !!p && p !== DEMO_TRACK;
+const key = (w: string, person?: string) => "zakat:" + w + (person ? ":" + person : "");
 const sha = (r: Rec) => createHash("sha256").update(canonical(r)).digest("hex");
-const tag = { start: "hawl-start", check: "hawl-check", pay: "zakat" } as const;
+const tag = { start: "hawl-start", check: "hawl-check", pay: "zakat", declare: "zakat-declared" } as const;
 export const memoFor = (r: Rec) => memoText(tag[r.kind], sha(r));
 
-export async function zakatState(wallet: string): Promise<ZakatState> {
-  return (await store.get<ZakatState>(key(wallet))) ?? { hawl: null, receipts: [] };
+export async function zakatState(wallet: string, person?: string): Promise<ZakatState> {
+  return (await store.get<ZakatState>(key(wallet, person))) ?? { hawl: null, receipts: [] };
 }
+const c = (x: number) => Math.round(x * 100);
 export function hawlView(s: ZakatState, now = Math.floor(Date.now() / 1000)) {
-  const left = s.hawl ? Math.max(0, s.hawl.startedAt + HAWL_SECS - now) : null;
-  return { ...s, hawlSecs: HAWL_SECS, secondsLeft: left, complete: left === 0 };
+  const secs = secsOf(s.hawl);
+  const left = s.hawl ? Math.max(0, s.hawl.startedAt + secs - now) : null;
+  return { ...s, hawlSecs: secs, secondsLeft: left, complete: left === 0, period: periodSums(s) };
 }
 
 const num = (x: unknown) => Math.max(0, Math.round(Number(x) * 100) / 100 || 0);
 
 /** Step 1: the record to sign (the browser puts `memo` in a transaction from the donor's wallet). */
-export async function prepare(b: { kind?: string; wallet?: string; madhhab?: string; balance?: unknown; nisab?: unknown; splits?: Split[]; niyyah?: boolean; demo?: boolean }) {
+export async function prepare(b: { kind?: string; wallet?: string; madhhab?: string; balance?: unknown; nisab?: unknown; splits?: Split[]; niyyah?: boolean; demo?: boolean; person?: unknown; onBehalf?: boolean; estimate?: unknown; startAt?: unknown; amount?: unknown; note?: unknown }) {
   const wallet = String(b.wallet ?? "");
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) throw new Error("Connect your wallet.");
-  const kind = b.kind === "check" ? "check" : b.kind === "pay" ? "pay" : "start";
-  const s = await zakatState(wallet);
-  const madhhab = (kind === "start" ? MADHHABS.find((m) => m === b.madhhab) : s.hawl?.madhhab) ?? "hanafi";
+  const kind: Kind = b.kind === "check" ? "check" : b.kind === "pay" ? "pay" : b.kind === "declare" ? "declare" : "start";
+  const person = personOf(b.person);
+  if (b.person !== undefined && b.person !== null && !person) throw new Error("Unknown person.");
+  const s = await zakatState(wallet, person);
+  // the school is the person's choice: a new period needs one, and WhiteDon never fills one in
+  const picked = kind === "start" ? MADHHABS.find((m) => m === b.madhhab) : s.hawl?.madhhab;
+  if (kind === "start" && !picked) throw new Error("Choose your school (madhhab) first.");
+  const madhhab = picked ?? "hanafi"; // only for records of a period started before schools were required
   const rec: Rec = { kind, wallet, at: Math.floor(Date.now() / 1000), madhhab, balance: num(b.balance), nisab: num(b.nisab) };
-  if (kind === "start" && b.demo === true) rec.demo = true;
+  if (kind === "start" && (b.demo === true || person === DEMO_TRACK)) rec.demo = true;
+  if (person) rec.person = person;
   if (kind !== "start" && !s.hawl) throw new Error("Start your hawl first.");
+  if (kind === "start" && s.hawl && !hawlView(s).complete) throw new Error("Your current period is still running.");
   if (kind === "start" && rec.balance < rec.nisab) throw new Error("Your wealth is below nisab, so no hawl starts. Sadaqah is always welcome.");
+  if (kind === "start" && b.startAt !== undefined && b.startAt !== null && !rec.demo) {
+    // the donor's own period date (declared): up to one year back, never in the future
+    const t = Math.floor(Number(b.startAt));
+    if (!(t > rec.at - HAWL_SECS && t <= rec.at)) throw new Error("Pick a start date within the last year.");
+    rec.startAt = t;
+  }
+  if (kind === "pay" || kind === "declare") {
+    // the 2.5% of the declared balance is the most an estimate can be
+    const est = num(b.estimate);
+    if (c(est) > Math.floor((c(rec.balance) * 25) / 1000) + 1) throw new Error("The estimate is more than 2.5% of the declared wealth.");
+    if (est > 0) rec.estimate = est;
+    rec.period = s.hawl!.startTx;
+  }
+  if (kind === "declare") {
+    const amount = num(b.amount);
+    if (amount <= 0) throw new Error("Enter the amount you paid.");
+    if (b.niyyah !== true) throw new Error("Confirm it was paid as zakat with intention (niyyah).");
+    if (isOther(person) && b.onBehalf !== true) throw new Error("Confirm that you give this with their permission and intention (niyyah).");
+    if (isOther(person)) rec.onBehalf = true;
+    Object.assign(rec, { splits: [{ campaign: 0, amount, kind: "zakat" as const }], niyyah: true, note: String(b.note ?? "").slice(0, 80) });
+  }
   if (kind === "pay") {
     if (!hawlView(s).complete) throw new Error("Your hawl is not complete yet.");
     if (b.niyyah !== true) throw new Error("Confirm your intention (niyyah) to pay zakat first.");
+    if (isOther(person) && b.onBehalf !== true) throw new Error("Confirm that you give this with their permission and intention (niyyah).");
+    if (isOther(person)) rec.onBehalf = true;
     const splits = (b.splits ?? []).map((x) => ({ campaign: Math.round(Number(x.campaign)), amount: num(x.amount), kind: x.kind === "sadaqah" ? "sadaqah" as const : "zakat" as const })).filter((x) => x.amount > 0).slice(0, 8);
     if (!splits.some((x) => x.kind === "zakat")) throw new Error("Choose at least one zakat amount.");
     Object.assign(rec, { splits, year: s.receipts.length + 1, niyyah: true });
@@ -65,13 +120,24 @@ export async function prepare(b: { kind?: string; wallet?: string; madhhab?: str
 /** Step 2: the donor's wallet signed it; we read the transaction from Solana and apply the rule. */
 export async function commit(b: { record?: Rec; sig?: unknown }) {
   const r = b.record;
-  if (!r || !r.wallet || !["start", "check", "pay"].includes(r.kind)) throw new Error("No record.");
+  if (!r || !r.wallet || !["start", "check", "pay", "declare"].includes(r.kind)) throw new Error("No record.");
+  const sig = String(b.sig);
+  const person = personOf(r.person);
+  // saving the same signed transaction again changes nothing (one payment, one record)
+  const before = await zakatState(r.wallet, person);
+  if (before.receipts.some((x) => x.tx === sig) || before.hawl?.startTx === sig || before.hawl?.checks.some((x) => x.tx === sig) || before.periods?.some((p) => p.startTx === sig)) return hawlView(before);
   if (Math.abs(Date.now() / 1000 - r.at) > 900) throw new Error("This record is too old; start again.");
   const m = await checkWalletMemo(b.sig, r.wallet, memoFor(r));
-  const sig = String(b.sig);
-  const s = await zakatState(r.wallet);
+  // one writer per donor + person at a time, so two saves cannot overwrite each other
+  return withLock(key(r.wallet, person), async () => {
+  const s = await zakatState(r.wallet, person);
+  if (s.receipts.some((x) => x.tx === sig)) return hawlView(s);
   if (r.kind === "start") {
-    s.hawl = { madhhab: r.madhhab, startedAt: m.at, startTx: sig, balance: r.balance, nisab: r.nisab, checks: [], ...(r.demo ? { demo: true as const } : {}) };
+    if (s.hawl) {
+      if (!hawlView(s).complete) throw new Error("Your current period is still running.");
+      s.periods = [...(s.periods ?? []), { ...s.hawl, closedAt: m.at }];
+    }
+    s.hawl = { madhhab: r.madhhab, startedAt: r.startAt ?? m.at, startTx: sig, balance: r.balance, nisab: r.nisab, checks: [], ...(r.demo ? { demo: true as const } : {}), ...(r.startAt ? { declaredStart: true as const } : {}) };
     delete s.ended;
   } else if (r.kind === "check") {
     if (!s.hawl) throw new Error("No hawl running.");
@@ -83,29 +149,63 @@ export async function commit(b: { record?: Rec; sig?: unknown }) {
       s.ended = { at: m.at, reason: s.hawl.madhhab === "hanafi" ? "All zakatable wealth was lost, so the hawl ended." : "Wealth fell below nisab during the year, so the hawl ended (Shafi'i / Hanbali rule)." };
       s.hawl = null;
     }
+  } else if (r.kind === "declare") {
+    if (!s.hawl || s.hawl.startTx !== r.period) throw new Error("This period has changed; start again.");
+    if (r.estimate) s.hawl.estimate = r.estimate;
+    const amount = r.splits?.[0]?.amount ?? 0;
+    const fx = await fxRates();
+    s.receipts.push({ year: periodYear(s), zakat: amount, sadaqah: 0, splits: r.splits ?? [], madhhab: s.hawl.madhhab, tx: sig, at: m.at, niyyah: true, period: r.period, declared: true, ...(fx ? { fx } : {}), ...(r.note ? { note: r.note } : {}), ...(r.onBehalf ? { onBehalf: true as const } : {}), ...(s.hawl.demo ? { demo: true as const } : {}) });
   } else {
     if (!s.hawl || !hawlView(s).complete) throw new Error("Your hawl is not complete yet.");
-    // The same transaction must carry the zakat donations to each campaign named in the record.
-    const tx = await conn.getTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
-    const keys = new Set(tx?.transaction.message.getAccountKeys().staticAccountKeys.map((k) => k.toBase58()) ?? []);
-    for (const x of r.splits ?? []) if (!keys.has(campaignPda(x.campaign).toBase58())) throw new Error("The payment does not include every campaign in the receipt.");
-    const zakat = (r.splits ?? []).filter((x) => x.kind === "zakat").reduce((t, x) => t + x.amount, 0);
-    const sadaqah = (r.splits ?? []).filter((x) => x.kind === "sadaqah").reduce((t, x) => t + x.amount, 0);
-    s.receipts.push({ year: r.year ?? s.receipts.length + 1, zakat, sadaqah, splits: r.splits ?? [], madhhab: s.hawl.madhhab, tx: sig, at: m.at, niyyah: true });
-    // The next hawl starts with this payment.
-    s.hawl = { ...s.hawl, startedAt: m.at, startTx: sig, checks: [] };
+    if (s.hawl.startTx !== r.period) throw new Error("This period has changed; start again.");
+    // Reconcile every split with a donation record in this exact transaction: donor, campaign,
+    // kind (zakat 1 / gift 0), asset and amount. Nothing is matched by amount or time across txs.
+    const splits = await verifiedSplits(sig, r.wallet, r.splits ?? []);
+    const cs = (k: Split["kind"]) => splits.filter((x) => x.kind === k).reduce((t, x) => t + c(x.amount), 0) / 100;
+    if (r.estimate) s.hawl.estimate = r.estimate;
+    const fx = await fxRates();
+    s.receipts.push({ year: periodYear(s), zakat: cs("zakat"), sadaqah: cs("sadaqah"), splits, madhhab: s.hawl.madhhab, tx: sig, at: m.at, niyyah: true, period: r.period, ...(fx ? { fx } : {}), ...(r.onBehalf ? { onBehalf: true as const } : {}), ...(s.hawl.demo ? { demo: true as const } : {}) });
+    // a payment does NOT start the next period: the donor starts it when they choose
   }
-  await store.set(key(r.wallet), s);
+  await store.set(key(r.wallet, person), s);
   return hawlView(s);
+  });
+}
+
+/** the period's number for this donor + person: 1 for the first period */
+const periodYear = (s: ZakatState) => (s.periods?.length ?? 0) + 1;
+
+const withLock = withKeyLock;
+
+async function verifiedSplits(sig: string, wallet: string, splits: Split[]): Promise<Split[]> {
+  const tx = await conn.getTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+  if (!tx || tx.meta?.err) throw new Error("The payment transaction failed or was not found.");
+  const ks = tx.transaction.message.getAccountKeys().staticAccountKeys;
+  const p = programAs(keys.org);
+  const infos = await conn.getMultipleAccountsInfo(ks, "confirmed");
+  const recs: DonationRec[] = [];
+  const mints = new Map<string, string>();
+  for (let i = 0; i < ks.length; i++) {
+    const a = infos[i];
+    if (!a || !a.owner.equals(p.programId)) continue;
+    // the coder checks each account's type (discriminator) before decoding
+    try {
+      const d = p.coder.accounts.decode("donation", a.data);
+      recs.push({ pda: ks[i].toBase58(), campaign: d.campaign.toBase58(), donor: d.donor.toBase58(), units: BigInt(d.amount.toString()), kind: d.kind });
+      continue;
+    } catch {}
+    try { mints.set(ks[i].toBase58(), p.coder.accounts.decode("campaign", a.data).mint.toBase58()); } catch {}
+  }
+  return matchSplits(splits, recs, wallet, (id) => mints.get(campaignPda(id).toBase58()));
 }
 
 
 /** Demo only: move a demo hawl (started with labelled demo wealth) to the end of its year. Real hawls keep real time. */
-export async function fastForward(wallet: string) {
-  const s = await zakatState(wallet);
+export async function fastForward(wallet: string, person?: string) {
+  const s = await zakatState(wallet, person);
   if (!s.hawl) throw new Error("Start your hawl first.");
   if (!s.hawl.demo) throw new Error("Only a demo hawl can be fast-forwarded. A real hawl runs its full lunar year.");
-  s.hawl.startedAt = Math.min(s.hawl.startedAt, Math.floor(Date.now() / 1000) - HAWL_SECS);
-  await store.set(key(wallet), s);
+  s.hawl.startedAt = Math.min(s.hawl.startedAt, Math.floor(Date.now() / 1000) - DEMO_HAWL_SECS);
+  await store.set(key(wallet, person), s);
   return hawlView(s);
 }

@@ -33,6 +33,8 @@ export type CampaignMeta = {
   photo: string;
   /** Rough map position on the "Trace your donations" band, 0-100. */
   pin: { x: number; y: number };
+  /** Zakat classes this campaign serves (lib/zakat.ts); only for zakat-eligible categories. */
+  asnaf?: import("./zakat").AsnafKey[];
   /** Original Turkish text when the organiser wrote it in Turkish (the site shows English). */
   tr?: { title: string; org: string; blurb: string };
 };
@@ -49,6 +51,7 @@ const SAMPLES: Omit<CampaignMeta, "id">[] = [
     slug: "earthquake-relief",
     title: "Earthquake emergency relief",
     category: 0,
+    asnaf: ["fuqara", "masakin"],
     urgent: true,
     goalUsd: 5000,
     location: "Kestovar, fictional place",
@@ -109,6 +112,7 @@ const SAMPLES: Omit<CampaignMeta, "id">[] = [
     slug: "engineering-scholarships",
     title: "Scholarships for 40 engineering students",
     category: 5,
+    asnaf: ["fuqara"],
     urgent: false,
     goalUsd: 6000,
     location: "Tolvarin, fictional place",

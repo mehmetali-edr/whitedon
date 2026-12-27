@@ -4,7 +4,7 @@
 // and closing the campaign. Every change is signed by the campaign authority's own wallet.
 import { useEffect, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { DEFAULT_AUDIT_TIMEOUT, ended, usd, type CampaignView } from "@/lib/chain";
+import { DEFAULT_AUDIT_TIMEOUT, ended, fundOf, usd, type CampaignView } from "@/lib/chain";
 import { refreshChain } from "@/lib/useChain";
 import { closeCampaign, configure } from "@/lib/v5";
 import { TxLink, campaignName } from "./Bits";
@@ -47,7 +47,7 @@ export default function CampaignRules({ campaigns }: { campaigns: CampaignView[]
       {!c ? (
         <div className="note">Connect the wallet that runs a campaign (its on-chain authority) to change its rules. In the <a className="x" href="/sandbox">role sandbox</a>, pick the charity role.</div>
       ) : ended(c) ? (
-        <div className="verdict hold">{campaignName(c.id)} has {c.ext?.closed ? "been closed" : "passed its deadline"}. Nothing more is paid out; donors are taking back {usd(Math.max(0, c.raised - c.spent - (c.ext?.refunded ?? 0)), 2)} left in the vault ({usd(c.ext?.refunded ?? 0, 2)} returned so far).</div>
+        <div className="verdict hold">{campaignName(c.id)} has {c.ext?.closed ? "been closed" : "passed its deadline"}. Nothing more is paid out and no new gifts are taken. Left in the vault: {usd(fundOf(c).vault, 2)} ({usd(fundOf(c).refunded, 2)} returned so far).{fundOf(c).zakatHeld > 0 ? ` Of it, ${usd(fundOf(c).zakatHeld, 2)} is unused zakat: it is not refunded by formula and waits for the charity's decision with qualified advice (pending review).` : " General gifts go back to donors pro rata."}</div>
       ) : (
         <>
           {mine.length > 1 && (

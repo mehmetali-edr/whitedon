@@ -14,7 +14,7 @@ import { useLang } from "@/lib/lang";
 import { TxLink } from "@/components/Bits";
 import { FaithEmblem, FaithSymbol } from "@/components/FaithIcons";
 
-import ZakatPage from "../zakat/page";
+import ZakatPage from "@/components/ZakatCalculator";
 import { CatGlyph } from "@/components/Glyph";
 
 const SAVE = "whitedon-faith";

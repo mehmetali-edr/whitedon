@@ -343,6 +343,133 @@
       "mode": "rules",
       "at": 1798156643700,
       "tx": "2xy7uUpNPvDzEagwZNum8q2Y8heKLomo5JgD9kAMA2vD6tVp9dHQ2yFxiFeVYjpTpkgsUHHsYJWJ9HCuNjyK1K7A"
+    },
+    "FqgCwZki33qcUAkn43LdnoP5w1MsHwAwuPneS4QZhbCB": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $36.00 is within the fair range for Food parcel (family, 1 week) ($30.00–$55.00).",
+        "Price index: $36.00 per piece is 0% above the pre-disaster median ($35.95, 4 purchases before the sample earthquake (fictional)). Demo seed data only."
+      ],
+      "mode": "rules",
+      "at": 1798298555498,
+      "tx": "5bPgEVQQwoKcz6hJEEdanzLM9nEn4WGTqhoby6j8rzzwqUKWGM93c85eJsFRN5JNZQy4fUJBQrxdQXb147k6bYPw"
+    },
+    "9hXYGXRVuqkqpnNbBgYZpFXfhBNHApoyCYUMzLPowZwG": {
+      "score": 100,
+      "hold": true,
+      "verdict": "Price index: $390.00 per piece is 158% above the pre-disaster median ($151.30, 7 purchases before the sample earthquake (fictional)). Held until every signer has seen the comparison. Demo seed data only.",
+      "reasons": [
+        "Unit price $390.00 is 77% above the fair range for Family tent (4-person) ($120.00–$220.00).",
+        "Invoice would use 94% of everything raised.",
+        "Price index: $390.00 per piece is 158% above the pre-disaster median ($151.30, 7 purchases before the sample earthquake (fictional)). Held until every signer has seen the comparison. Demo seed data only."
+      ],
+      "mode": "rules",
+      "at": 1798300573314,
+      "tx": "5qAN7yLpLv9YUSK9ZXz7ucYxS8g9vhR3uGYsjE5UfMXnW1ftS1825c9exEzKJeAs6afv7wPzn3abrb2wscNpjRrh"
+    },
+    "J1f2fefBxAe4kL9T7UZ6uCRWswznT3x6xBmc6dMmy81y": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $36.00 is within the fair range for Food parcel (family, 1 week) ($30.00–$55.00).",
+        "Price index: $36.00 per piece is 0% above the pre-disaster median ($35.95, 4 purchases before the sample earthquake (fictional)). Demo seed data only."
+      ],
+      "mode": "rules",
+      "at": 1798300648173,
+      "tx": "2kbMKvkk2QjCP7mp7b6QvnTMoznUwBsAYjZ4Tvgc2vF68zGyjaxkHToWTSMpyFPr4imuepCZYZ47iAj2LjhawBrE"
+    },
+    "7ywpGKSF18TR2jSdTYmDHfTs59mTixHEb2UUPj31tifz": {
+      "score": 5,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $36.00 is within the fair range for Food parcel (family, 1 week) ($30.00–$55.00).",
+        "Price index: $36.00 per piece is 0% above the pre-disaster median ($35.95, 4 purchases before the sample earthquake (fictional)). Demo seed data only."
+      ],
+      "mode": "rules",
+      "at": 1798300730596,
+      "tx": "4BEjSKbAMbYs2VcK2XuiktXLQz9AkcnUm1K5X9Laf4XgmtUDWVUGwU7w1Gyrcdgk4ccywiUkFL7HBS5HAoWxdRin"
+    },
+    "ByqGGaycD5h7SxUeu7C42v5c55GbxfuY1zguaFknaCf4": {
+      "score": 15,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $6.00 is within the fair range for Children's book ($4.00–$12.00).",
+        "Invoice would use 44% of everything raised.",
+        "Price index: $6.00 per piece is 4% below the platform's median ($6.27, 10 purchases, range $4.90–$10.55). Demo seed data only."
+      ],
+      "mode": "rules",
+      "at": 1798300751862,
+      "tx": "66Fmimd1y73ghg9Qd7DEY4pr5M1dpf9N7JCo959Ncsa4X5AngoaU3n1mLkP6TbX7rWUhTg7p9YrLm4NNFKHD8ryc"
+    },
+    "F44nCrPhEhCFGgG5cnjvETjpZKWjgY4f5HkyNSjV42WA": {
+      "score": 100,
+      "hold": true,
+      "verdict": "Price index: $310.00 per piece is 118% above the platform's median ($142.52, 10 purchases, range $104.70–$162.68). Held until every signer has seen the comparison. Demo seed data only.",
+      "reasons": [
+        "Unit price $310.00 is 72% above the fair range for Bookshelf (oak) ($90.00–$180.00).",
+        "Invoice exceeds the vault balance ($310).",
+        "Price index: $310.00 per piece is 118% above the platform's median ($142.52, 10 purchases, range $104.70–$162.68). Held until every signer has seen the comparison. Demo seed data only."
+      ],
+      "mode": "rules",
+      "at": 1798300760941,
+      "tx": "4HYG3knsMfnfuQibo6oEizAwDRvGUb3QnB53z7VLmias3hGhUJy3YSBZifQbHEmJLwYwHq6Cx5Uw6mN6DB1YJviv"
+    },
+    "EdEVuSnUJ6pJbbmqMzrh6A86GHtCr7HAsr8RXjZXXdtt": {
+      "score": 15,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $22.00 is within the fair range for Roof tile bundle ($15.00–$30.00).",
+        "Invoice would use 55% of everything raised.",
+        "Price index: $22.00 per piece is 8% above the platform's median ($20.38, 10 purchases, range $17.18–$27.39). Demo seed data only."
+      ],
+      "mode": "rules",
+      "at": 1798300772975,
+      "tx": "4QvbiRLcBAmzoBxfMKmJwLw4xpTwbJJsPaWfdfVJp6GJ9TH25Ksx8Lj4bE83YA2qr9k1eekF6KQKWx3hrw3FLpdn"
+    },
+    "HhDzWzBxbjtp3gKXG8f83zcx4qoF4JxvNUkYRbkeHtE2": {
+      "score": 15,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $45.00 is within the fair range for Insulated kennel ($30.00–$65.00).",
+        "Invoice would use 60% of everything raised.",
+        "Price index: $45.00 per piece is 6% above the platform's median ($42.51, 10 purchases, range $34.74–$58.93). Demo seed data only."
+      ],
+      "mode": "rules",
+      "at": 1798300792340,
+      "tx": "3bkhDYgDuwEp2EFy28kehzL4JuU2SbU8p8ZiqvHY2PrcXahyBDXy4KXSuUYaxxJGtJ7P3nzgp21muyDTawdPCrVv"
+    },
+    "ppDtipSs6dFrNoEYp2ELPwbPtLtRivATuvR4E9vzxeg": {
+      "score": 15,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $1.10 is within the fair range for Pine / oak sapling ($0.60–$1.80).",
+        "Invoice would use 61% of everything raised.",
+        "Price index: $1.10 per piece is 15% below the platform's median ($1.29, 10 purchases, range $0.77–$1.55). Demo seed data only."
+      ],
+      "mode": "rules",
+      "at": 1798300810406,
+      "tx": "3tUkpK23gCBpMWQroUQntfkn9ZvE8tfJYfz7ghQcrBXUnkpMTLowZQEeeE8Qd587o148Vvw7LsqC4sGPT9UXwfsq"
+    },
+    "CHqFyJHVn8hPp1AMkhLVqQdKbYmiBX97wuwD2awkAfe9": {
+      "score": 15,
+      "hold": false,
+      "verdict": "Priced within the fair range. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $150.00 is within the fair range for Monthly student stipend ($100.00–$200.00).",
+        "Invoice would use 50% of everything raised.",
+        "Price index: $150.00 per piece is 2% below the platform's median ($152.46, 10 purchases, range $113.64–$186.08). Demo seed data only."
+      ],
+      "mode": "rules",
+      "at": 1798300835133,
+      "tx": "3kiW6kFWDUSj8fDg1DtpXkadcx7cB4XhBh7oMdMebZboN6UQ9CzvUw7RNcroixW2YwiRAyP1EW9C99e5eoV1jtkM"
     }
   }
 }

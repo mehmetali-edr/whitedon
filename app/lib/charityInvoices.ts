@@ -6,7 +6,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { Keypair, PublicKey, Transaction, VersionedTransaction } from "@solana/web3.js";
 import { auditInvoice } from "./auditor";
-import { ended, invoicePda, ruleAccounts, toUnits, type AuditNote } from "./chain";
+import { asnafTagPda, ended, invoicePda, ruleAccounts, toUnits, zakatLedgerPda, type AuditNote } from "./chain";
+import { zakatEligible } from "./zakat";
 import { findByHash, recordInvoiceFile } from "./evidence";
 import { programError } from "./errors";
 import { listMetas, saveMeta } from "./invoiceMeta";
@@ -24,7 +25,7 @@ async function campaignOf(me: string, id: number) {
   return { state, c };
 }
 
-export async function buildInvoice(me: string, b: { campaign: number; qty: unknown; item: unknown; unit: unknown; payee: string; sha256: string }) {
+export async function buildInvoice(me: string, b: { campaign: number; qty: unknown; item: unknown; unit: unknown; payee: string; sha256: string; asnaf?: unknown }) {
   const { state, c } = await campaignOf(me, Number(b.campaign));
   if (ended(c)) throw new Error("This campaign has ended, so no more invoices can be paid.");
   const l = invoiceLine(b);
@@ -35,18 +36,54 @@ export async function buildInvoice(me: string, b: { campaign: number; qty: unkno
   const authority = new PublicKey(me), camp = new PublicKey(c.pda), payee = new PublicKey(b.payee), hash = Buffer.from(b.sha256, "hex");
   if ((await conn.getBalance(authority)) < MIN_SOL) throw new Error("Your wallet needs about 0.005 devnet SOL to post an invoice (rent and the network fee).");
   const invoice = invoicePda(camp, hash);
+  // zakat campaigns: the charity names the class of recipients (asnaf) this purchase serves, its own
+  // assessment; only a tagged invoice may be paid from the zakat. The ledger is created on first use.
+  const asnaf = Math.round(Number(b.asnaf ?? 0)) || 0;
+  const zakatCampaign = zakatEligible(c.category);
+  if (asnaf && (!zakatCampaign || asnaf < 1 || asnaf > 8)) throw new Error("Only zakat campaigns take an asnaf class, 1 to 8.");
+  const p = programAs(Keypair.generate()); // only encodes the instructions; this key signs nothing
   const tx = new Transaction().add(
-    await programAs(Keypair.generate()) // only encodes the instruction; this key signs nothing
-      .methods.submitInvoice([...hash], toUnits(l.total), payee, l.description, `sha256:${b.sha256}`)
+    await p.methods.submitInvoice([...hash], toUnits(l.total), payee, l.description, `sha256:${b.sha256}`)
       .accounts({ authority, campaign: camp, invoice })
       .remainingAccounts(ruleAccounts(camp, payee, c.rules?.independent))
       .instruction()
   );
+  if (asnaf) {
+    if (!(await conn.getAccountInfo(zakatLedgerPda(camp)))) tx.add(await p.methods.initZakatLedger().accounts({ payer: authority, campaign: camp, ledger: zakatLedgerPda(camp) }).instruction());
+    tx.add(await p.methods.tagAsnaf(asnaf).accounts({ authority, campaign: camp, invoice, tag: asnafTagPda(invoice) }).instruction());
+  }
   tx.feePayer = authority;
   tx.recentBlockhash = (await conn.getLatestBlockhash("confirmed")).blockhash;
   const sim = await conn.simulateTransaction(new VersionedTransaction(tx.compileMessage()), { sigVerify: false, replaceRecentBlockhash: true });
   if (sim.value.err) throw new Error(programError(new Error((sim.value.logs ?? []).join("\n").match(/Error Message: ([^\n]+)/)?.[1] ?? "Solana would refuse this invoice. Try again in a moment.")));
-  return { invoice: invoice.toBase58(), description: l.description, total: l.total, transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") };
+  return { invoice: invoice.toBase58(), description: l.description, total: l.total, asnaf, transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") };
+}
+
+/** Tags an invoice that is ALREADY on Solana with an asnaf class, so the program may pay it from the
+ *  zakat. Only while it is pending, only once (the tag account cannot be made twice), only by the
+ *  wallet that runs the campaign; the zakat ledger is opened in the same transaction if needed. */
+export async function buildTag(me: string, b: { invoice: string; asnaf: number }) {
+  const state = await getState(0);
+  const inv = state.invoices.find((i) => i.pda === b.invoice);
+  if (!inv) throw new Error("Unknown invoice.");
+  const { c } = await campaignOf(me, inv.campaign);
+  if (!zakatEligible(c.category)) throw new Error("Only zakat campaigns (disaster relief, scholarships) take an asnaf class.");
+  if (inv.status !== "pending") throw new Error("Only an invoice that is still waiting can be tagged; this one is " + inv.status + ".");
+  if (inv.asnaf) throw new Error("This invoice already has an asnaf tag; a tag cannot be changed.");
+  // the signers must know it is zakat when they approve: no tag once any approval exists
+  if (inv.approvals.length > 0) throw new Error("Signers have already approved this invoice, so it can no longer be tagged for zakat. Withdraw it and post it again with the tag.");
+  const asnaf = Math.round(Number(b.asnaf));
+  if (!(asnaf >= 1 && asnaf <= 8)) throw new Error("Choose an asnaf class, 1 to 8.");
+  const authority = new PublicKey(me), camp = new PublicKey(c.pda), invoice = new PublicKey(inv.pda);
+  const p = programAs(Keypair.generate()); // only encodes the instructions; this key signs nothing
+  const tx = new Transaction();
+  if (!(await conn.getAccountInfo(zakatLedgerPda(camp)))) tx.add(await p.methods.initZakatLedger().accounts({ payer: authority, campaign: camp, ledger: zakatLedgerPda(camp) }).instruction());
+  tx.add(await p.methods.tagAsnaf(asnaf).accounts({ authority, campaign: camp, invoice, tag: asnafTagPda(invoice) }).instruction());
+  tx.feePayer = authority;
+  tx.recentBlockhash = (await conn.getLatestBlockhash("confirmed")).blockhash;
+  const sim = await conn.simulateTransaction(new VersionedTransaction(tx.compileMessage()), { sigVerify: false, replaceRecentBlockhash: true });
+  if (sim.value.err) throw new Error(programError(new Error((sim.value.logs ?? []).join("\n").match(/Error Message: ([^\n]+)/)?.[1] ?? "Solana would refuse this tag. Try again in a moment.")));
+  return { invoice: inv.pda, asnaf, transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") };
 }
 
 export async function recordInvoice(me: string, pda: string, file: { name: string; mime: string; bytes: Buffer }, words: { invoiceNo?: string; date?: string; ettn?: string }) {

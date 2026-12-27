@@ -7,7 +7,7 @@ import { usd } from "@/lib/chain";
 import type { Disaster } from "@/lib/priceRules";
 
 type Row = { item: string; unit: string; median: number; min: number; max: number; count: number; seedCount: number; realCount: number; lastDate: string | null; baselines: { disaster: string; baseline: number; surge: number; surgeCount: number }[] };
-type Data = { rows: Row[]; disasters: Disaster[]; rules: { flagOver: number; holdOver: number; quoteThreshold: number; minQuotes: number }; counts: { seed: number; invoices: number } };
+type Data = { rows: Row[]; disasters: Disaster[]; rules: { flagOver: number; holdOver: number; quoteThreshold: number; minQuotes: number }; counts: { seed: number; demo?: number; invoices: number; total?: number; lastDate?: string | null } };
 
 export default function Prices() {
   const [d, setD] = useState<Data | null>(null);
@@ -30,7 +30,7 @@ export default function Prices() {
       {d && (
         <div className="kpis" style={{ marginBottom: 16 }}>
           <div className="stat"><b>{d.counts.invoices}</b><span>approved invoice prices</span></div>
-          <div className="stat"><b>{d.counts.seed}</b><span>demo seed points</span></div>
+          <div className="stat"><b>{d.counts.seed + (d.counts.demo ?? 0)}</b><span>demo points (seed {d.counts.seed}, sample campaigns {d.counts.demo ?? 0})</span></div>
           <div className="stat"><b>${d.rules.quoteThreshold.toLocaleString("en-US")}</b><span>orders above this need {d.rules.minQuotes}+ quotes</span></div>
         </div>
       )}
@@ -43,13 +43,16 @@ export default function Prices() {
               <tr><th>Item</th><th>Unit</th><th>Median</th><th>Range</th><th>Points</th><th>Last</th><th>Disaster baseline</th></tr>
             </thead>
             <tbody>
+              {!d.rows.length && (
+                <tr><td colSpan={7} className="note">{d.counts.total ? `No purchase in the last 365 days. ${d.counts.total} older points are kept (latest ${d.counts.lastDate}); they are not used to judge a new price.` : "No prices yet. The first paid invoices will start the index."}</td></tr>
+              )}
               {d.rows.map((r) => (
                 <tr key={r.item + r.unit}>
                   <td><b>{r.item}</b></td>
                   <td>{r.unit}</td>
                   <td><b>{usd(r.median, 2)}</b></td>
                   <td>{usd(r.min, 2)}–{usd(r.max, 2)}</td>
-                  <td>{r.realCount} real · <span className="note">{r.seedCount} seed</span></td>
+                  <td>{r.realCount} real · <span className="note">{r.seedCount} demo</span></td>
                   <td>{r.lastDate}</td>
                   <td>{r.baselines.length ? r.baselines.map((b) => <span key={b.disaster} className="note">before {usd(b.baseline, 2)} → after {usd(b.surge, 2)} ({Math.round((b.surge / b.baseline - 1) * 100)}%)</span>) : <span className="note">–</span>}</td>
                 </tr>

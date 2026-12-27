@@ -1,6 +1,7 @@
 // Server-only helpers: demo keys, cached chain reads, signed actions.
 // Keys live in ../.keys (gitignored). They are devnet demo keys only.
 import "server-only";
+import { store, update } from "./store";
 import { charityMetas, refreshCharityMetas } from "./charityStore";
 import { isCharityId } from "./openRules";
 import { logServerTx } from "./serverAudit";
@@ -20,9 +21,12 @@ import {
   extPda,
   configPda,
   ruleAccounts,
+  zakatAccounts,
+  approvalAccounts,
   type RulesView,
   type Registry,
   type DeliveryView,
+  type ReceiptView,
   type AuditNote,
   type CampaignExtView,
   type ProposalView,
@@ -74,18 +78,24 @@ const reader = () => programAs(Keypair.generate());
 // ---------------------------------------------------------------- notes
 type Notes = { audits: Record<string, AuditNote> };
 const NOTES_FILE = path.join(DATA_DIR, "notes.json");
-export function readNotes(): Notes {
+// The audit reasons live in the shared store (Upstash on the hosted demo), so they survive a
+// redeploy and are the same on every server. The old notes file and the seed are read under them.
+const NOTES_KEY = "audit-notes-v1";
+function fileNotes(): Notes {
   try {
     return JSON.parse(fs.readFileSync(NOTES_FILE, "utf8"));
   } catch {
     return structuredClone(seedNotes) as Notes;
   }
 }
-export function saveAuditNote(invoicePda: string, note: AuditNote) {
-  const n = readNotes();
-  n.audits[invoicePda] = note;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(NOTES_FILE, JSON.stringify(n, null, 2));
+export async function readNotes(): Promise<Notes> {
+  const saved = await store.get<Notes>(NOTES_KEY).catch(() => null);
+  return { audits: { ...fileNotes().audits, ...(saved?.audits ?? {}) } };
+}
+export async function saveAuditNote(invoicePda: string, note: AuditNote) {
+  await update<Notes>(NOTES_KEY, { audits: {} }, (n) => {
+    n.audits[invoicePda] = note;
+  });
 }
 
 // ---------------------------------------------------------------- reads
@@ -107,15 +117,15 @@ export async function getState(maxAgeMs = 5000): Promise<ChainState> {
       .finally(() => (inflight = null));
   }
   try {
-    return withNotes(await inflight);
+    return await withNotes(await inflight);
   } catch (e) {
-    if (cache) return withNotes(cache.state); // serve stale on RPC hiccups
+    if (cache) return await withNotes(cache.state); // serve stale on RPC hiccups
     throw e;
   }
 }
 
-function withNotes(s: ChainState): ChainState {
-  const notes = readNotes().audits;
+async function withNotes(s: ChainState): Promise<ChainState> {
+  const notes = (await readNotes()).audits;
   const extra = loadRegistry();
   return { ...s, extra, invoices: s.invoices.map((i) => (notes[i.pda] ? { ...i, note: notes[i.pda] } : i)) };
 }
@@ -154,6 +164,7 @@ async function allDonations(p: any) {
   });
 }
 
+const n0 = (x: { toNumber(): number }) => x.toNumber();
 async function fetchState(): Promise<ChainState> {
   const p = reader();
   const [cs, ds, is, bs, es, fs, rs, ps, ru, ind, sup, wit, del, cfg] = await Promise.all([
@@ -162,6 +173,18 @@ async function fetchState(): Promise<ChainState> {
     p.account.rules.all(), p.account.independent.all(), p.account.supplier.all(), p.account.witness.all(), p.account.delivery.all(),
     p.account.config.fetchNullable(configPda()).catch(() => null),
   ]);
+  // v8 (zakat tags and recipient receipts): absent on programs before v8
+  const v8 = (name: string) => (p.account[name] ? p.account[name].all().catch(() => []) : Promise.resolve([]));
+  const [tags, recs, ledgers, apps] = await Promise.all([v8("asnafTag"), v8("receipt"), v8("zakatLedger"), v8("approval")]);
+  const zakatSpentBy = new Map<string, number>(ledgers.map(({ account: l }: any) => [l.campaign.toBase58(), fromUnits(l.zakatSpent)]));
+  const approvedBy = new Map<string, { signer: string; at: number }[]>();
+  for (const { account: a } of apps as any[]) approvedBy.set(a.invoice.toBase58(), [...(approvedBy.get(a.invoice.toBase58()) ?? []), { signer: a.signer.toBase58(), at: n0(a.at) }]);
+  const asnafBy = new Map<string, number>(tags.map(({ account: t }: any) => [t.invoice.toBase58(), t.asnaf]));
+  const receiptsBy = new Map<string, ReceiptView[]>();
+  for (const { publicKey, account: r } of recs as any[]) {
+    const v: ReceiptView = { pda: publicKey.toBase58(), invoice: r.invoice.toBase58(), asnaf: r.asnaf, byCode: r.byCode, confirmed: r.confirmed, issuer: r.issuer.toBase58(), at: n0(r.at) };
+    receiptsBy.set(v.invoice, [...(receiptsBy.get(v.invoice) ?? []), v]);
+  }
   const n = (x: { toNumber(): number }) => x.toNumber();
   const extBy = new Map<string, CampaignExtView>(es.map(({ publicKey, account: e }: any) => [e.campaign.toBase58(), {
     pda: publicKey.toBase58(), closed: e.closed, closedAt: n(e.closedAt), deadline: n(e.deadline), auditTimeout: n(e.auditTimeout),
@@ -212,6 +235,7 @@ async function fetchState(): Promise<ChainState> {
       threshold: a.threshold,
       auditor: a.auditor.toBase58(),
       zakatRaised: a.zakatRaised ? fromUnits(a.zakatRaised) : 0,
+      ...(zakatSpentBy.has(publicKey.toBase58()) ? { zakatSpent: zakatSpentBy.get(publicKey.toBase58()) } : {}),
       ...(extBy.has(publicKey.toBase58()) ? { ext: extBy.get(publicKey.toBase58()) } : {}),
       ...(rulesBy.has(publicKey.toBase58()) ? { rules: rulesBy.get(publicKey.toBase58()) } : {}),
     };
@@ -251,6 +275,9 @@ async function fetchState(): Promise<ChainState> {
         time: a.createdAt.toNumber(),
         ...(fastBy.has(publicKey.toBase58()) ? { fast: fastBy.get(publicKey.toBase58()) } : {}),
         ...(deliveriesBy.has(publicKey.toBase58()) ? { deliveries: deliveriesBy.get(publicKey.toBase58()) } : {}),
+        ...(asnafBy.has(publicKey.toBase58()) ? { asnaf: asnafBy.get(publicKey.toBase58()) } : {}),
+        ...(receiptsBy.has(publicKey.toBase58()) ? { receipts: receiptsBy.get(publicKey.toBase58()) } : {}),
+        ...(approvedBy.has(publicKey.toBase58()) ? { approvedBy: approvedBy.get(publicKey.toBase58()) } : {}),
       };
     })
     .sort((x: InvoiceView, y: InvoiceView) => y.time - x.time);
@@ -299,7 +326,7 @@ export async function executeIxs(campaign: CampaignView, inv: InvoiceView, payer
       })
       // v5: the campaign settings ride along (closure, deadline and auditor timeout are enforced on chain);
       // v6: so do the new-rules account and the payee's supplier entry (only read under the new rules)
-      .remainingAccounts([{ pubkey: extPda(camp), isSigner: false, isWritable: false }, ...ruleAccounts(camp, payee, campaign.rules?.independent)])
+      .remainingAccounts([{ pubkey: extPda(camp), isSigner: false, isWritable: false }, ...ruleAccounts(camp, payee, campaign.rules?.independent), ...zakatAccounts(camp, new PublicKey(inv.pda)), ...approvalAccounts(camp, new PublicKey(inv.pda), campaign.signers)])
       .instruction(),
   ];
 }

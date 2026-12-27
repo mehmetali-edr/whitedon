@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CAMPAIGNS, metaById } from "@/lib/catalog";
-import { explorer, short, usd, type InvoiceView } from "@/lib/chain";
+import { explorer, fundOf, short, usd, type InvoiceView } from "@/lib/chain";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { useEvidence, refreshEvidence } from "@/lib/useEvidence";
 import { useOrgs, orgPost } from "@/lib/useOrgs";
@@ -68,7 +68,7 @@ function OrgPanel() {
     const raised = camps.reduce((s, c) => s + c.raised, 0);
     const spent = camps.reduce((s, c) => s + c.spent, 0);
     const zakat = dons.filter((d) => d.kind === "zakat").reduce((s, d) => s + d.amount, 0);
-    return { raised, spent, vault: raised - spent, zakat, held: invs.filter((i) => i.aiHeld && i.status === "pending" && !i.withdrawn).length };
+    return { raised, spent, vault: camps.reduce((t, c) => t + fundOf(c).vault, 0), zakat, held: invs.filter((i) => i.aiHeld && i.status === "pending" && !i.withdrawn).length };
   }, [camps, dons, invs]);
 
   async function run(key: string, f: () => Promise<string | void>) {
@@ -257,7 +257,7 @@ function Verification({ org, rec, busy, run }: {
       {rec?.status === "pending" ? (
         <>
           <span className="chip warn" style={{ justifySelf: "start" }}><Glyph name="hourglass" size={13} /> Waiting for the desk</span>
-          <div className="note">Licence {rec.licenseNo} · <a className="x" href={explorer("tx", rec.applyTx)} target="_blank" rel="noreferrer">signed application</a>. <Link className="x" href="/org/desk">Open the verification desk →</Link></div>
+          <div className="note">Licence {rec.licenseNo} · <a className="x" href={explorer("tx", rec.applyTx)} target="_blank" rel="noreferrer">signed application</a>. <Link className="x" href="/org/desk">Open the verification desk →</Link> · <Link className="x" href="/org/zakat">Zakat books →</Link></div>
         </>
       ) : (
         <>

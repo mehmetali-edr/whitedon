@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import DemoPill, { DEMO_NOTE } from "./DemoPill";
+import { DEMO_NOTE } from "./DemoPill";
 import DonationAssistant from "./DonationAssistant";
 import { Aurora, Manifesto } from "./Motion";
 import { setLang, useLang } from "@/lib/lang";
@@ -22,10 +22,11 @@ const HeaderWallet = dynamic(() => import("./HeaderWallet"), { ssr: false });
 type Item = { href: string; label: string; icon: (p: { size?: number }) => ReactNode; match?: string[]; tab?: string };
 const MAIN: Item[] = [
   { href: "/", label: "Home", icon: IconHome, tab: "Home" },
-  { href: "/#campaigns", label: "Campaigns", icon: IconHeart, match: ["/campaign", "/give"] },
-  { href: "/faith", label: "Faith & zakat", icon: IconMoonStar, match: ["/faith", "/zakat"], tab: "Faith" },
+  { href: "/zakat", label: "Zakat", icon: IconMoonStar, match: ["/zakat", "/faith"], tab: "Zakat" },
+  { href: "/#campaigns", label: "Zakat campaigns", icon: IconHeart, match: ["/campaign", "/give"] },
+  { href: "/impact", label: "Where it went", icon: IconWallet, match: ["/impact", "/track", "/badges"], tab: "Mine" },
+  { href: "/sadaqah", label: "Sadaqah", icon: IconHeart, match: ["/sadaqah"] },
   { href: "/goods", label: "Give goods", icon: IconBox, match: ["/goods"] },
-  { href: "/impact", label: "My giving", icon: IconWallet, match: ["/impact", "/track", "/badges"], tab: "Mine" },
   { href: "/ledger", label: "Transparency", icon: IconLedger, match: ["/ledger", "/verify", "/prices", "/registry", "/audit-log"], tab: "Ledger" },
 ];
 const PRO: Item[] = [
@@ -42,7 +43,7 @@ const PRO: Item[] = [
 ];
 /** Tab strips shown above pages that share a sidebar entry. */
 const SECTIONS: { tabs: { href: string; label: string; icon: Item["icon"] }[] }[] = [
-  { tabs: [{ href: "/faith", label: "Faith-based giving", icon: IconMoonStar }, { href: "/zakat/calculator", label: "Zakat calculator", icon: IconCalc }, { href: "/zakat/wallet", label: "Zakat wallet", icon: IconWallet }] },
+  { tabs: [{ href: "/zakat", label: "Zakat", icon: IconMoonStar }, { href: "/zakat/calculator", label: "Zakat calculator", icon: IconCalc }, { href: "/zakat/wallet", label: "Zakat wallet", icon: IconWallet }, { href: "/zakat/statement", label: "Statement", icon: IconFileCheck }] },
   { tabs: [{ href: "/impact", label: "My donations", icon: IconWallet }, { href: "/track", label: "Track a donation", icon: IconRoute }, { href: "/badges", label: "Badges", icon: IconMedal }] },
   { tabs: [{ href: "/ledger", label: "Open ledger", icon: IconLedger }, { href: "/verify", label: "Verify a file", icon: IconFileCheck }, { href: "/prices", label: "Price index", icon: IconCart }, { href: "/registry", label: "Registry", icon: IconShield }, { href: "/audit-log", label: "Server log", icon: IconLedger }] },
 ];
@@ -71,7 +72,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (inPro) setProOpen(true);
   }, [inPro]);
-  const section = SECTIONS.find((s) => s.tabs.some((t) => under(path, t.href)) || (s.tabs[0].href === "/faith" && path === "/zakat"));
+  const section = SECTIONS.find((s) => s.tabs.some((t) => under(path, t.href)) || (s.tabs[0].href === "/zakat" && path === "/faith"));
 
   return (
     <div className="shell">
@@ -79,9 +80,6 @@ export default function Shell({ children }: { children: ReactNode }) {
       <aside className="side">
         <Link href="/" className="brand">
           <span className="brand-mark"><LogoMark size={34} /></span> WhiteDon
-        </Link>
-        <Link href="/try" className={`try-cta ${path === "/try" ? "on" : ""}`}>
-          <IconPlay /> Try it in 60 seconds
         </Link>
         <nav className="nav">
           {MAIN.map((it) => (
@@ -118,7 +116,6 @@ export default function Shell({ children }: { children: ReactNode }) {
             }} />
           </label>
           <div className="top-actions">
-            <DemoPill />
             <button className="icon-btn" onClick={toggle} aria-label="Toggle theme">
               {theme === "light" ? <IconMoon /> : <IconSun />}
             </button>
@@ -128,7 +125,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         {section && (
           <nav className="section-tabs" aria-label="Section">
             {section.tabs.map((t) => (
-              <Link key={t.href} href={t.href} className={under(path, t.href) || (t.href === "/faith" && path === "/zakat") ? "on" : ""}>
+              <Link key={t.href} href={t.href} className={(t.href === "/zakat" ? path === "/zakat" : under(path, t.href)) ? "on" : ""}>
                 <t.icon size={16} /> {t.label}
               </Link>
             ))}

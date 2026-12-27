@@ -8,27 +8,30 @@ import { z } from "zod";
 import { CATEGORIES, SHOWCASE_IDS, metaById, type CampaignMeta } from "./catalog";
 import { usd, type ChainState } from "./chain";
 import { geminiJson, hasGemini } from "./gemini";
-import { chatKind, chatReply, detectIntent, replyLang } from "./assistantIntent";
+import { causeCategories, chatKind, chatReply, detectIntent, replyLang } from "./assistantIntent";
+import { parseMoney } from "./money";
 
 /** The assistant only suggests the showcase: never the archive, a demo replay or a test campaign. */
 const CAMPAIGNS = SHOWCASE_IDS.map((id) => metaById(id)) as CampaignMeta[];
 
 export type Allocation = { campaignId: number; amount: number; reason: string };
-export type Plan = { reply: string; budget: number; allocations: Allocation[]; mode: "claude" | "gemini" | "rules"; intent: "donate" | "chat" };
+/** currency: what the gift is paid in (test US dollars); askCurrency: the donor wrote another currency, so we ask */
+export type Plan = { reply: string; budget: number; allocations: Allocation[]; mode: "claude" | "gemini" | "rules"; intent: "donate" | "chat"; currency?: "USD"; askCurrency?: string };
+
+/** The donor wrote an amount in a currency WhiteDon does not take: ask, never convert silently. */
+function currencyQuestion(amount: number, currency: string, lang: "en" | "tr"): Plan {
+  const reply = lang === "tr"
+    ? `${amount} ${currency} yazdın. WhiteDon bağışları (test) ABD doları ile yapılır ve tutarı kendim çevirmem. Dolar olarak ne kadar vermek istersin? Örneğin "${Math.max(5, Math.round(amount / 40))} dolar".`
+    : `You wrote ${amount} ${currency}. WhiteDon gifts are in (test) US dollars, and I do not convert amounts myself. How much would you like to give in dollars? For example "$${Math.max(5, Math.round(amount))}".`;
+  return { reply, budget: 0, allocations: [], mode: "rules", intent: "chat", askCurrency: currency };
+}
 
 /** A conversational answer: no budget and no split, so the widget shows no donate button. */
 export function chatPlan(text: string, lang: "en" | "tr", mode: Plan["mode"] = "rules", reply?: string): Plan {
   return { reply: reply || chatReply(text, lang), budget: 0, allocations: [], mode, intent: "chat" };
 }
 
-const KEYWORDS: [RegExp, number][] = [
-  [/quake|earthquake|disaster|flood|emergency|relief|homeless|tent|deprem|afet|sel\b|çadır|evsiz/i, 0],
-  [/librar|book|educat|school|kid|child|read|kütüphane|kitap|eğitim|okul|çocuk/i, 1],
-  [/mosque|masjid|prayer|cami|mescit/i, 2],
-  [/animal|dog|cat|pet|shelter|paw|hayvan|köpek|kedi|barınak|pati/i, 3],
-  [/tree|forest|sapling|climate|wildfire|green|plant|ağaç|fidan|orman|yangın/i, 4],
-  [/scholar|student|university|stipend|engineer|burs|öğrenci|üniversite/i, 5],
-];
+
 
 function need(state: ChainState | null, id: number) {
   const c = state?.campaigns.find((x) => x.id === id);
@@ -36,19 +39,19 @@ function need(state: ChainState | null, id: number) {
   return Math.max(0, (c?.goal ?? meta.goalUsd) - (c?.raised ?? 0));
 }
 
-function parseBudget(text: string) {
-  const m = text.replace(/,/g, "").match(/\$\s?(\d+(?:\.\d+)?)(k\b)?|(\d+(?:\.\d+)?)\s?(k\b|usd|dollars|bucks|dolar|\$)/i);
-  if (!m) return null;
-  let v = Number(m[1] ?? m[3]);
-  if ((m[2] ?? m[4])?.toLowerCase() === "k") v *= 1000;
-  return v > 0 ? v : null;
+function parseBudget(text: string, lang: "en" | "tr") {
+  const m = parseMoney(text, lang);
+  return m && !("unsupported" in m) ? m.amount : null;
 }
 
 export function rulePlan(text: string, state: ChainState | null, lang: "en" | "tr" = "en"): Plan {
   if (detectIntent(text) === "chat") return chatPlan(text, lang);
+  const money = parseMoney(text, lang);
+  if (money && "unsupported" in money) return currencyQuestion(money.amount, money.currency, lang);
   const tr = lang === "tr";
-  const budget = Math.round(Math.min(10000, parseBudget(text) ?? 50));
-  const cats = KEYWORDS.filter(([re]) => re.test(text)).map(([, c]) => c);
+  // in cents, so $10.50 stays $10.50
+  const budget = Math.round(Math.min(10000, parseBudget(text, lang) ?? 50) * 100) / 100;
+  const cats = causeCategories(text);
   let ids = CAMPAIGNS.filter((m) => cats.includes(m.category)).map((m) => m.id);
   if (/most need|urgent|wherever|anywhere|best|en çok|ihtiyaç|acil|nereye/i.test(text) || ids.length === 0) {
     const urgent = CAMPAIGNS.filter((m) => m.urgent).map((m) => m.id);
@@ -60,10 +63,11 @@ export function rulePlan(text: string, state: ChainState | null, lang: "en" | "t
   }
   const weights = ids.map((id) => (CAMPAIGNS.find((m) => m.id === id)!.urgent ? 1.5 : 1));
   const total = weights.reduce((a, b) => a + b, 0);
-  let left = budget;
+  let left = Math.round(budget * 100);
   const allocations = ids.map((id, i) => {
-    const amt = i === ids.length - 1 ? left : Math.floor((budget * weights[i]) / total);
-    left -= amt;
+    const cents = i === ids.length - 1 ? left : Math.floor((Math.round(budget * 100) * weights[i]) / total);
+    left -= cents;
+    const amt = cents / 100;
     const m = CAMPAIGNS.find((x) => x.id === id)!;
     return {
       campaignId: id,
@@ -78,6 +82,7 @@ export function rulePlan(text: string, state: ChainState | null, lang: "en" | "t
     allocations,
     mode: "rules",
     intent: "donate",
+    currency: "USD",
     reply: tr ? `${usd(budget)} için ${allocations.length} kampanyaya bir dağılım önerdim. İstediğin tutarı değiştir, sonra cüzdanında tek seferde onayla.` : `Here is a split of ${usd(budget)} across ${allocations.length} campaign${allocations.length > 1 ? "s" : ""}. Adjust any amount, then approve once in your wallet.`,
   };
 }
@@ -99,6 +104,7 @@ You only suggest; the donor confirms in their own wallet. Nothing has been given
 export async function planDonation(text: string, state: ChainState | null, pageLang: "en" | "tr" = "en"): Promise<Plan> {
   const lang = replyLang(text, pageLang);
   const fallback = rulePlan(text, state, lang);
+  if (fallback.askCurrency) return fallback;
   if (fallback.intent === "chat" && ["thanks", "greeting"].includes(chatKind(text))) return fallback;
   if (!process.env.ANTHROPIC_API_KEY && !hasGemini()) return fallback;
   try {
@@ -124,13 +130,15 @@ export async function planDonation(text: string, state: ChainState | null, pageL
     if (!p) return fallback;
     const mode = hasGemini() ? "gemini" : "claude";
     if (p.intent === "chat") return chatPlan(text, lang, mode, p.reply.trim());
-    const budget = Math.min(10000, p.budget_usd > 0 ? p.budget_usd : fallback.budget);
+    // the amount the donor typed wins over the model's reading of it
+    const typed = parseBudget(text, lang);
+    const budget = Math.min(10000, typed ?? (p.budget_usd > 0 ? p.budget_usd : fallback.budget));
     const allocations = p.allocations
       .filter((a) => CAMPAIGNS.some((m) => m.id === a.campaign_id) && a.amount_usd >= 1)
-      .map((a) => ({ campaignId: a.campaign_id, amount: Math.round(a.amount_usd), reason: a.reason }));
-    const sum = allocations.reduce((s, a) => s + a.amount, 0);
-    if (!allocations.length || sum > budget + 1) return fallback;
-    return { reply: p.reply, budget, allocations, mode, intent: "donate" };
+      .map((a) => ({ campaignId: a.campaign_id, amount: Math.round(a.amount_usd * 100) / 100, reason: a.reason }));
+    const sum = Math.round(allocations.reduce((s, a) => s + a.amount, 0) * 100) / 100;
+    if (!allocations.length || sum > budget + 0.001) return fallback;
+    return { reply: p.reply, budget, allocations, mode, intent: "donate", currency: "USD" };
   } catch (e) {
     console.warn("[assistant] Claude unavailable, using rules:", (e as Error).message);
     return fallback;

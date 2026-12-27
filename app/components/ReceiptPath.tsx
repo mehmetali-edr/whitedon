@@ -3,8 +3,9 @@
 // sample campaign's newest invoice that was paid and that a witness confirmed. The invoice and the
 // photo are files this site hosts, and the visitor can hash them and compare with Solana.
 import Link from "next/link";
-import { cleanName, explorer, isUsdc, short, usd, type CampaignView, type ChainState } from "@/lib/chain";
-import { LEAD_ID } from "@/lib/catalog";
+import { cleanName, explorer, fundOf, isUsdc, short, usd, type CampaignView, type ChainState } from "@/lib/chain";
+import { LEAD_ID, metaById } from "@/lib/catalog";
+import { ASNAF, ELIGIBILITY_NOTE, asnafLong, asnafOf } from "@/lib/zakat";
 import { deliveryPhoto, invoiceFile, SAMPLE_PHOTO } from "@/lib/samples";
 import { FingerprintCheck } from "./Fingerprint";
 import { Glyph, type GlyphName } from "./Glyph";
@@ -20,19 +21,27 @@ export function pickReceipt(state: ChainState | null, campaign = LEAD_ID) {
   if (!inv) return null;
   const reg = state.registry;
   // the last gift before the invoice: its trail runs straight into this payment
-  const gift = state.donations.filter((d) => d.campaign === campaign && d.time <= inv.time).sort((a, b) => b.time - a.time)[0];
+  // a zakat gift if there is one (kind 1 on chain), otherwise the last gift
+  const before = state.donations.filter((d) => d.campaign === campaign && d.time <= inv.time).sort((a, b) => b.time - a.time);
+  const gift = before.find((d) => d.kindId === 1) ?? before[0];
+  const zakat = gift?.kindId === 1;
+  const meta = metaById(campaign);
+  const asnaf = meta ? asnafOf(meta) : [];
   const supplier = reg?.suppliers.find((s) => s.wallet === inv.payee);
   const ind = reg?.independents.find((x) => x.wallet === camp.rules!.independent);
   const del = inv.deliveries![0];
   const wit = reg?.witnesses.find((w) => w.wallet === del.witness);
   const pdf = invoiceFile(inv), photo = deliveryPhoto(del.photo);
+  // v8: the recipient's own "I received it" (wallet or one-time code), with the asnaf class
+  const got = inv.receipts?.find((r) => r.confirmed && r.byCode); // only witness codes count
+  const tagged = inv.asnaf ? ASNAF[inv.asnaf - 1] : undefined;
   const steps: Step[] = [
-    { icon: "heart", label: "Gift", main: gift ? `${usd(gift.amount)} donated` : "A donation", sub: gift ? `test dollars from ${short(gift.donor)}, held in the campaign vault` : "held in the campaign vault", href: gift && explorer("address", gift.pda) },
-    { icon: "receipt", label: "Invoice", main: `${usd(inv.amount)} to ${supplier ? cleanName(supplier.legalName) : short(inv.payee)}`, sub: `${inv.description} · file fingerprint ${inv.hash.slice(0, 10)}…`, href: explorer("address", inv.pda), file: pdf ? { href: pdf, label: "Open the invoice", hash: inv.hash } : undefined },
+    { icon: "heart", label: zakat ? "Zakat given" : "Given", main: gift ? `${usd(gift.amount)} ${zakat ? "zakat" : "gift"}` : "A gift", sub: gift ? (zakat ? `niyyah recorded on Solana as zakat · test dollars from ${short(gift.donor)}` : `test dollars from ${short(gift.donor)}; a zakat gift is tagged as zakat and takes this same path`) : "held in the campaign vault", href: gift && explorer("address", gift.pda) },
+    { icon: "receipt", label: "Invoice", main: `${usd(inv.amount)} to ${supplier ? cleanName(supplier.legalName) : short(inv.payee)}`, sub: `${inv.description} · file fingerprint ${inv.hash.slice(0, 10)}…${tagged ? ` · tagged for zakat: ${tagged.name}` : ""}`, href: explorer("address", inv.pda), file: pdf ? { href: pdf, label: "Open the invoice", hash: inv.hash } : undefined },
     { icon: "pen", label: "Approved by", main: ind ? cleanName(ind.name) : short(camp.rules.independent), sub: ind ? `${ind.title} · ${short(ind.wallet)}` : "independent signer", href: ind && explorer("address", ind.pda) },
-    { icon: "box", label: "Received by", main: wit ? cleanName(wit.title) : short(del.witness), sub: `${del.count} ${COND[del.condition]} · photo fingerprint ${del.photo.slice(0, 10)}…`, href: explorer("address", del.pda), file: photo ? { href: photo, label: "Open the photo", hash: del.photo, photo: true } : undefined },
+    { icon: "box", label: "Reached", main: wit ? cleanName(wit.title) : short(del.witness), sub: `${del.count} ${COND[del.condition]} · photo fingerprint ${del.photo.slice(0, 10)}…${got ? ` · the recipient confirmed it ${got.byCode ? "with a one-time code" : "with their wallet"}${got.asnaf ? ` (${ASNAF[got.asnaf - 1]?.name})` : ""}` : ""}`, href: explorer("address", del.pda), file: photo ? { href: photo, label: "Open the photo", hash: del.photo, photo: true } : undefined },
   ];
-  return { camp, paid: inv.amount, testRole: !!ind?.sandbox, steps, track: gift ? `/track/${gift.pda}` : "/track" };
+  return { camp, paid: inv.amount, testRole: !!ind?.sandbox, steps, zakat, asnaf, track: gift ? `/track/${gift.pda}` : "/track" };
 }
 
 /** Why the gift and the invoice differ: gifts are pooled. Every number comes from the campaign on chain. */
@@ -40,7 +49,7 @@ function PoolLine({ c, paid }: { c: CampaignView; paid: number }) {
   return (
     <p className="rp-pool">
       <b>Why don&apos;t the two amounts match?</b> Gifts are pooled in the campaign&apos;s vault: {usd(c.raised)} from {c.donationCount} test {c.donationCount === 1 ? "gift" : "gifts"}. The {usd(paid)} invoice
-      was paid from that pool. After all payouts so far, {usd(c.raised - c.spent)} stays in the vault for the next invoices.
+      was paid from that pool. After all payouts{fundOf(c).refunded ? " and refunds" : ""} so far, {usd(fundOf(c).vault)} stays in the vault{c.zakatRaised ? `, of which ${usd(fundOf(c).zakat)} is zakat` : ""}.
     </p>
   );
 }
@@ -51,7 +60,7 @@ function WhoSigns({ c, testRole }: { c: CampaignView; testRole: boolean }) {
     <div className="rp-who">
       <h3>Who signs?</h3>
       <ul>
-        <li>The charity picks the signers, {COUNT[c.signers.length]} in this campaign. {COUNT[c.threshold][0].toUpperCase() + COUNT[c.threshold].slice(1)} must approve a payout, and all of them if the AI Auditor holds it.</li>
+        <li>The campaign names its signers, {COUNT[c.signers.length]} in this campaign. {COUNT[c.threshold][0].toUpperCase() + COUNT[c.threshold].slice(1)} must approve a payout, and all of them if the AI Auditor holds it.</li>
         <li>One must be an independent signer from the <Link className="x" href="/registry">registry</Link>, who has to approve every payout. Any signer can veto.</li>
         <li>The vault holds {isUsdc(c.mint) ? "Circle's USDC on Solana devnet: test money with no real value." : "tUSD, WhiteDon's own test dollar on Solana devnet. It has no real value."}</li>
       </ul>
@@ -65,8 +74,8 @@ export default function ReceiptPath({ state }: { state: ChainState | null }) {
   return (
     <section className="card pad receipt-path" aria-label="One gift, with its receipts">
       <div className="row between wrap" style={{ gap: 8 }}>
-        <h2 style={{ fontSize: 20 }}>One gift, with its receipts</h2>
-        <span className="chip">Sample run on Solana devnet · test roles</span>
+        <h2 style={{ fontSize: 20 }}>{r?.zakat ? "One zakat, with its receipts" : "One gift, with its receipts"}</h2>
+        <span className="chip">Run on Solana devnet · sandbox test roles</span>
       </div>
       {!r && <div className="note">{state ? "The sample run could not be read from Solana right now." : "Reading Solana…"}</div>}
       {r && (
@@ -91,6 +100,7 @@ export default function ReceiptPath({ state }: { state: ChainState | null }) {
           ))}
         </ol>
       )}
+      {r && r.asnaf.length > 0 && <p className="rp-asnaf"><span className="fund-tag zakat">Asnaf</span> {asnafLong(r.asnaf)}. <span className="note">{ELIGIBILITY_NOTE}</span></p>}
       {r && <PoolLine c={r.camp} paid={r.paid} />}
       {r && <WhoSigns c={r.camp} testRole={r.testRole} />}
       <div className="row wrap" style={{ gap: 10 }}>

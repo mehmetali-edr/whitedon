@@ -16,6 +16,13 @@ const key = (n) => Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileS
 const conn = new Connection(RPC, "confirmed");
 const org = key("org");
 const donor = key("donor-0");
+// These checks send real devnet transactions. They never pick a program by themselves: pass the one to
+// test in PROGRAM_ID (e.g. the test program 4Tdr…). The live program needs an explicit --live as well.
+const LIVE = "Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu";
+const target = process.env.PROGRAM_ID;
+if (!target) { console.error("Set PROGRAM_ID to the program to test (e.g. the test program)."); process.exit(1); }
+if (target === LIVE && !process.argv.includes("--live")) { console.error("PROGRAM_ID is the live program: add --live only if that is really meant."); process.exit(1); }
+idl.address = target;
 const program = new Program(idl, new AnchorProvider(conn, new Wallet(org), {}));
 const mint = new PublicKey(cfg.mint);
 const pda = (seeds) => PublicKey.findProgramAddressSync(seeds, program.programId)[0];

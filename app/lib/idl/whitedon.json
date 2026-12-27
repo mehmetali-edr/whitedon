@@ -448,6 +448,75 @@
       "args": []
     },
     {
+      "name": "approve_signed",
+      "docs": [
+        "v9: approve and keep a record of WHO approved (Approval PDA), so a later signer rotation",
+        "cannot hand an old signer's approval to the new one. If the seat was rotated after the",
+        "invoice was posted, the new signer approves again here even though the seat's bit is set."
+      ],
+      "discriminator": [
+        167,
+        239,
+        209,
+        43,
+        119,
+        39,
+        195,
+        162
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "campaign",
+          "relations": [
+            "invoice"
+          ]
+        },
+        {
+          "name": "invoice",
+          "writable": true
+        },
+        {
+          "name": "approval",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  112,
+                  112,
+                  114,
+                  111,
+                  118,
+                  97,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "invoice"
+              },
+              {
+                "kind": "account",
+                "path": "signer"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "audit",
       "docs": [
         "AI Auditor verdict. `score` is a 0-100 risk score; `hold` means",
@@ -891,6 +960,86 @@
         },
         {
           "name": "condition",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "confirm_receipt",
+      "docs": [
+        "The recipient confirms \"I received it\" with their own wallet. Only sha256(wallet) and the",
+        "asnaf class are stored. One receipt per recipient and invoice."
+      ],
+      "discriminator": [
+        203,
+        36,
+        80,
+        115,
+        249,
+        12,
+        141,
+        170
+      ],
+      "accounts": [
+        {
+          "name": "recipient",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "campaign",
+          "relations": [
+            "invoice"
+          ]
+        },
+        {
+          "name": "invoice"
+        },
+        {
+          "name": "receipt",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  101,
+                  105,
+                  112,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "invoice"
+              },
+              {
+                "kind": "arg",
+                "path": "proof"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "proof",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "asnaf",
           "type": "u8"
         }
       ]
@@ -1374,6 +1523,163 @@
       "args": []
     },
     {
+      "name": "init_zakat_ledger",
+      "docs": [
+        "Creates the campaign's zakat ledger, which records how much of its zakat has been spent.",
+        "Anyone may pay for it. Needed before an asnaf-tagged invoice of a campaign holding zakat is paid."
+      ],
+      "discriminator": [
+        70,
+        149,
+        5,
+        125,
+        205,
+        27,
+        91,
+        62
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "campaign"
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  122,
+                  97,
+                  107,
+                  97,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "campaign"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "issue_receipt_code",
+      "docs": [
+        "A recipient without a wallet: a desk-verified witness issues a one-time code and stores only",
+        "sha256(code). The recipient later redeems the code (anyone may send it for them)."
+      ],
+      "discriminator": [
+        237,
+        155,
+        91,
+        143,
+        229,
+        40,
+        245,
+        203
+      ],
+      "accounts": [
+        {
+          "name": "witness",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "witness_reg",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  116,
+                  110,
+                  101,
+                  115,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "witness"
+              }
+            ]
+          }
+        },
+        {
+          "name": "campaign",
+          "relations": [
+            "invoice"
+          ]
+        },
+        {
+          "name": "invoice"
+        },
+        {
+          "name": "receipt",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  101,
+                  105,
+                  112,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "invoice"
+              },
+              {
+                "kind": "arg",
+                "path": "proof"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "proof",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "asnaf",
+          "type": "u8"
+        }
+      ]
+    },
+    {
       "name": "propose",
       "docs": [
         "A signer proposes a change: kind 0 = replace signer `old` with `new`, kind 1 = close the campaign.",
@@ -1472,6 +1778,64 @@
         {
           "name": "new",
           "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "redeem_receipt_code",
+      "docs": [
+        "The recipient's code, shown once: its sha256 must match the receipt. Then it counts as received."
+      ],
+      "discriminator": [
+        108,
+        89,
+        156,
+        150,
+        251,
+        139,
+        81,
+        249
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "signer": true
+        },
+        {
+          "name": "receipt",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  101,
+                  105,
+                  112,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "receipt.invoice",
+                "account": "Receipt"
+              },
+              {
+                "kind": "account",
+                "path": "receipt.proof",
+                "account": "Receipt"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "code",
+          "type": "bytes"
         }
       ]
     },
@@ -1617,6 +1981,74 @@
       ]
     },
     {
+      "name": "tag_asnaf",
+      "docs": [
+        "The charity tags a pending invoice with the class of zakat recipients (asnaf, 1-8) it serves.",
+        "Only a tagged invoice may be paid with zakat; an untagged one is paid from the other gifts only."
+      ],
+      "discriminator": [
+        208,
+        222,
+        115,
+        4,
+        254,
+        220,
+        212,
+        156
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "campaign"
+          ]
+        },
+        {
+          "name": "campaign",
+          "relations": [
+            "invoice"
+          ]
+        },
+        {
+          "name": "invoice"
+        },
+        {
+          "name": "tag",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  115,
+                  110,
+                  97,
+                  102
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "invoice"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "asnaf",
+          "type": "u8"
+        }
+      ]
+    },
+    {
       "name": "verify_entry",
       "docs": [
         "Step 2: the desk verifies (active = true) or revokes (false) an entry: kind 0 independent,",
@@ -1757,6 +2189,32 @@
   ],
   "accounts": [
     {
+      "name": "Approval",
+      "discriminator": [
+        233,
+        9,
+        153,
+        49,
+        11,
+        222,
+        59,
+        130
+      ]
+    },
+    {
+      "name": "AsnafTag",
+      "discriminator": [
+        62,
+        228,
+        78,
+        31,
+        223,
+        194,
+        144,
+        240
+      ]
+    },
+    {
       "name": "Badge",
       "discriminator": [
         40,
@@ -1887,6 +2345,19 @@
       ]
     },
     {
+      "name": "Receipt",
+      "discriminator": [
+        39,
+        154,
+        73,
+        106,
+        80,
+        102,
+        145,
+        153
+      ]
+    },
+    {
       "name": "Refund",
       "discriminator": [
         15,
@@ -1936,6 +2407,19 @@
         21,
         83,
         28
+      ]
+    },
+    {
+      "name": "ZakatLedger",
+      "discriminator": [
+        242,
+        197,
+        237,
+        145,
+        194,
+        29,
+        112,
+        1
       ]
     }
   ],
@@ -2104,9 +2588,104 @@
       "code": 6032,
       "name": "SandboxEntry",
       "msg": "A sandbox test entry cannot be used in a real campaign"
+    },
+    {
+      "code": 6033,
+      "name": "ZakatNeedsAsnaf",
+      "msg": "Zakat can only pay an invoice tagged with a class of zakat recipients (asnaf)"
+    },
+    {
+      "code": 6034,
+      "name": "ZakatLedgerMissing",
+      "msg": "Paying an asnaf-tagged invoice needs the campaign's zakat ledger"
+    },
+    {
+      "code": 6035,
+      "name": "BadAsnaf",
+      "msg": "Asnaf class must be 1-8 for a zakat campaign and 0 otherwise"
+    },
+    {
+      "code": 6036,
+      "name": "BadProof",
+      "msg": "The receipt proof does not match"
+    },
+    {
+      "code": 6037,
+      "name": "HeldNotFast",
+      "msg": "The Auditor held this invoice: it needs every signer, not the fast path"
+    },
+    {
+      "code": 6038,
+      "name": "SignerLogMissing",
+      "msg": "The campaign's signer log must be passed"
+    },
+    {
+      "code": 6039,
+      "name": "ZakatHeldForReview",
+      "msg": "Unused zakat is held for review by the charity, not refunded by formula"
+    },
+    {
+      "code": 6040,
+      "name": "AsnafMismatch",
+      "msg": "The recipient class does not match the invoice's asnaf tag"
+    },
+    {
+      "code": 6041,
+      "name": "TagAfterApproval",
+      "msg": "An asnaf tag must come before any approval: the signers approve knowing it is zakat"
     }
   ],
   "types": [
+    {
+      "name": "Approval",
+      "docs": [
+        "v9: who approved an invoice (one per signer and invoice)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "signer",
+            "type": "pubkey"
+          },
+          {
+            "name": "at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AsnafTag",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "asnaf",
+            "docs": [
+              "1 fuqara, 2 masakin, 3 amilin, 4 muallafa, 5 riqab, 6 gharimin, 7 fi sabilillah, 8 ibn as-sabil."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
     {
       "name": "Badge",
       "type": {
@@ -2636,6 +3215,57 @@
       }
     },
     {
+      "name": "Receipt",
+      "docs": [
+        "\"I received it\": only a hash (of the recipient's wallet, or of a one-time code) and the asnaf class."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "proof",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "asnaf",
+            "type": "u8"
+          },
+          {
+            "name": "by_code",
+            "type": "bool"
+          },
+          {
+            "name": "confirmed",
+            "type": "bool"
+          },
+          {
+            "name": "issuer",
+            "docs": [
+              "The recipient's wallet (by wallet) or the witness who issued the code."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "Refund",
       "type": {
         "kind": "struct",
@@ -2779,6 +3409,29 @@
           {
             "name": "registrar",
             "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ZakatLedger",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "campaign",
+            "type": "pubkey"
+          },
+          {
+            "name": "zakat_spent",
+            "docs": [
+              "Part of the campaign's zakat already paid out, to asnaf-tagged invoices only."
+            ],
+            "type": "u64"
           },
           {
             "name": "bump",

@@ -144,13 +144,20 @@ export default function DonationAssistant() {
                             <div className="note">{a.reason}</div>
                           </div>
                           <label className="amt">$
-                            <input type="number" min={0} value={a.amount} onChange={(e) => edit(i, a.campaignId, Math.max(0, Number(e.target.value)))} aria-label={title(a.campaignId)} />
+                            <input type="number" min={0} step={0.01} value={a.amount} onChange={(e) => edit(i, a.campaignId, Math.max(0, Math.round(Number(e.target.value) * 100) / 100))} aria-label={title(a.campaignId)} />
                           </label>
                         </div>
                       );
                     })}
+                    {/* what will be signed, in full, before the wallet opens */}
+                    <div className="note" style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "8px 10px" }}>
+                      <b>{lang === "tr" ? "İmzalamadan önce kontrol et" : "Check before you sign"}</b>
+                      <div>{lang === "tr" ? "Para birimi: test ABD doları (tUSD, Solana devnet)" : "Currency: test US dollars (tUSD, Solana devnet)"}</div>
+                      {m.plan.filter((a) => a.amount > 0).map((a) => <div key={a.campaignId}>{title(a.campaignId)}: {usd(a.amount, 2)}</div>)}
+                      <div><b>{lang === "tr" ? "Toplam" : "Total"}: {usd(Math.round(m.plan.reduce((s, a) => s + a.amount * 100, 0)) / 100, 2)}</b></div>
+                    </div>
                     <button className="btn" disabled={busy} onClick={() => confirm(m.plan!)}>
-                      {publicKey ? t.donate(usd(m.plan.reduce((s, a) => s + a.amount, 0))) : t.connect}
+                      {publicKey ? t.donate(usd(Math.round(m.plan.reduce((s, a) => s + a.amount * 100, 0)) / 100, 2)) : t.connect}
                     </button>
                     <div className="note">{m.mode === "claude" ? t.byClaude : m.mode === "gemini" ? t.byGemini : t.byRules} {t.nothing}</div>
                   </div>

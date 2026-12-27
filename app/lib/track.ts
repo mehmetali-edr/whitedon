@@ -4,7 +4,7 @@
 // plus the anchored evidence records (photos, invoice files) from lib/evidence.
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
-import { CHAIN, cleanName, requiredApprovals, short, type DonationView } from "./chain";
+import { CHAIN, cleanName, fundOf, requiredApprovals, short, type DonationView } from "./chain";
 import { seatLabel } from "./ownCampaign";
 import { campaignName, metaById, SIGNER_ROLES } from "./catalog";
 import { deliveryPhoto, invoiceFile } from "./samples";
@@ -13,6 +13,7 @@ import { conn, getState } from "./server";
 import { listEvidence } from "./evidence";
 import { listOrders } from "./orders";
 import { listHandoffs } from "./lastmile";
+import { ASNAF, ELIGIBILITY_NOTE, asnafLong, asnafOf } from "./zakat";
 
 export type Step = {
   kind: "donation" | "vault" | "invoice" | "photo" | "approved" | "released" | "vetoed" | "held" | "waiting" | "lastmile" | "delivery";
@@ -92,11 +93,11 @@ export async function track(ref: string): Promise<Track | null> {
     if (!c) continue;
     const kind = KIND_LABEL[d.kindId]?.en ?? "Gift";
     const steps: Step[] = [
-      { kind: "donation", title: `${kind} of ${usd(d.amount)} donated`, who: d.donor, tx: sig, addr: sig ? undefined : d.pda, at: d.time, tone: "ok" },
+      { kind: "donation", title: `${kind} of ${usd(d.amount)} donated`, detail: d.kindId === 1 && meta && asnafOf(meta).length ? `Zakat, with the niyyah recorded on chain. Asnaf: ${asnafLong(asnafOf(meta))}. ${ELIGIBILITY_NOTE}` : undefined, who: d.donor, tx: sig, addr: sig ? undefined : d.pda, at: d.time, tone: "ok" },
       {
         kind: "vault",
         title: "Held in the campaign vault on Solana",
-        detail: `Vault now holds ${usd(c.raised - c.spent)} of ${usd(c.raised)} given; ${usd(c.spent)} paid to suppliers. Only the program can move it, and only after the signers approve an audited invoice.`,
+        detail: `Vault now holds ${usd(fundOf(c).vault)} of ${usd(c.raised)} given${fundOf(c).refunded ? ` (${usd(fundOf(c).refunded)} refunded)` : ""}; ${usd(c.spent)} paid to suppliers. Only the program can move it, and only after the signers approve an audited invoice.`,
         addr: c.vault,
         at: d.time,
       },
@@ -144,7 +145,7 @@ export async function track(ref: string): Promise<Track | null> {
           addr: inv.pda,
           tone: "ok",
         });
-      if (inv.status === "paid") steps.push({ kind: "released", title: `${usd(inv.amount)} paid straight to ${supplierName(inv.payee)}`, detail: "The program sent it from the vault to the supplier's wallet, not to the charity.", addr: inv.payee, tone: "ok" });
+      if (inv.status === "paid") steps.push({ kind: "released", title: `${usd(inv.amount)} paid straight to ${supplierName(inv.payee)}`, detail: "The program sent it from the vault to the supplier's wallet, not to the charity." + (inv.asnaf ? ` Tagged for zakat: ${ASNAF[inv.asnaf - 1]?.name} (${ASNAF[inv.asnaf - 1]?.en}), so the campaign's zakat could pay it; untagged invoices may only use the other gifts.` : ""), addr: inv.payee, tone: "ok" });
       if (inv.status === "vetoed")
         steps.push({ kind: "vetoed", title: "Vetoed: the money stays in the vault", who: inv.vetoedBy ? (inv.vetoedBy === c.rules?.independent ? cleanName(reg?.independents.find((x) => x.wallet === inv.vetoedBy)?.name ?? "the independent signer") : signerName(inv.vetoedBy)) : undefined, addr: inv.pda, tone: "bad" });
       for (const p of ev.filter((e) => e.kind === "delivery" && e.stage === "after"))
@@ -162,6 +163,15 @@ export async function track(ref: string): Promise<Track | null> {
           tone: del.condition === "ok" ? "ok" : "warn",
         });
       }
+      for (const r of [...(inv.receipts ?? [])].filter((x) => x.confirmed).sort((a, b) => a.at - b.at))
+        steps.push({
+          kind: "delivery",
+          title: "The recipient confirmed: “I received it”",
+          detail: `${r.byCode ? "With a one-time code from the witness: only the code's fingerprint is on chain, no name and no wallet" : "Claimed by a wallet, not counted: any wallet can send this, so only a code from a registered witness counts as a confirmation"}${r.asnaf ? `. Class of recipient: ${ASNAF[r.asnaf - 1]?.name} (${ASNAF[r.asnaf - 1]?.en}), as the charity assessed it` : ""}. ${r.asnaf ? ELIGIBILITY_NOTE : ""}`.trim(),
+          addr: r.pda,
+          at: r.at,
+          tone: "ok",
+        });
       for (const h of handoffs.filter((x) => x.ref === inv.pda)) {
         const got = h.confirmations.reduce((a, x) => a + x.count, 0);
         const bad = h.confirmations.filter((x) => x.condition !== "ok").length;

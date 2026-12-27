@@ -10,11 +10,22 @@ import type { Order } from "./orderTypes";
 import { unitOf } from "./orderTypes";
 import { indexFor, normItem, normUnit, priceCheck, DISASTERS, type PricePoint } from "./priceRules";
 import { store } from "./store";
+import { isPublicId } from "./publicTotals";
+import { ARCHIVE } from "./catalog";
+
+import { isTestCampaign } from "./ownCampaign";
+
+/** Invoices of the sample campaigns (showcase, archive) and of test campaigns are demo data, kept apart from real purchases. */
+function isDemoCampaign(id: number, state: Partial<Pick<ChainState, "campaigns" | "registry">> | null) {
+  if (isPublicId(id) || ARCHIVE.some((m) => m.id === id)) return true;
+  const c = state?.campaigns?.find((x) => x.id === id);
+  return !!c && isTestCampaign(c, state?.registry);
+}
 
 const SEED = (seed.points as Omit<PricePoint, "source">[]).map((p) => ({ ...p, source: "seed" as const }));
 
 /** Seed points + approved (paid) invoices. The unit comes from the linked order, else from the catalogue name. */
-export function buildPoints(state: Pick<ChainState, "invoices"> | null, orders: Order[]): PricePoint[] {
+export function buildPoints(state: (Pick<ChainState, "invoices"> & Partial<Pick<ChainState, "campaigns" | "registry">>) | null, orders: Order[]): PricePoint[] {
   const real: PricePoint[] = [];
   for (const inv of state?.invoices ?? []) {
     if (inv.status !== "paid") continue;
@@ -28,7 +39,7 @@ export function buildPoints(state: Pick<ChainState, "invoices"> | null, orders: 
       unitPrice: Number(m[3].replace(/,/g, "")),
       date: new Date(inv.time * 1000).toISOString().slice(0, 10),
       city: metaById(inv.campaign)?.location.split(",")[0],
-      source: "invoice",
+      source: isDemoCampaign(inv.campaign, state) ? "demo" : "invoice",
       ref: inv.pda,
     });
   }
@@ -45,7 +56,8 @@ export function indexTable(points: PricePoint[]) {
   return keys
     .map((k) => {
       const [item, unit] = k.split("|");
-      const stats = indexFor(points, item, unit)!;
+      const stats = indexFor(points, item, unit);
+      if (!stats) return null; // every point is older than the index window
       const baselines = DISASTERS.map((d) => {
         const s = Date.parse(d.start);
         const b = indexFor(points, item, unit, s - 1, s - 180 * 86_400_000);
@@ -60,7 +72,7 @@ export function indexTable(points: PricePoint[]) {
       }).filter(Boolean);
       return { ...stats, realCount: stats.count - stats.seedCount, baselines };
     })
-    .filter((r) => r.count > 0)
+    .filter((r): r is NonNullable<typeof r> => !!r && r.count > 0)
     .sort((a, b) => a.item.localeCompare(b.item));
 }
 

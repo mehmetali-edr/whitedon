@@ -8,7 +8,7 @@ import { SHOWCASE_IDS, campaignName, metaById } from "./catalog";
 import { anchorAs } from "./memoServer";
 import { memoText } from "./memo";
 import { keys } from "./server";
-import { store } from "./store";
+import { store, withKeyLock } from "./store";
 import { receiptRecord, redirectRecord, remaining, type InkindState, type Need, type Shipment } from "./inkindTypes";
 
 /** Sample need lists (item = prices.json name). Nothing counts as received until a depot signs for it. */
@@ -73,7 +73,7 @@ export async function checkPledge(campaign: number, item: string, qty: number) {
   };
 }
 
-export async function pledge(donor: string, campaign: number, item: string, qty: number) {
+async function pledgeUnlocked(donor: string, campaign: number, item: string, qty: number) {
   qty = Math.floor(qty);
   if (!(qty > 0) || qty > 10000) throw new Error("Enter a valid quantity.");
   const chk = await checkPledge(campaign, item, qty);
@@ -85,7 +85,7 @@ export async function pledge(donor: string, campaign: number, item: string, qty:
   return sh;
 }
 
-export async function markShipped(donor: string, code: string, tracking: string) {
+async function markShippedUnlocked(donor: string, code: string, tracking: string) {
   const s = await readInkind();
   const sh = s.shipments.find((x) => x.code === code && x.donor === donor);
   if (!sh) throw new Error("Shipment not found for this wallet.");
@@ -103,7 +103,7 @@ const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 type ReceiptIn = { code: string; qty: number; condition: "ok" | "damaged" };
 
 /** The depot confirms what arrived. The charity key signs the record hash; surplus is flagged. */
-export async function receive(i: ReceiptIn) {
+async function receiveUnlocked(i: ReceiptIn) {
   const s0 = await readInkind();
   const sh = s0.shipments.find((x) => x.code === i.code.trim().toUpperCase());
   if (!sh) throw new Error("No shipment with this code.");
@@ -133,7 +133,7 @@ export async function receive(i: ReceiptIn) {
 }
 
 /** Moves the surplus of a received shipment to another campaign that needs the item (also signed). */
-export async function redirectSurplus(code: string, to: number) {
+async function redirectSurplusUnlocked(code: string, to: number) {
   const s0 = await readInkind();
   const sh = s0.shipments.find((x) => x.code === code);
   if (!sh || sh.status !== "received") throw new Error("The shipment must be received first.");
@@ -159,3 +159,15 @@ export async function inkindProofs() {
   const s = await readInkind();
   return s.shipments.filter((x) => x.recordHash).map((x) => ({ code: x.code, hash: x.recordHash!, tx: x.memoTx!, redirect: x.redirect }));
 }
+
+/** read-modify-write of the in-kind state, one save at a time */
+export const pledge = (donor: string, campaign: number, item: string, qty: number) => withKeyLock(KEY, () => pledgeUnlocked(donor, campaign, item, qty));
+
+/** read-modify-write of the in-kind state, one save at a time */
+export const markShipped = (donor: string, code: string, tracking: string) => withKeyLock(KEY, () => markShippedUnlocked(donor, code, tracking));
+
+/** read-modify-write of the in-kind state, one save at a time */
+export const receive = (i: ReceiptIn) => withKeyLock(KEY, () => receiveUnlocked(i));
+
+/** read-modify-write of the in-kind state, one save at a time */
+export const redirectSurplus = (code: string, to: number) => withKeyLock(KEY, () => redirectSurplusUnlocked(code, to));

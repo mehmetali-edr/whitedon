@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { CATEGORIES, type CampaignMeta } from "@/lib/catalog";
 import { explorer, usd, type CampaignView, type InvoiceView } from "@/lib/chain";
+import { ELIGIBILITY_NOTE, SADAQAH_WHY, asnafLabel, asnafLong, asnafOf } from "@/lib/zakat";
 import { CatGlyph } from "./Glyph";
 
 export function Progress({ c }: { c: Pick<CampaignView, "raised" | "goal" | "spent"> }) {
@@ -23,6 +24,16 @@ export function Progress({ c }: { c: Pick<CampaignView, "raised" | "goal" | "spe
   );
 }
 
+/** "Zakat · Fuqara, Masakin" or "Sadaqah": follows the on-chain zakat rule. */
+export function FundTag({ meta, inline }: { meta: CampaignMeta; inline?: boolean }) {
+  const a = asnafOf(meta);
+  return (
+    <span className={`fund-tag ${a.length ? "zakat" : "sadaqah"}${inline ? " inline" : ""}`} title={a.length ? `Zakat-eligible. Asnaf: ${asnafLong(a)}. ${ELIGIBILITY_NOTE}` : `Sadaqah only. ${SADAQAH_WHY[meta.category] ?? ""}`}>
+      {a.length ? <>Zakat · {asnafLabel(a)}</> : "Sadaqah"}
+    </span>
+  );
+}
+
 export function CampaignCard({ meta, c }: { meta: CampaignMeta; c?: CampaignView }) {
   const view = c ?? { raised: 0, goal: meta.goalUsd, spent: 0 };
   return (
@@ -38,6 +49,7 @@ export function CampaignCard({ meta, c }: { meta: CampaignMeta; c?: CampaignView
       <div className="body">
         <h3>{meta.title}</h3>
         <div className="note">{meta.location} · {meta.org}</div>
+        <FundTag meta={meta} />
         <div style={{ marginTop: "auto" }}>
           <Progress c={view} />
         </div>

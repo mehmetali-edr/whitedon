@@ -53,7 +53,7 @@ export async function runStep(step: Step) {
       goalUsd: 20000,
       location: "Fernoska, fictional place",
       org: "Fernoska Relief Volunteers",
-      blurb: "Overnight floods left 80 families without shelter. Tents, blankets and hot meals for the first two weeks.",
+      blurb: "Overnight floods left 80 families without shelter. Tents, blankets and food parcels handed to each family for the first two weeks.",
       lines: [],
       mode: "rules",
     }, MINT); // the demo mints tUSD to its donors, so its campaign holds tUSD
@@ -89,7 +89,7 @@ export async function runStep(step: Step) {
 
   if (step === "invoices") {
     const lines = [
-      { key: "fair", desc: "300 × Hot meal @ $4.5", amount: 1350, payee: 1 },
+      { key: "fair", desc: "30 × Food parcel (family, 1 week) @ $45", amount: 1350, payee: 1 },
       { key: "inflated", desc: "40 × Family tent (4-person) @ $320", amount: 12800, payee: 2 },
     ];
     const txs: string[] = [];
@@ -106,7 +106,7 @@ export async function runStep(step: Step) {
       out[l.key] = pda.toBase58();
     }
     write({ ...d, fair: out.fair, inflated: out.inflated, txs: { ...d.txs, invoices: txs } });
-    return { text: "The organiser submitted two supplier invoices: 300 hot meals at $4.50 and 40 tents at $320 each.", txs };
+    return { text: "The organiser submitted two supplier invoices: 30 food parcels at $45, handed to each family, and 40 tents at $320 each.", txs };
   }
 
   if (step === "audit") {
@@ -120,7 +120,7 @@ export async function runStep(step: Step) {
     write({ ...d, txs: { ...d.txs, audit: notes.map((n) => n.tx!).filter(Boolean) } });
     const held = notes.find((n) => n.hold);
     return {
-      text: held ? `AI Auditor: meals look fair. Tents held, risk ${held.score}/100. ${held.verdict}` : "AI Auditor reviewed both invoices.",
+      text: held ? `AI Auditor: food parcels look fair. Tents held, risk ${held.score}/100. ${held.verdict}` : "AI Auditor reviewed both invoices.",
       txs: notes.map((n) => n.tx!).filter(Boolean),
       link: "/review",
     };
@@ -145,7 +145,7 @@ export async function runStep(step: Step) {
       [org, s0, s1]
     );
     write({ ...d, txs: { ...d.txs, sign: [veto, pay] } });
-    return { text: "The community representative vetoed the tents, so $12,800 stays in the vault. Two signers approved the meals and the supplier was paid in the same transaction.", txs: [veto, pay], link: "/ledger" };
+    return { text: "The community representative vetoed the tents, so $12,800 stays in the vault. Two signers approved the food parcels and the supplier was paid in the same transaction.", txs: [veto, pay], link: "/ledger" };
   }
 
   // impact: the first donor claims the Helping Hand badge with their receipt
@@ -163,7 +163,7 @@ export async function runStep(step: Step) {
     txs.push(await sendTx(new Transaction().add(ix), [donor]));
   }
   write({ ...d, txs: { ...d.txs, impact: txs } });
-  return { text: "The $5,000 donor can now see exactly which meals their money bought, what was stopped, and holds a soulbound Helping Hand badge.", txs, link: `/impact?wallet=${d.donor}` };
+  return { text: "The $5,000 donor can now see exactly which food parcels their money bought, what was stopped, and holds a soulbound Helping Hand badge.", txs, link: `/impact?wallet=${d.donor}` };
 }
 
 /** Removes the demo campaign from the site (its chain history stays). */

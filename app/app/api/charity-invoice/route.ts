@@ -1,7 +1,7 @@
 // Invoices of campaigns run from the charity's own wallet.
 // JSON { action: "build" }: checks the line, the payee and the file's fingerprint, returns an UNSIGNED transaction.
 // multipart { invoice, file }: once it is on Solana, records the file's fingerprint and runs the AI Auditor.
-import { buildInvoice, recordInvoice } from "@/lib/charityInvoices";
+import { buildInvoice, buildTag, recordInvoice } from "@/lib/charityInvoices";
 import { requireRole, sessionAddress } from "@/lib/auth";
 import { programError } from "@/lib/errors";
 import { INVOICE_MIME, MAX_INVOICE_FILE } from "@/lib/ownCampaign";
@@ -15,7 +15,21 @@ export async function POST(req: Request) {
   if (rl) return rl;
   try {
     if (!upload) {
-      const b = await body(req, SCHEMAS.charityInvoice);
+      const raw = await req.json().catch(() => null);
+      const h = new Headers(req.headers);
+      h.delete("content-length");
+      const again = new Request(req.url, { method: "POST", headers: h, body: JSON.stringify(raw) });
+      if (raw?.action === "tag") {
+        // tag an invoice that is already on Solana (a charity's own zakat campaign)
+        const t = await body(again, SCHEMAS.charityTag);
+        if (t instanceof Response) return t;
+        const inv = (await getState(0)).invoices.find((i) => i.pda === t.invoice);
+        if (!inv) return Response.json({ error: "Unknown invoice." }, { status: 404 });
+        const deny = await requireRole(req, { kind: "charity", campaign: inv.campaign });
+        if (deny) return deny;
+        return Response.json(await buildTag(sessionAddress(req)!, t));
+      }
+      const b = await body(again, SCHEMAS.charityInvoice);
       if (b instanceof Response) return b;
       const deny = await requireRole(req, { kind: "charity", campaign: Number(b.campaign) });
       if (deny) return deny;

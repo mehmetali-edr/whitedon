@@ -42,7 +42,7 @@ export default function ForCharities() {
 
       <section className="cards" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
         <div className="card pad grid" style={{ gap: 6 }}><b>Licensed NGOs</b><span className="note">Earn trust faster in a disaster: donors see the vault, the invoices and the delivery proof.</span></div>
-        <div className="card pad grid" style={{ gap: 6 }}><b>Faith communities</b><span className="note">Zakat kept apart and paid only to eligible causes; receipts for tithe, tzedakah, dasvandh and dana.</span></div>
+        <div className="card pad grid" style={{ gap: 6 }}><b>Zakat committees and mosques</b><span className="note">Zakat kept apart and paid only to causes that serve a class of recipients (asnaf), with a receipt for each payout.</span></div>
         <div className="card pad grid" style={{ gap: 6 }}><b>CSR teams</b><span className="note">One programme across many partner charities, with reports sponsors can verify themselves.</span></div>
         <div className="card pad grid" style={{ gap: 6 }}><b>Suppliers</b><span className="note">Confirm orders with a wallet or a one-time code and get paid on chain, no chasing.</span></div>
       </section>

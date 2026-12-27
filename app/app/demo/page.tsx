@@ -11,10 +11,10 @@ import { Glyph } from "@/components/Glyph";
 const STEPS = [
   { key: "campaign", title: "A disaster hits", who: "Campaign agent", body: "An organiser types one sentence. The agent drafts the campaign and opens it on Solana with three signers and the AI Auditor." },
   { key: "donate", title: "People give", who: "Donors", body: "Three donors give. Each gift lands in a vault owned by the program, not by any person, and writes a public receipt." },
-  { key: "invoices", title: "Suppliers send invoices", who: "Organiser", body: "One fair invoice for hot meals, one with tents priced well above market." },
+  { key: "invoices", title: "Suppliers send invoices", who: "Organiser", body: "One fair invoice for food parcels handed to each family, one with tents priced well above market." },
   { key: "audit", title: "The AI Auditor checks", who: "AI Auditor", body: "Prices are compared with fair-market ranges. Suspicious invoices are held: now every signer must agree." },
-  { key: "sign", title: "Humans decide", who: "Signers", body: "One veto stops the tents. Two approvals pay the meal supplier in the same transaction." },
-  { key: "impact", title: "Donors see the result", who: "Donor", body: "The donor sees which meals their money bought, what was stopped, and claims a soulbound badge." },
+  { key: "sign", title: "Humans decide", who: "Signers", body: "One veto stops the tents. Two approvals pay the food supplier in the same transaction." },
+  { key: "impact", title: "Donors see the result", who: "Donor", body: "The donor sees which food parcels their money bought, what was stopped, and claims a soulbound badge." },
 ] as const;
 
 const SAVE_KEY = "whitedon-demo-progress";
@@ -86,7 +86,7 @@ function StepVisual({ k, r }: { k: string; r: Exclude<Result, { error: string }>
   if (k === "invoices") {
     return (
       <div className="dv dv-invoices">
-        <div className="dv-inv"><b>300 × Hot meal</b><span>$4.50 each · $1,350</span></div>
+        <div className="dv-inv"><b>30 × Food parcel (family, 1 week)</b><span>$45 each · $1,350</span></div>
         <div className="dv-inv warn"><b>40 × Family tent</b><span>$320 each · $12,800</span><em>+45% vs market</em></div>
       </div>
     );
@@ -95,7 +95,7 @@ function StepVisual({ k, r }: { k: string; r: Exclude<Result, { error: string }>
     const held = r.text.match(/risk (\d+)\/100/)?.[1] ?? "70";
     return (
       <div className="dv dv-invoices">
-        <div className="dv-inv ok"><b>Hot meals</b><span className="dv-score">Risk 5/100</span><em>Fair · 2 of 3 signers</em></div>
+        <div className="dv-inv ok"><b>Food parcels</b><span className="dv-score">Risk 5/100</span><em>Fair · 2 of 3 signers</em></div>
         <div className="dv-inv bad"><b>Family tents</b><span className="dv-score">Risk {held}/100</span><em>HELD · all 3 signers</em></div>
       </div>
     );
@@ -104,7 +104,7 @@ function StepVisual({ k, r }: { k: string; r: Exclude<Result, { error: string }>
     return (
       <div className="dv dv-stamps">
         <span className="mini-stamp veto">VETOED<small>$12,800 stays in the vault</small></span>
-        <span className="mini-stamp paid">PAID<small>$1,350 to the meal supplier</small></span>
+        <span className="mini-stamp paid">PAID<small>$1,350 to the food supplier</small></span>
       </div>
     );
   }

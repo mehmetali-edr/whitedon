@@ -2,7 +2,7 @@
 // or commit (the donor's wallet signed it; checked on Solana). See lib/hawl.ts.
 // Private: declared wealth, nisab, school and receipts are answered only to the wallet's owner,
 // signed in with that wallet (Sign In With Solana).
-import { commit, fastForward, hawlView, prepare, zakatState } from "@/lib/hawl";
+import { commit, fastForward, hawlView, personOf, prepare, zakatState } from "@/lib/hawl";
 import { limited } from "@/lib/ratelimit";
 import { sessionAddress } from "@/lib/auth";
 import { SCHEMAS, body } from "@/lib/validate";
@@ -10,11 +10,12 @@ import { SCHEMAS, body } from "@/lib/validate";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const wallet = new URL(req.url).searchParams.get("wallet") ?? "";
+  const q = new URL(req.url).searchParams;
+  const wallet = q.get("wallet") ?? "";
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) return Response.json({ error: "Invalid wallet" }, { status: 400 });
   const deny = ownerOnly(req, wallet);
   if (deny) return deny;
-  return Response.json(hawlView(await zakatState(wallet)));
+  return Response.json(hawlView(await zakatState(wallet, personOf(q.get("person")))));
 }
 
 /** Null when the request is signed in as this wallet; otherwise 401 (no session) or 403 (another wallet). */
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
   try {
     if (b.action === "prepare") return Response.json(await prepare(b));
     if (b.action === "commit") return Response.json(await commit(b));
-    if (b.action === "demo-forward") return Response.json(await fastForward(String(b.wallet ?? "")));
+    if (b.action === "demo-forward") return Response.json(await fastForward(String(b.wallet ?? ""), personOf((b as { person?: unknown }).person)));
     return Response.json({ error: "Unknown action" }, { status: 400 });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 400 });

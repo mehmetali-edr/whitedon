@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --test tests/*.test.mts"
+    "test": "tsx --test tests/*.test.mts",
+    "typecheck": "next typegen && tsc --noEmit -p ."
   },
   "dependencies": {
     "@anchor-lang/core": "^1.2.2",

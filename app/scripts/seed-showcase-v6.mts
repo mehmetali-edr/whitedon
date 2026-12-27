@@ -16,7 +16,7 @@ import fs from "node:fs";
 import { BN } from "@anchor-lang/core";
 import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { CHAIN, MINT, campaignPda, configPda, deliveryAccounts, deliveryPda, donationPda, explorer, independentPda, invoicePda, ruleAccounts, rulesPda, supplierPda, toUnits, vaultPda, witnessPda, type InvoiceView } from "../lib/chain";
+import { CHAIN, MINT, asnafTagPda, zakatLedgerPda, campaignPda, configPda, deliveryAccounts, deliveryPda, donationPda, explorer, independentPda, invoicePda, ruleAccounts, rulesPda, supplierPda, toUnits, vaultPda, witnessPda, type InvoiceView } from "../lib/chain";
 import { SHOWCASE_IDS, metaById } from "../lib/catalog";
 import { SUPPLIERS } from "../lib/suppliers";
 import { auditInvoice } from "../lib/auditor";
@@ -128,6 +128,18 @@ async function invoice(id: number, i: Invoice) {
         .accounts({ authority: org.publicKey, campaign: c, invoice: pda }).remainingAccounts(ruleAccounts(c, payee, independent.publicKey)).instruction(),
     ], [org]);
   }
+  // v8: tag the asnaf class before the payout, so the campaign's zakat may pay it
+  // only a pending invoice with no approval yet can be tagged (v9.1); an invoice paid before tags existed stays untagged
+  const cur = DRY ? undefined : await view();
+  const taggable = !cur || (cur.status === "pending" && (cur.approvals?.length ?? 0) === 0);
+  if (i.asnaf && !(await exists(zakatLedgerPda(c)))) {
+    await run(`zakat ledger for ${id}`, [await programAs(org).methods.initZakatLedger().accounts({ payer: org.publicKey, campaign: c, ledger: zakatLedgerPda(c), systemProgram: SystemProgram.programId }).instruction()], [org]);
+  }
+  if (i.asnaf && taggable && !(await exists(asnafTagPda(pda)))) {
+    await run(`tag ${what} with asnaf ${i.asnaf}`, [
+      await programAs(org).methods.tagAsnaf(i.asnaf).accounts({ authority: org.publicKey, campaign: c, invoice: pda, tag: asnafTagPda(pda), systemProgram: SystemProgram.programId }).instruction(),
+    ], [org]);
+  } else if (i.asnaf && !taggable) say(`${what}: already ${cur?.status} before tags existed, stays untagged`);
   if (DRY) return say(`${what}: Auditor, then ${i.end}${i.photo ? `, then delivery confirmed with ${i.photo}` : ""}`);
 
   let inv = await view();

@@ -8,8 +8,9 @@
 import { LEAD_ID } from "./catalog";
 import prices from "./prices.json";
 
-export type PricePoint = { item: string; unit: string; unitPrice: number; date: string; city?: string; org?: string; source: "invoice" | "seed"; ref?: string };
-export type IndexStats = { item: string; unit: string; median: number; min: number; max: number; count: number; seedCount: number; lastDate: string | null };
+export type PricePoint = { item: string; unit: string; unitPrice: number; date: string; city?: string; org?: string; source: "invoice" | "seed" | "demo"; ref?: string };
+/** seedCount: seed + demo points (sample campaigns), never real purchases; realCount = count − seedCount */
+export type IndexStats = { item: string; unit: string; median: number; min: number; max: number; count: number; seedCount: number; demoCount: number; lastDate: string | null };
 export type Disaster = { id: string; name: string; start: string; days: number; campaigns: number[]; cities: string[] };
 export type PriceLevel = "ok" | "flag" | "hold" | "unknown";
 export type PriceCheck = {
@@ -74,7 +75,8 @@ export function indexFor(points: PricePoint[], item: string, unit: string, to = 
     min: r2(Math.min(...v)),
     max: r2(Math.max(...v)),
     count: ps.length,
-    seedCount: ps.filter((p) => p.source === "seed").length,
+    seedCount: ps.filter((p) => p.source !== "invoice").length,
+    demoCount: ps.filter((p) => p.source === "demo").length,
     lastDate: ps.map((p) => p.date).sort().at(-1) ?? null,
   };
 }
@@ -102,11 +104,14 @@ export function priceCheck(points: PricePoint[], item: string, unit: string, uni
   if (!stats) return { ...base, overPct: 0, level: "unknown", reason: `No price history for ${normItem(item)} per ${normUnit(unit)} yet; the signers check the quotes instead.` };
   const over = unitPrice / stats.median - 1;
   const what = d ? `the pre-disaster median (${money(stats.median)}, ${stats.count} purchases before ${d.name})` : `the platform's median (${money(stats.median)}, ${stats.count} purchases, range ${money(stats.min)}–${money(stats.max)})`;
-  const seedNote = stats.seedCount === stats.count ? " Demo seed data only." : "";
+  const demoOnly = stats.seedCount === stats.count;
+  const seedNote = demoOnly ? " Demo data only (seed and sample campaigns), so this is no evidence about the real price." : stats.seedCount ? ` ${stats.seedCount} of the ${stats.count} points are demo data.` : "";
   if (over > HOLD_OVER)
     return { ...base, overPct: r2(over * 100), level: "hold", reason: `${money(unitPrice)} per ${base.unit} is ${pct(over)} above ${what}. Held until every signer has seen the comparison.${seedNote}` };
   if (over > FLAG_OVER)
     return { ...base, overPct: r2(over * 100), level: "flag", reason: `${money(unitPrice)} per ${base.unit} is ${pct(over)} above ${what}. The charity should explain it.${seedNote}` };
+  // without real purchases to compare with, a price is not "fine": it is unchecked
+  if (demoOnly) return { ...base, overPct: r2(over * 100), level: "unknown", reason: `No real price history for ${base.item} per ${base.unit} yet; the signers check the quotes.${seedNote}` };
   return { ...base, overPct: r2(over * 100), level: "ok", reason: `${money(unitPrice)} per ${base.unit} is ${over > 0 ? pct(over) + " above" : over < 0 ? pct(-over) + " below" : "at"} ${what}.${seedNote}` };
 }
 

@@ -10,10 +10,12 @@ import { ownRun, seatLabel } from "@/lib/ownCampaign";
 import Stamp, { type StampData } from "@/components/Stamp";
 import { SIGNER_ROLES } from "@/lib/catalog";
 import { ended, requiredApprovals, short, timedOut, usd } from "@/lib/chain";
+import { PAYOUT_LABEL, payoutState } from "@/lib/invoiceState";
 import { useChain, refreshChain } from "@/lib/useChain";
 import { AddrLink, StatusChip, TxLink, ago, campaignName } from "@/components/Bits";
 import { MultisigFlow, SIGNER_THEME, SignerIcon } from "@/components/SignerIcons";
 import { Glyph } from "@/components/Glyph";
+import { ASNAF, zakatEligible } from "@/lib/zakat";
 
 const ROLE_NOTES = [
   "Works on the ground with the organiser. Confirms goods were delivered.",
@@ -48,6 +50,20 @@ function Signers() {
   const key = me;
   const invs = (state?.invoices ?? []).filter((i) => seats.has(i.campaign));
   const queue = invs.filter((i) => i.status === "pending" && !i.withdrawn && !i.approvals.includes(seats.get(i.campaign)!));
+  // fully approved, only the payout transaction is left: shown apart, with a safe way to finish it
+  const ready = invs.filter((i) => !i.withdrawn && payoutState(state!.campaigns.find((x) => x.id === i.campaign)!, i) === "ready");
+  async function payout(invoice: string) {
+    setBusy(invoice + "payout");
+    try {
+      const j = await fetch("/api/payout", { method: "POST", body: JSON.stringify({ invoice }) }).then((r) => r.json());
+      if (!j.ok) throw new Error(j.error);
+      refreshChain();
+    } catch (e) {
+      alert(programError(e));
+    } finally {
+      setBusy(null);
+    }
+  }
   const history = invs.filter((i) => i.approvals.includes(seats.get(i.campaign)!) || i.vetoedBy === key);
   const vetoes = invs.filter((i) => i.vetoedBy === key).length;
 
@@ -142,7 +158,8 @@ function Signers() {
               return (
                 <div className="li" key={inv.pda}>
                   <div>
-                    <b>{inv.description}</b> · {usd(inv.amount)}
+                    <b>{inv.description}</b> · {usd(inv.amount)}{" "}
+                    {zakatEligible(c.category) && (inv.asnaf ? <span className="chip ok">zakat · {ASNAF[inv.asnaf - 1]?.name}</span> : <span className="chip">not zakat: general gifts only</span>)}
                     <div className="note">
                       {campaignName(inv.campaign)} · {inv.audited ? `AI risk ${inv.aiScore}/100${inv.aiHeld ? " · HELD, needs all signers" : ""}` : "not audited yet"} · {inv.approvals.length}/{need} approvals{c.rules && !inv.approvals.includes(c.signers.indexOf(c.rules.independent)) ? " · needs the independent signer" : ""} · {ago(inv.time)}
                     </div>
@@ -151,7 +168,7 @@ function Signers() {
                     {ended(c) && <div className="note" style={{ color: "var(--bad)" }}>This campaign has ended: the invoice can no longer be paid.</div>}
                   </div>
                   <div className="row">
-                    {!ended(c) && !!c.ext?.fastCap && inv.amount <= c.ext.fastCap && (
+                    {!ended(c) && !inv.aiHeld && !!c.ext?.fastCap && inv.amount <= c.ext.fastCap && (
                       <button className="btn sm" title={`Disaster fast path: one signer pays up to ${usd(c.ext.fastCap)} before the audit; the Auditor reviews it afterwards`} disabled={busy !== null}
                         onClick={() => run(inv.pda + "fast", () => fastPay(connection, wallet, c, inv), "Paid on the fast path. The AI Auditor reviews it now and the result is shown on the invoice.")}>
                         <Glyph name="bolt" size={13} /> Pay now
@@ -164,6 +181,24 @@ function Signers() {
               );
             })}
           </div>
+          {ready.length > 0 && (
+            <div className="card pad">
+              <div className="row between" style={{ marginBottom: 6 }}>
+                <h2 style={{ fontSize: 19 }}>Approved, waiting for payout</h2>
+                <span className="chip">{ready.length}</span>
+              </div>
+              <div className="note">Every approval is in. The payout is one more transaction; the program checks all the rules again before it pays the supplier.</div>
+              {ready.map((inv) => (
+                <div className="li" key={inv.pda}>
+                  <div>
+                    <b>{inv.description}</b> · {usd(inv.amount)}
+                    <div className="note">{campaignName(inv.campaign)} · {PAYOUT_LABEL.ready} · {inv.approvals.length} approvals{inv.approvedBy?.length ? ` · signed by ${inv.approvedBy.map((a) => short(a.signer)).join(", ")}` : ""}</div>
+                  </div>
+                  <button className="btn sm" disabled={busy !== null} onClick={() => payout(inv.pda)}>{busy === inv.pda + "payout" ? "Paying…" : "Complete the payout"}</button>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="card pad grid" style={{ gap: 10 }}>
             <div className="row between">
               <h2 style={{ fontSize: 19 }}>Signer changes and closing</h2>
