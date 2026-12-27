@@ -437,6 +437,11 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                   <span className="note">{WAKALAH_NOTE} The receipt holds only an anonymous code for {name}; the name stays in this browser.</span>
                 </label>
               )}
+              <div className="verdict hold" role="note">
+                <b>Public on Solana:</b> this payment&apos;s amount, your wallet address, the campaigns and the word “zakat” are visible to anyone, for good.
+                Zakat is 2.5% of wealth, so the amount lets others estimate your wealth (for example, $250 of zakat suggests about $10,000).
+                Your name, your wealth figures and the people you pay for are not on chain.
+              </div>
               <button className="btn" disabled={!complete || !niyyah || (forOther && !onBehalf) || busy !== null || zakatTotal <= 0 || blocked || !chosen} onClick={pay}>
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(zakatTotal + (sadaqah.amount || 0), 2)} in one signature`}
               </button>
