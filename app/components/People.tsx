@@ -1,6 +1,7 @@
 "use client";
 // "Whose zakat?": Me, or someone the donor pays zakat for. Names stay in this browser (lib/people).
 import { useEffect, useState } from "react";
+import { makeBackup, planRestore, restoreWrites } from "@/lib/backup";
 import { ME, PEOPLE_KEY, WAKALAH_NOTE, addPerson, emptyPeople, personName, removePerson, type People } from "@/lib/people";
 
 const EVENT = "whitedon-people";
@@ -74,6 +75,7 @@ export default function PeopleBar() {
           </span>
         )}
       </div>
+      <BackupRow onRestored={() => save(read())} />
       {active !== ME ? (
         <div className="note">
           You are working on <b>{personName(p, active)}</b>&apos;s zakat: their own wallets, assets, nisab and hawl. {WAKALAH_NOTE} The name stays in this browser; Solana and our server only see an anonymous code.{" "}
@@ -83,5 +85,43 @@ export default function PeopleBar() {
         <div className="note">Paying zakat for a parent or grandparent too? Add them: each person gets a separate calculation, and their names stay in this browser.</div>
       )}
     </section>
+  );
+}
+
+/** Download every zakat record of this browser, or bring them back on a new device. */
+function BackupRow({ onRestored }: { onRestored: () => void }) {
+  const [msg, setMsg] = useState("");
+  const all = () => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k) ?? ""]));
+  const download = () => {
+    const b = makeBackup(Object.entries(all()));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(b, null, 1)], { type: "application/json" }));
+    a.download = `whitedon-zakat-backup-${b.at.slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setMsg("Backup saved. It holds names and amounts: keep it private.");
+  };
+  const restore = async (f: File) => {
+    const raw = await f.text(), cur = all();
+    const plan = planRestore(raw, cur);
+    if (!plan.ok) return setMsg(plan.error);
+    const lines = [
+      `Restore the backup from ${new Date(plan.at).toLocaleString()}?`,
+      `People: ${plan.people.join(", ")}.`,
+      plan.replaces.length ? `${plan.replaces.length} record(s) here will be replaced; a copy of them is kept in this browser.` : "Nothing here is replaced.",
+      plan.otherSalt ? "This browser already has its own people, linked to other zakat histories. After the restore it shows the backup's people; the current list is kept in the copy." : "",
+    ].filter(Boolean);
+    if (!confirm(lines.join("\n\n"))) return;
+    for (const [k, v] of restoreWrites(raw, cur)) localStorage.setItem(k, v);
+    onRestored();
+    setMsg(`Restored: ${plan.people.join(", ")}.`);
+  };
+  return (
+    <div className="row wrap note" style={{ gap: 8 }}>
+      <span>Records stay in this browser.</span>
+      <button className="linkish note" onClick={download}>Download a backup</button>
+      <label className="linkish note" style={{ cursor: "pointer" }}>Restore on this device<input type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) restore(f); }} /></label>
+      {msg && <span>{msg}</span>}
+    </div>
   );
 }

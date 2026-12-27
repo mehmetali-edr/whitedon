@@ -25,6 +25,7 @@ import ZakatWallets, { NO_WALLETS, type WalletSum } from "@/components/ZakatWall
 import { ASSETS_KEY, calcZakat, cents, readSaved, remainingOf, usdOf, type Basis, type Saved } from "@/lib/zakatCalc";
 import PeopleBar, { usePeople } from "@/components/People";
 import { ME, WAKALAH_NOTE, personHash, personKey, personName } from "@/lib/people";
+import { periodReminder } from "@/lib/backup";
 
 /** Mirrors the program's rule: zakat only reaches these categories (disaster relief, scholarships). */
 const ELIGIBLE = [0, 5];
@@ -361,6 +362,17 @@ function PersonWallet({ person, personHash: ph, name }: { person: string; person
                   <div className="grid" style={{ gap: 4 }}>
                     <b>{complete ? "Hawl complete: zakat is due" : `${fmt(left ?? 0)} left`}</b>
                     <span className="note">{v.hawl.declaredStart ? "Your date: " : "Started "}{new Date(v.hawl.startedAt * 1000).toLocaleString()} · <a className="x" href={explorer("tx", v.hawl.startTx)} target="_blank" rel="noreferrer">signed ↗</a> · {v.hawl.checks.length} checkpoint{v.hawl.checks.length === 1 ? "" : "s"}</span>
+                    {!v.hawl.demo && (
+                      <span className="note">
+                        Reminder, only if you want one:{" "}
+                        <button className="linkish note" onClick={() => {
+                          const a = document.createElement("a");
+                          a.href = URL.createObjectURL(new Blob([periodReminder(new Date((v.hawl!.startedAt + v.hawlSecs) * 1000), name, location.origin + "/zakat/wallet")], { type: "text/calendar" }));
+                          a.download = "zakat-period-end.ics";
+                          a.click();
+                        }}>add the end of this period to my calendar</button>{" "}(a file for your calendar app; WhiteDon sends nothing).
+                      </span>
+                    )}
                     {!complete && (
                       <div className="row wrap" style={{ gap: 8 }}>
                         <button className="btn ghost sm" disabled={busy !== null} onClick={() => signRecord("check")}>{busy === "check" ? "Signing…" : "Record a checkpoint (sign)"}</button>
