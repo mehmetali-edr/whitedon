@@ -249,7 +249,7 @@ function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { camp
         <div className={`verdict ${result.ok ? "fair" : "hold"}`}>
           {result.text} {result.sig && <TxLink sig={result.sig} />}
           {result.ok && result.sig && result.text.startsWith("Thank") && <> · <Link className="x" href={"/track/" + result.sig}>Track this donation →</Link></>}
-          {result.ok && result.sig && result.text.startsWith("Thank") && !quiet && <div style={{ marginTop: 10 }}><ShareTrack path={result.sig} title={title} quiet={false} /></div>}
+          {result.ok && result.sig && result.text.startsWith("Thank") && !quiet && <div style={{ marginTop: 10 }}><ShareTrack path={result.sig} title={title} quiet={false} giver /></div>}
         </div>
       )}
       <CardGiveLink slug={slug} />
