@@ -25,6 +25,7 @@ import { FundTag } from "@/components/Bits";
 import { QUIET_NAME, hidden, useQuiet } from "@/lib/quiet";
 import QuietToggle from "@/components/QuietToggle";
 import ShareTrack from "@/components/ShareTrack";
+import CardGiveLink from "@/components/CardGiveLink";
 import { markQuiet } from "@/lib/quiet";
 
 const PRESETS = [10, 25, 50, 100];
@@ -251,6 +252,7 @@ function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { camp
           {result.ok && result.sig && result.text.startsWith("Thank") && !quiet && <div style={{ marginTop: 10 }}><ShareTrack path={result.sig} title={title} quiet={false} /></div>}
         </div>
       )}
+      <CardGiveLink slug={slug} />
       <Link className="note x" href={`/give/${slug}`}><Glyph name="phone" size={14} /> Give from your phone: Solana Pay QR or Blink →</Link>
       <div className="note">
         {usdc
