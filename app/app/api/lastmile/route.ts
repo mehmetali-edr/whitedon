@@ -9,6 +9,9 @@ import { limited } from "@/lib/ratelimit";
 import { SCHEMAS, body } from "@/lib/validate";
 import { NOT_WIRED, ownRun } from "@/lib/ownCampaign";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {

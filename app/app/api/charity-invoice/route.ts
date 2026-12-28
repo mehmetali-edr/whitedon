@@ -9,6 +9,9 @@ import { limited } from "@/lib/ratelimit";
 import { getState } from "@/lib/server";
 import { SCHEMAS, body } from "@/lib/validate";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   const upload = (req.headers.get("content-type") ?? "").startsWith("multipart/form-data");
   const rl = limited(req, upload ? "charity-invoice-file" : "charity-invoice", 20, 60);

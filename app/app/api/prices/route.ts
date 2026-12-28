@@ -6,6 +6,9 @@ import { getState } from "@/lib/server";
 import { disasterFeed } from "@/lib/disasters";
 import { DISASTERS, FLAG_OVER, HOLD_OVER, QUOTE_THRESHOLD, MIN_QUOTES } from "@/lib/priceRules";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {

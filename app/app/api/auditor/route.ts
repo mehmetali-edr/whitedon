@@ -3,6 +3,9 @@ import { getState } from "@/lib/server";
 import { auditInvoice, fileMissing } from "@/lib/auditor";
 import { limited } from "@/lib/ratelimit";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   const rl = limited(req, "auditor", 6, 60);
   if (rl) return rl;

@@ -38,6 +38,7 @@ import {
   rpcFailover,
 } from "./chain";
 import { registerCampaigns, registerTitles, type CampaignMeta } from "./catalog";
+import { after } from "next/server";
 import seedCampaigns from "./seed-data/campaigns.json";
 import seedNotes from "./seed-data/notes.json";
 
@@ -107,6 +108,16 @@ export function invalidate() {
   cache = null;
 }
 
+/** Runs `p` after the response inside a request (Next `after`); outside one (scripts) it just runs. */
+function keepAlive(p: Promise<void>) {
+  try {
+    after(() => p);
+  } catch (e) {
+    // `after` throws only when called outside a request scope; the promise is already running
+    if (!(e instanceof Error) || !/outside a request scope|after\(\)/i.test(e.message)) throw e;
+  }
+}
+
 export async function getState(maxAgeMs = 5000): Promise<ChainState> {
   // on the public fallback RPC, read less often: its rate limit is shared
   const slow = rpcFailover.recentlyDown(10 * 60_000);
@@ -122,7 +133,12 @@ export async function getState(maxAgeMs = 5000): Promise<ChainState> {
   }
   // a full read from the public RPC takes a while: show the last snapshot and refresh behind it
   if (slow && cache) {
-    inflight.catch((e) => console.warn("[rpc] background refresh failed:", (e as Error).message));
+    const refresh = inflight.then(
+      () => undefined,
+      (e: Error) => console.warn("[rpc] background refresh failed:", e.message),
+    );
+    // on serverless the instance may freeze once the response is sent: keep it alive for the refresh
+    keepAlive(refresh);
     return withNotes(cache.state);
   }
   try {

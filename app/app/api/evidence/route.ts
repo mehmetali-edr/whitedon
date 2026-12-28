@@ -9,6 +9,9 @@ import { ownRun } from "@/lib/ownCampaign";
 import { listMetas } from "@/lib/invoiceMeta";
 import { getOrder } from "@/lib/orders";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 export const dynamic = "force-dynamic";
 const MAX = 8 * 1024 * 1024;
 

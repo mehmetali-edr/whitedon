@@ -8,6 +8,9 @@ import { limited } from "@/lib/ratelimit";
 import { getState, invalidate, keys, programAs, sendTx } from "@/lib/server";
 import { programError } from "@/lib/errors";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {

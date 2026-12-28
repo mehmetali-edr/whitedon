@@ -4,6 +4,9 @@ import { listWithdrawn } from "@/lib/withdraw";
 import { listMetas } from "@/lib/invoiceMeta";
 import { listOrders } from "@/lib/orders";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {

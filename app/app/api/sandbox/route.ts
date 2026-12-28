@@ -13,6 +13,9 @@ import { validAddress } from "@/lib/auth";
 import { update } from "@/lib/store";
 import { SCHEMAS, body } from "@/lib/validate";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 const SANDBOX_MIN_ID = 1_000_000_000, SANDBOX_MAX_ID = 2_000_000_000;
 const DAILY_CAP = 30;
 // signer2 (the independent), the supplier and the witness pay rent for their registry entries

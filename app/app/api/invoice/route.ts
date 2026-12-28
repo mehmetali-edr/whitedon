@@ -14,6 +14,9 @@ import { requireRole } from "@/lib/auth";
 import { saveMeta } from "@/lib/invoiceMeta";
 import { linkInvoice, orderForInvoice } from "@/lib/orders";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 const MAX = 8 * 1024 * 1024;
 const OK_MIME = /^(application\/pdf|image\/(jpeg|png|webp|heic))$/;
 

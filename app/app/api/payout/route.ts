@@ -9,6 +9,9 @@ import { payoutState } from "@/lib/invoiceState";
 import { listWithdrawn } from "@/lib/withdraw";
 import { programError } from "@/lib/errors";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {

@@ -5,6 +5,9 @@ import { getState } from "@/lib/server";
 import { campaignName } from "@/lib/catalog";
 import { limited } from "@/lib/ratelimit";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {

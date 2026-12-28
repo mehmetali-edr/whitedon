@@ -9,6 +9,9 @@ import { SCHEMAS, body } from "@/lib/validate";
 import { zakatEligible } from "@/lib/zakat";
 import { addDispute, addReview, readBook, resolveDispute } from "@/lib/zakatReviews";
 
+// a cold read from the public fallback RPC takes about 35 s (lib/rpcFailover.ts)
+export const maxDuration = 60;
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {
