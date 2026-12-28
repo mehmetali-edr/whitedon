@@ -8,14 +8,14 @@ import { metaBySlug } from "../catalog";
 import { zakatEligible } from "../zakat";
 import { AANI_FEE_NOTE, methodProblem, simNext, simState, type SimOutcome } from "./model";
 import { EXAMPLE_FEE_NOTE, MAX_FILS, MIN_FILS, aedToFils, applyOrder, exampleFee, filsText, type PayEvent, type PaymentRecord, type Purpose, type Step, type Terms } from "./model";
-import { paymentsOn } from "./prefill";
+import { demoControlsOn, paymentsOn } from "./prefill";
 import { isOwner } from "./owner";
 import { provider, providerFor, readSim, updateSim } from "./providers";
 
 /** Payment pages are off in production unless GUEST_PAYMENTS=on; on in previews and locally unless =off. */
 export const paymentsEnabled = () => paymentsOn({ GUEST_PAYMENTS: process.env.GUEST_PAYMENTS, VERCEL_ENV: process.env.VERCEL_ENV });
-/** The test controls (refund, chargeback, later steps) only exist for simulated payments outside production. */
-export const testControls = () => process.env.VERCEL_ENV !== "production";
+/** The demo controls (refund, chargeback, later steps) for simulated payments: see demoControlsOn. */
+export const testControls = () => demoControlsOn({ GUEST_DEMO_CONTROLS: process.env.GUEST_DEMO_CONTROLS, VERCEL_ENV: process.env.VERCEL_ENV });
 
 /** The one sample campaign this test takes card payments for. */
 export const CARD_CAMPAIGNS = ["engineering-scholarships"];

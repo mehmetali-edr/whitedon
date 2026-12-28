@@ -10,6 +10,17 @@ export function paymentsOn(env: { GUEST_PAYMENTS?: string; VERCEL_ENV?: string }
   return env.VERCEL_ENV !== "production";
 }
 
+/**
+ * The demo controls (later steps, refunds, chargeback) on simulated payments: off in production unless
+ * GUEST_DEMO_CONTROLS=on, on in previews and locally unless =off. Either way only the browser that
+ * made the payment can use them (lib/payments/owner.ts).
+ */
+export function demoControlsOn(env: { GUEST_DEMO_CONTROLS?: string; VERCEL_ENV?: string }) {
+  if (env.GUEST_DEMO_CONTROLS === "on") return true;
+  if (env.GUEST_DEMO_CONTROLS === "off") return false;
+  return env.VERCEL_ENV !== "production";
+}
+
 export type CardStatus = { enabled: boolean; campaigns: string[] };
 /** A "Pay by card" button shows only when card payments are open, and on a campaign page only for a campaign they take. */
 export const cardButtonVisible = (s: CardStatus | null, slug?: string) => !!s?.enabled && (slug === undefined || s.campaigns.includes(slug));

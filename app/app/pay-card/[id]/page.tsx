@@ -128,8 +128,8 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
       )}
       {v.testControls && (
         <section id="test-controls" className="card pad grid" style={{ gap: 8, marginTop: 16, scrollMarginTop: 80 }}>
-          <div className="row between"><h2 style={{ fontSize: 19 }}>Test controls</h2><span className="chip warn">Preview only</span></div>
-          <div className="note">These act on the simulated provider only, to show how the page follows each case. They do not exist in production.</div>
+          <div className="row between"><h2 style={{ fontSize: 19 }}>Test controls</h2><span className="chip warn">Demo only</span></div>
+          <div className="note">These act on the simulated provider only, to show how the page follows each case. Only the browser that made this payment sees them, and they never touch a real payment.</div>
           <div className="row wrap" style={{ gap: 8 }}>
             <button className="btn ghost sm" disabled={busy || !paidOk || !!v.steps[1].done} onClick={() => control("settle")}>Settle to the charity</button>
             <button className="btn ghost sm" disabled={busy || !v.steps[1].done || !!v.steps[2].done} onClick={() => control("allocate")}>Allocate to the scholarship</button>

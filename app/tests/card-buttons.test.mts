@@ -46,3 +46,13 @@ test("the handover: amount only from a valid result, read once within 30 minutes
   // nothing about wealth travels: only purpose, source, time and the amount to pay
   assert.deepEqual(Object.keys(p).sort(), ["at", "fils", "from", "purpose", "usdCents"]);
 });
+
+import { demoControlsOn } from "../lib/payments/prefill.ts";
+
+test("demo controls: off in production unless GUEST_DEMO_CONTROLS=on; previews on unless =off", () => {
+  assert.equal(demoControlsOn({ VERCEL_ENV: "production" }), false);
+  assert.equal(demoControlsOn({ VERCEL_ENV: "production", GUEST_DEMO_CONTROLS: "on" }), true);
+  assert.equal(demoControlsOn({ VERCEL_ENV: "production", GUEST_DEMO_CONTROLS: "yes" }), false, "only the exact word turns it on");
+  assert.equal(demoControlsOn({ VERCEL_ENV: "preview" }), true);
+  assert.equal(demoControlsOn({ VERCEL_ENV: "preview", GUEST_DEMO_CONTROLS: "off" }), false);
+});
