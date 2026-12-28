@@ -13,6 +13,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { QUIET_NAME, hidden, useQuiet } from "@/lib/quiet";
 import { ELIGIBILITY_NOTE, zakatEligible } from "@/lib/zakat";
 import ReceiptPath from "@/components/ReceiptPath";
+import CardPayButton from "@/components/CardPayButton";
 
 /** Zakat first: the home page shows the sample campaigns the program accepts zakat for (by their on-chain
  *  category); the voluntary (sadaqah) campaigns have their own page, /sadaqah. No demo replays, sandbox runs or archive. */
@@ -56,6 +57,7 @@ export default function Home() {
           <div className="row wrap" style={{ gap: 14 }}>
             <Link href="/zakat/calculator" className="btn gold"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h4" /></svg> Calculate my zakat</Link>
             <Link href="/zakat/wallet" className="btn outline">Pay my zakat</Link>
+            <CardPayButton purpose="zakat" from="home" variant="outline" />
             <Link href="/impact" className="btn outline">See where it went</Link>
           </div>
           <div className="cine-stats">

@@ -7,15 +7,11 @@ import { WORK_PREFIX } from "../workStore";
 import { metaBySlug } from "../catalog";
 import { zakatEligible } from "../zakat";
 import { EXAMPLE_FEE_NOTE, MAX_FILS, MIN_FILS, aedToFils, applyOrder, exampleFee, filsText, type PayEvent, type PaymentRecord, type Purpose, type Step, type Terms } from "./model";
+import { paymentsOn } from "./prefill";
 import { provider, providerFor, readSim, updateSim } from "./providers";
 
 /** Payment pages are off in production unless GUEST_PAYMENTS=on; on in previews and locally unless =off. */
-export function paymentsEnabled() {
-  const flag = process.env.GUEST_PAYMENTS;
-  if (flag === "on") return true;
-  if (flag === "off") return false;
-  return process.env.VERCEL_ENV !== "production";
-}
+export const paymentsEnabled = () => paymentsOn({ GUEST_PAYMENTS: process.env.GUEST_PAYMENTS, VERCEL_ENV: process.env.VERCEL_ENV });
 /** The test controls (refund, chargeback, later steps) only exist for simulated payments outside production. */
 export const testControls = () => process.env.VERCEL_ENV !== "production";
 

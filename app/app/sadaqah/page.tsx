@@ -7,6 +7,7 @@ import { CampaignCard } from "@/components/Bits";
 import { SHOWCASE_IDS, metaById, type CampaignMeta } from "@/lib/catalog";
 import { useChain } from "@/lib/useChain";
 import { zakatEligible } from "@/lib/zakat";
+import CardPayButton from "@/components/CardPayButton";
 
 const SHOW = SHOWCASE_IDS.map((id) => metaById(id)) as CampaignMeta[];
 
@@ -24,7 +25,10 @@ export default function Sadaqah() {
             rather than with the zakat campaigns. Every gift gets the same public receipt and the same invoice checks.
           </p>
         </div>
-        <Link className="btn white" href="/zakat">Zakat first →</Link>
+        <div className="row wrap" style={{ gap: 10, alignItems: "flex-start" }}>
+          <CardPayButton purpose="sadaqah" from="sadaqah" label="Give sadaqah by card" />
+          <Link className="btn white" href="/zakat">Zakat first →</Link>
+        </div>
       </div>
       <div className="cards">
         {list.map((m) => <CampaignCard key={m.id} meta={m} c={byId.get(m.id)} />)}

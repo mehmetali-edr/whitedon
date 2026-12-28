@@ -1,6 +1,8 @@
 "use client";
 // Card payment test: give in dirhams without a wallet. Test only, separate from Solana gifts.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { PREFILL_KEY, filsField, inLimits, readPrefill, type Prefill } from "@/lib/payments/prefill";
+import { MAX_FILS } from "@/lib/payments/model";
 import { EXAMPLE_FEE_NOTE, exampleFee, aedToFils, filsText, type Purpose, type Terms } from "@/lib/payments/model";
 
 const SLUG = "engineering-scholarships";
@@ -12,6 +14,16 @@ export default function PayCard() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fils = aedToFils(amount);
+  const [from, setFrom] = useState<Prefill | null>(null);
+  // a handover from the calculator, the zakat wallet or a campaign: read once, then removed
+  useEffect(() => {
+    const p = readPrefill(sessionStorage.getItem(PREFILL_KEY), Math.floor(Date.now() / 1000));
+    sessionStorage.removeItem(PREFILL_KEY);
+    if (!p) return;
+    setPurpose(p.purpose);
+    if (p.fils) setAmount(filsField(p.fils));
+    setFrom(p);
+  }, []);
 
   const review = async () => {
     setErr(null); setBusy(true);
@@ -53,6 +65,7 @@ export default function PayCard() {
             <label className="grid" style={{ gap: 6 }}>
               <span>Amount (AED, UAE dirhams)</span>
               <input className="input" style={{ maxWidth: 200 }} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              {from?.fils && from.usdCents && <span className="note">From the {from.from === "calculator" ? "calculator" : from.from === "wallet" ? "zakat wallet" : "campaign page"}: ${(from.usdCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} at the fixed peg of 3.6725 dirhams per dollar = {filsText(from.fils)}. You can change it.{!inLimits(from.fils) && ` This test takes at most ${filsText(MAX_FILS)} per payment.`}</span>}
               {fils && <span className="note">{filsText(fils)}. Fee {filsText(exampleFee(fils))}: {EXAMPLE_FEE_NOTE}.</span>}
             </label>
             <div className="note">Recipient: Tolvarin Builders Fund (sample organization), for “Scholarships for 40 engineering students”.</div>

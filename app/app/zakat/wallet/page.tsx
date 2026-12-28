@@ -32,6 +32,7 @@ import { periodReminder } from "@/lib/backup";
 import type { Review } from "@/lib/zakatReport";
 import QuietToggle from "@/components/QuietToggle";
 import { markQuiet } from "@/lib/quiet";
+import CardPayButton from "@/components/CardPayButton";
 
 /** Mirrors the program's rule: zakat only reaches these categories (disaster relief, scholarships). */
 const ELIGIBLE = [0, 5];
@@ -375,7 +376,10 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
       </div>
       <div className="verdict fair row between wrap" role="status" style={{ gap: 10, marginBottom: 14, fontSize: 16 }}>
         <span><b>Next:</b> {next.text}</span>
-        {next.href ? <Link className="btn" href={next.href}>{next.button}</Link> : next.button && next.act ? <button className="btn" disabled={busy !== null && busy !== "signin"} onClick={next.act}>{next.button}</button> : null}
+        <span className="row wrap" style={{ gap: 10, alignItems: "flex-start" }}>
+          {next.href ? <Link className="btn" href={next.href}>{next.button}</Link> : next.button && next.act ? <button className="btn" disabled={busy !== null && busy !== "signin"} onClick={next.act}>{next.button}</button> : null}
+          {!publicKey && <CardPayButton purpose="zakat" from="wallet" label="No wallet? Pay by card" note="Test, no real money" />}
+        </span>
       </div>
       {v?.hawl?.demo && <div className="testnet-banner"><Glyph name="forward" size={13} /> Demo fast mode: a lunar year (hawl) lasts {v.hawlSecs} seconds here so you can try the whole cycle. A real period runs a lunar year (354 days).</div>}
       {msg && <div className={`verdict ${msg.ok ? "fair" : "hold"}`} style={{ marginBottom: 14 }}>{msg.text} {msg.sig && <a className="x" href={explorer("tx", msg.sig)} target="_blank" rel="noreferrer">View tx ↗</a>}</div>}
@@ -578,6 +582,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(centsToUsd(plan.total), 2)} in one signature`}
               </button>
               <div className="note">Devnet: you pay in test dollars, which have no real value.</div>
+              <CardPayButton purpose="zakat" from="wallet" usdCents={plan.totalZakat > 0 ? plan.totalZakat : null} label="Pay this zakat by card instead" note="No wallet needed · test, no real money · a card payment is not recorded in this zakat period" />
               {complete && usdcShort && <div className="note">This plan needs devnet USDC. Get free test USDC at faucet.circle.com (Solana Devnet); WhiteDon never swaps tUSD for USDC.</div>}
               {complete && short > 0 && (
                 <div className="row between wrap" style={{ gap: 8 }}>

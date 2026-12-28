@@ -10,6 +10,7 @@ import { ME, personKey } from "@/lib/people";
 import ZakatWallets, { NO_WALLETS, type WalletSum } from "./ZakatWallets";
 import { ASSETS_KEY, EMPTY_MANUAL, GOLD_NISAB_G, NISAB_METHODS, SILVER_NISAB_G, calcZakat, compareBases, methodOf, readSaved, usdOf, type Basis, type Manual, KARATS, karatKey, pureGoldG } from "@/lib/zakatCalc";
 import { CURRENCIES, both, rateLine, type Currency } from "@/lib/currency";
+import CardPayButton, { useCardPayments } from "@/components/CardPayButton";
 import { priceLabel, stateOf, unavailable, usable, validPrice, withDemo, withManual, type Metal, type MetalPrice, type MetalPrices } from "@/lib/metalPricing";
 import { useFx } from "@/lib/useFx";
 export { GOLD_NISAB_G, SILVER_NISAB_G };
@@ -145,6 +146,7 @@ function Calc({ person }: { person: string }) {
   const rows = c.rows.map((r) => ({ label: r.label, value: usdOf(r.cents), note: r.key === "gold" ? `${r.note} × ${$(g)}` : r.key === "silver" ? `${v.silverG} g × ${$(s)}` : undefined }));
   const assets = usdOf(c.assets), net = usdOf(c.net), nisab = usdOf(c.nisab), above = c.above, due = usdOf(c.due), testPart = usdOf(c.testPart);
   const blocked = wallets.conflicts > 0;
+  const card = useCardPayments();
 
   return (
     <>
@@ -239,8 +241,14 @@ function Calc({ person }: { person: string }) {
               {testPart > 0 && <div className="note" style={{ marginTop: 6 }}>Includes {$(testPart)} of test money on Solana devnet, counted for the demo only.</div>}
             </div>
             <div className="grid" style={{ gap: 6 }}>
-              <span className="note"><b>Next:</b> {c.status === "due" ? "pay it with your wallet, or try the payment first with test money." : c.status === "below" ? "nothing is due. You can still try the payment with test money." : "wait for a live price, or enter the price yourself above. You can still try the payment with test money."}</span>
-              <Link className="btn" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "0")}>Pay my zakat →</Link>
+              <span className="note"><b>Next:</b> {c.status === "due" ? (card ? "pay it with your wallet or by card (test), or try the wallet payment first with test money." : "pay it with your wallet, or try the payment first with test money.") : c.status === "below" ? "nothing is due. You can still try the payment with test money." : "wait for a live price, or enter the price yourself above. You can still try the payment with test money."}</span>
+              <div className="row wrap" style={{ gap: 10, alignItems: "flex-start" }}>
+                <span className="grid" style={{ gap: 4 }}>
+                  <Link className="btn" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "0")}>Pay my zakat →</Link>
+                  <span className="note" style={{ fontSize: 12 }}>With your Solana wallet</span>
+                </span>
+                <CardPayButton purpose="zakat" from="calculator" usdCents={chosen && c.status === "due" && !blocked && c.due > 0 ? c.due : null} />
+              </div>
               <Link className="btn ghost sm" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "1")}>Try it with test money (demo)</Link>
             </div>
             <details>
