@@ -1,0 +1,85 @@
+"use client";
+// Card payment test: give in dirhams without a wallet. Test only, separate from Solana gifts.
+import { useState } from "react";
+import { EXAMPLE_FEE_NOTE, exampleFee, aedToFils, filsText, type Purpose, type Terms } from "@/lib/payments/model";
+
+const SLUG = "engineering-scholarships";
+
+export default function PayCard() {
+  const [purpose, setPurpose] = useState<Purpose | null>(null);
+  const [amount, setAmount] = useState("1000");
+  const [q, setQ] = useState<{ quoteId: string; terms: Terms } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fils = aedToFils(amount);
+
+  const review = async () => {
+    setErr(null); setBusy(true);
+    const j = await fetch("/api/payments/quote", { method: "POST", body: JSON.stringify({ slug: SLUG, purpose, amount }) }).then((r) => r.json()).catch(() => ({ error: "The server could not be reached." }));
+    setBusy(false);
+    if (j.error) return setErr(j.error);
+    setQ(j);
+  };
+  const pay = async () => {
+    if (!q) return;
+    setErr(null); setBusy(true);
+    const j = await fetch("/api/payments/create", { method: "POST", body: JSON.stringify({ quoteId: q.quoteId }) }).then((r) => r.json()).catch(() => ({ error: "The server could not be reached." }));
+    if (j.error) { setBusy(false); setQ(null); return setErr(j.error); }
+    location.href = j.payUrl;
+  };
+
+  return (
+    <>
+      <div className="section-title page-hero">
+        <div>
+          <h1 style={{ fontSize: 30 }}>Give by card <span className="chip warn" style={{ verticalAlign: "middle" }}>Test</span></h1>
+          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>A test of giving in dirhams without a wallet, to one sample scholarship campaign. No real money moves.</p>
+        </div>
+      </div>
+      <div className="card pad grid" style={{ gap: 14, maxWidth: 640 }}>
+        <div className="note" style={{ borderLeft: "3px solid var(--warn)", paddingLeft: 10 }}>
+          <b>Test payment.</b> Until a payment provider is connected, the payment page is a simulation and asks for no card details. WhiteDon never sees a card number or CVV: a real provider takes them on its own page. A card payment is <b>not</b> a Solana donation: it does not show in the campaign&apos;s vault or totals on Solana, and it is not linked to a zakat period in your zakat wallet. You get a test payment record, not the charity&apos;s official receipt.
+        </div>
+        {!q ? (
+          <>
+            <div className="grid" style={{ gap: 6 }}>
+              <span>Is this zakat or sadaqah?</span>
+              <div className="row wrap" style={{ gap: 8 }}>
+                {(["zakat", "sadaqah"] as const).map((p) => (
+                  <button key={p} className={`btn sm ${purpose === p ? "" : "ghost"}`} aria-pressed={purpose === p} onClick={() => setPurpose(p)}>{p === "zakat" ? "Zakat" : "Sadaqah"}</button>
+                ))}
+              </div>
+            </div>
+            <label className="grid" style={{ gap: 6 }}>
+              <span>Amount (AED, UAE dirhams)</span>
+              <input className="input" style={{ maxWidth: 200 }} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              {fils && <span className="note">{filsText(fils)}, with an {EXAMPLE_FEE_NOTE} of {filsText(exampleFee(fils))}.</span>}
+            </label>
+            <div className="note">Recipient: Tolvarin Builders Fund (sample organization), for “Scholarships for 40 engineering students”.</div>
+            <button className="btn" disabled={!purpose || !fils || busy} onClick={review}>{busy ? "Checking…" : "Review the payment"}</button>
+          </>
+        ) : (
+          <>
+            <h2 style={{ fontSize: 19 }}>Check and confirm</h2>
+            <table className="note" style={{ width: "100%" }}>
+              <tbody>
+                <tr><td>Recipient</td><td style={{ textAlign: "right" }}>{q.terms.recipient} (sample)</td></tr>
+                <tr><td>For</td><td style={{ textAlign: "right" }}>{q.terms.title}</td></tr>
+                <tr><td>Given as</td><td style={{ textAlign: "right" }}>{q.terms.purpose === "zakat" ? "Zakat" : "Sadaqah"}</td></tr>
+                <tr><td>Amount</td><td style={{ textAlign: "right" }}><b>{filsText(q.terms.amountFils)}</b></td></tr>
+                <tr><td>Possible fee ({q.terms.feeNote})</td><td style={{ textAlign: "right" }}>{filsText(q.terms.feeFils)}</td></tr>
+                <tr><td>Would reach the charity</td><td style={{ textAlign: "right" }}>{filsText(q.terms.amountFils - q.terms.feeFils)}</td></tr>
+              </tbody>
+            </table>
+            <div className="note">These terms are fixed on the server. To change the amount or the purpose, go back and review again.</div>
+            <div className="row wrap" style={{ gap: 8 }}>
+              <button className="btn" disabled={busy} onClick={pay}>{busy ? "Opening the payment page…" : `Confirm and pay ${filsText(q.terms.amountFils)}`}</button>
+              <button className="btn ghost" disabled={busy} onClick={() => setQ(null)}>Change</button>
+            </div>
+          </>
+        )}
+        {err && <div className="note" style={{ color: "var(--warn)" }}>{err}</div>}
+      </div>
+    </>
+  );
+}
