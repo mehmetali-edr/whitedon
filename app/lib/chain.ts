@@ -1,4 +1,5 @@
 // Shared (browser + server) chain helpers. No secrets here.
+import { failoverFetch } from "./rpcFailover";
 import { AnchorProvider, Program, BN } from "@anchor-lang/core";
 import { Connection, PublicKey } from "@solana/web3.js";
 import idl from "./idl/whitedon.json";
@@ -55,8 +56,15 @@ export function getProgram(provider: AnchorProvider): any {
   return new Program(IDL, provider);
 }
 
+/** Reads fall back to the public devnet RPC when the configured one is down (lib/rpcFailover.ts). */
+export const rpcFailover = failoverFetch({
+  primary: RPC,
+  fallback: cfg.rpc,
+  log: (m) => console.warn("[rpc]", m),
+});
+
 export function connection() {
-  return new Connection(RPC, "confirmed");
+  return new Connection(RPC, { commitment: "confirmed", fetch: rpcFailover.fetch });
 }
 
 /**

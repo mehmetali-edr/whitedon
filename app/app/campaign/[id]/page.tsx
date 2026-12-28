@@ -33,9 +33,11 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
   const meta = metaBySlug(id);
   const quiet = useQuiet();
   const viewer = useWallet().publicKey?.toBase58();
-  const { state } = useChain();
+  const { state, error } = useChain();
   const feed = useDisasters();
   const [allInv, setAllInv] = useState(false);
+  // campaigns that charities open are known only once the chain has been read
+  if (!meta && !state) return <div className="card pad">{error ? "The campaign data on Solana cannot be loaded right now. Please try again in a minute." : "Loading the campaign from Solana…"} <Link className="x" href="/">Back home</Link></div>;
   if (!meta) return <div className="card pad">Campaign not found. <Link className="x" href="/">Back home</Link></div>;
   const c = state?.campaigns.find((x) => x.id === meta.id);
   const live = feed?.matches.find((m) => m.campaign === meta.id);

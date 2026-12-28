@@ -6,7 +6,7 @@
 // donor's browser. These wallets are read, never used to pay.
 import { Connection, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
-import { CHAIN, MINT, RPC } from "@/lib/chain";
+import { MINT, connection } from "@/lib/chain";
 import { limited } from "@/lib/ratelimit";
 import { DEVNET_USDC, SOL_MINT, type Coin } from "@/lib/walletZakat";
 import { isEvmAddress, toChecksum } from "@/lib/evm";
@@ -96,7 +96,7 @@ export async function GET(req: Request) {
   const net = n === "mainnet" ? "mainnet" : "devnet";
   let owner: PublicKey;
   try { owner = new PublicKey(raw); } catch { return Response.json({ ok: false, error: "Not a Solana address" }, { status: 400 }); }
-  const conn = new Connection(net === "mainnet" ? MAINNET_RPC : RPC || CHAIN.rpc, "confirmed");
+  const conn = net === "mainnet" ? new Connection(MAINNET_RPC, "confirmed") : connection();
   try {
     const [lamports, tokens] = await Promise.all([conn.getBalance(owner), tokensOf(conn, owner)]);
     const sol = lamports / LAMPORTS_PER_SOL;
