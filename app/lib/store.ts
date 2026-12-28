@@ -7,10 +7,12 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { queued } from "./keyQueue";
+import { unwrapTtl, wrapTtl } from "./storeTtl";
 
 export interface Store {
   get<T>(key: string): Promise<T | null>;
-  set<T>(key: string, value: T): Promise<void>;
+  /** ttlSecs: the key expires that many seconds after this save (only the guest-demo keys use it). */
+  set<T>(key: string, value: T, ttlSecs?: number): Promise<void>;
   kind: "upstash" | "file" | "temporary";
   /** a lock shared by every server instance (Upstash only); returns the release, or null if busy */
   tryLock?(key: string, ms: number): Promise<(() => Promise<void>) | null>;
@@ -23,15 +25,15 @@ const fileStore: Store = {
   kind: process.env.VERCEL ? "temporary" : "file",
   async get<T>(key: string) {
     try {
-      return JSON.parse(fs.readFileSync(path.join(DATA_DIR, safe(key) + ".json"), "utf8")) as T;
+      return unwrapTtl<T>(JSON.parse(fs.readFileSync(path.join(DATA_DIR, safe(key) + ".json"), "utf8")), Math.floor(Date.now() / 1000));
     } catch {
       return null;
     }
   },
-  async set<T>(key: string, value: T) {
+  async set<T>(key: string, value: T, ttlSecs?: number) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const f = path.join(DATA_DIR, safe(key) + ".json");
-    fs.writeFileSync(f + ".tmp", JSON.stringify(value, null, 2));
+    fs.writeFileSync(f + ".tmp", JSON.stringify(wrapTtl(value, ttlSecs, Math.floor(Date.now() / 1000)), null, 2));
     fs.renameSync(f + ".tmp", f);
   },
 };
@@ -49,8 +51,8 @@ function upstash(url: string, token: string): Store {
       const v = await call(["GET", "whitedon-sol:" + key]);
       return v == null ? null : (JSON.parse(v) as T);
     },
-    async set<T>(key: string, value: T) {
-      await call(["SET", "whitedon-sol:" + key, JSON.stringify(value)]);
+    async set<T>(key: string, value: T, ttlSecs?: number) {
+      await call(["SET", "whitedon-sol:" + key, JSON.stringify(value), ...(ttlSecs ? ["EX", ttlSecs] : [])]);
     },
     async tryLock(key: string, ms: number) {
       const k = "whitedon-sol:lock:" + key, me = Math.random().toString(36).slice(2);
@@ -81,11 +83,11 @@ export async function withKeyLock<T>(key: string, f: () => Promise<T>): Promise<
 }
 
 /** Read-modify-write, under the key lock: concurrent updates are applied one after the other. */
-export async function update<T>(key: string, init: T, f: (v: T) => T | void): Promise<T> {
+export async function update<T>(key: string, init: T, f: (v: T) => T | void, ttlSecs?: number): Promise<T> {
   return withKeyLock(key, async () => {
     const cur = (await store.get<T>(key)) ?? init;
     const next = (f(cur) ?? cur) as T;
-    await store.set(key, next);
+    await store.set(key, next, ttlSecs);
     return next;
   });
 }

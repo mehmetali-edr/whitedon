@@ -3,7 +3,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { store, update } from "../store";
-import { WORK_PREFIX } from "../workStore";
+import { WORK_PREFIX, demoTtl } from "../workStore";
 import { metaBySlug } from "../catalog";
 import { zakatEligible } from "../zakat";
 import { AANI_FEE_NOTE, methodProblem, simNext, simState, type SimOutcome } from "./model";
@@ -46,7 +46,7 @@ export async function quote(slug: unknown, purpose: unknown, amountAed: unknown,
   const terms = termsFor(slug, purpose, amountAed, method);
   if (terms.method === "aani" && provider().name !== "simulated") throw new Error("Aani is not connected on this server yet.");
   const q = id(16);
-  await store.set<Quote>(quoteKey(q), { terms, expiresAt: now + QUOTE_SECONDS });
+  await store.set<Quote>(quoteKey(q), { terms, expiresAt: now + QUOTE_SECONDS }, demoTtl(quoteKey(q)));
   return { quoteId: q, terms, expiresAt: now + QUOTE_SECONDS };
 }
 
@@ -60,14 +60,14 @@ export async function createPayment(quoteId: unknown, origin: string, ownerHash?
     terms = q.terms;
     q.used = pid;
     return q;
-  });
+  }, demoTtl(quoteKey(quoteId)));
   if (!terms) throw new Error("This confirmation has expired or was already used. Confirm the payment again.");
   const t: Terms = terms;
   const p = provider();
   const order = await p.createOrder(t, pid, `${origin}/pay-card/return?ref=${pid}`, `${origin}/pay-card/return?ref=${pid}&cancelled=1`);
   const rec: PaymentRecord = { id: pid, provider: p.name, providerOrder: order.reference, outlet: p.outlet, terms: t, ...(ownerHash ? { ownerHash } : {}), state: "pending", refundedFils: 0, events: [{ at: now, source: "create", state: "pending", note: `order ${order.reference} created for ${filsText(t.amountFils)}` }], createdAt: now, updatedAt: now };
-  await store.set(recKey(pid), rec);
-  await store.set(orderKey(order.reference), pid);
+  await store.set(recKey(pid), rec, demoTtl(recKey(pid)));
+  await store.set(orderKey(order.reference), pid, demoTtl(orderKey(order.reference)));
   return { id: pid, payUrl: order.payUrl };
 }
 
@@ -85,7 +85,10 @@ export async function verify(pid: string, source: PayEvent["source"]): Promise<P
   if (!cur?.providerOrder) return cur;
   const order = await providerFor(cur.provider).getOrder(cur.providerOrder);
   const now = Math.floor(Date.now() / 1000);
-  return update<PaymentRecord | null>(recKey(pid), null, (r) => (r ? applyOrder(r, order, source, now, receiptNo) : r));
+  // the record and its order index are kept alive together: both expire 90 days after the last change
+  const out = await update<PaymentRecord | null>(recKey(pid), null, (r) => (r ? applyOrder(r, order, source, now, receiptNo) : r), demoTtl(recKey(pid)));
+  if (out?.providerOrder) await store.set(orderKey(out.providerOrder), pid, demoTtl(orderKey(out.providerOrder)));
+  return out;
 }
 
 // ---------------------------------------------------------------- simulated page and test controls
@@ -123,6 +126,9 @@ export async function testControl(pid: string, action: "refund" | "refund_all" |
     return verify(pid, "demo");
   }
   const step: Step = { at: now, source: "test control (preview)", evidence: action === "settle" ? "simulated settlement report" : action === "allocate" ? `simulated allocation note from ${r.terms.recipient}` : "simulated delivery record" };
+  // keep every key of this payment alive together, so none is left behind when the others expire
+  await store.set(orderKey(ref), pid, demoTtl(orderKey(ref)));
+  await updateSim(ref, () => {});
   return update<PaymentRecord | null>(recKey(pid), null, (x) => {
     if (!x || x.state !== "succeeded" && x.state !== "refunded_partial") throw new Error("The payment has to be completed first.");
     if (action === "settle") x.settled ??= step;
@@ -131,5 +137,5 @@ export async function testControl(pid: string, action: "refund" | "refund_all" |
     x.events.push({ at: now, source: "demo", state: x.state, note: `${action}: ${step.evidence}` });
     x.updatedAt = now;
     return x;
-  });
+  }, demoTtl(recKey(pid)));
 }

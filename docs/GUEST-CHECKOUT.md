@@ -109,6 +109,8 @@ All records of this work are stored under the key prefix `GUEST_STORE_PREFIX` (d
 
 Nothing is written to any campaign, and no gift is made.
 
+Every demo payment key (quote, payment record, order index, simulated order) expires 90 days after its last change; they are refreshed together, so none is left behind. Expiry is only ever set on keys under this prefix (`demoTtl` refuses any other key). An expired reference shows "Test payment not found".
+
 ## What is simulated
 
 - **The payment page.** While no N-Genius keys are set, a simulated page (`/pay-card/simulated/{ref}`) stands in for the provider. It says so, asks for no card details, and offers success, decline and cancel.
@@ -126,7 +128,8 @@ Put keys straight into Vercel (Settings → Environment Variables, Preview first
 | `NGENIUS_API_BASE` | optional; defaults to `https://api-gateway.sandbox.ngenius-payments.com` |
 | `NGENIUS_WEBHOOK_SECRET`, `NGENIUS_WEBHOOK_HEADER` | optional; a custom header value set in the portal's webhook settings. The body is still never trusted. |
 | `GUEST_PAYMENTS` | `on` / `off`. Payment pages are off in production unless this is `on`. |
-| `GUEST_STORE_PREFIX` | the key prefix above; change it only for a real launch |
+| `GUEST_STORE_PREFIX` | the key prefix above. Only `dubai-…:` or `guest-…:` names are accepted; anything else stops the server. Use `dubai-demo:` for a production demo |
+| `GUEST_DEMO_CONTROLS` | `on` / `off`. The demo controls (later steps, refunds, chargeback) are off in production unless this is `on`; either way only the browser that made the payment can use them |
 
 The N-Genius calls are in `lib/payments/providers.ts` (token, create order, read order). They follow the public API as we understand it and have not been run against a sandbox yet. The refund list under `cnp:refund` is marked ASSUMPTION in the code.
 

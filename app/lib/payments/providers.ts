@@ -18,7 +18,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { store, update } from "../store";
-import { WORK_PREFIX } from "../workStore";
+import { WORK_PREFIX, demoTtl } from "../workStore";
 import { AANI_EXPIRY_SECS, methodOf, simState, type Method, type ProviderOrder, type Terms } from "./model";
 
 export interface Provider {
@@ -87,7 +87,7 @@ export const SIM_OUTLET = "simulated-outlet";
 const simKey = (ref: string) => WORK_PREFIX + "sim-order:" + ref;
 export const readSim = (ref: string) => store.get<SimOrder>(simKey(ref));
 /** Only the simulated page and the preview's test controls change a simulated order. */
-export const updateSim = (ref: string, f: (o: SimOrder) => void) => update<SimOrder | null>(simKey(ref), null, (o) => { if (o) f(o); return o; });
+export const updateSim = (ref: string, f: (o: SimOrder) => void) => update<SimOrder | null>(simKey(ref), null, (o) => { if (o) f(o); return o; }, demoTtl(simKey(ref)));
 
 const simulated: Provider = {
   name: "simulated",
@@ -95,7 +95,7 @@ const simulated: Provider = {
   async createOrder(t, merchantRef, returnUrl, cancelUrl) {
     const reference = "SIM-" + randomBytes(9).toString("base64url");
     const method = methodOf(t);
-    await store.set<SimOrder>(simKey(reference), { outlet: SIM_OUTLET, reference, action: "PURCHASE", amountFils: t.amountFils, currency: t.currency, state: "STARTED", refundedFils: 0, merchantRef, returnUrl, cancelUrl, method, ...(method === "aani" ? { expiresAt: Math.floor(Date.now() / 1000) + AANI_EXPIRY_SECS } : {}) });
+    await store.set<SimOrder>(simKey(reference), { outlet: SIM_OUTLET, reference, action: "PURCHASE", amountFils: t.amountFils, currency: t.currency, state: "STARTED", refundedFils: 0, merchantRef, returnUrl, cancelUrl, method, ...(method === "aani" ? { expiresAt: Math.floor(Date.now() / 1000) + AANI_EXPIRY_SECS } : {}) }, demoTtl(simKey(reference)));
     return { reference, payUrl: `/pay-card/simulated/${reference}` };
   },
   async getOrder(reference) {
