@@ -33,7 +33,7 @@ export type Step = {
 export type Track = {
   ref: string;
   donor: string;
-  parts: { campaign: number; title: string; slug: string; vault: string; amount: number; kind: string; fund: "zakat" | "general"; used: number | null; left: number | null; estimateNote?: string; receipt: string; steps: Step[]; quiet?: boolean }[];
+  parts: { campaign: number; title: string; slug: string; vault: string; amount: number; kind: string; fund: "zakat" | "general"; used: number | null; left: number | null; estimateNote?: string; receipt: string; steps: Step[]; quiet?: boolean; privateLink?: boolean }[];
 };
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

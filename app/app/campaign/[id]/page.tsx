@@ -24,6 +24,7 @@ import { Glyph } from "@/components/Glyph";
 import { FundTag } from "@/components/Bits";
 import { QUIET_NAME, hidden, useQuiet } from "@/lib/quiet";
 import QuietToggle from "@/components/QuietToggle";
+import ShareTrack from "@/components/ShareTrack";
 import { markQuiet } from "@/lib/quiet";
 
 const PRESETS = [10, 25, 50, 100];
@@ -247,6 +248,7 @@ function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { camp
         <div className={`verdict ${result.ok ? "fair" : "hold"}`}>
           {result.text} {result.sig && <TxLink sig={result.sig} />}
           {result.ok && result.sig && result.text.startsWith("Thank") && <> · <Link className="x" href={"/track/" + result.sig}>Track this donation →</Link></>}
+          {result.ok && result.sig && result.text.startsWith("Thank") && !quiet && <div style={{ marginTop: 10 }}><ShareTrack path={result.sig} title={title} quiet={false} /></div>}
         </div>
       )}
       <Link className="note x" href={`/give/${slug}`}><Glyph name="phone" size={14} /> Give from your phone: Solana Pay QR or Blink →</Link>
