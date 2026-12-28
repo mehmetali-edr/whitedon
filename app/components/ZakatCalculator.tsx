@@ -8,7 +8,7 @@ import { useTokenBalance } from "./WalletCard";
 import PeopleBar, { usePeople } from "./People";
 import { ME, personKey } from "@/lib/people";
 import ZakatWallets, { NO_WALLETS, type WalletSum } from "./ZakatWallets";
-import { ASSETS_KEY, EMPTY_MANUAL, GOLD_NISAB_G, NISAB_METHODS, SILVER_NISAB_G, calcZakat, compareBases, methodOf, readSaved, usdOf, type Basis, type Manual } from "@/lib/zakatCalc";
+import { ASSETS_KEY, EMPTY_MANUAL, GOLD_NISAB_G, NISAB_METHODS, SILVER_NISAB_G, calcZakat, compareBases, methodOf, readSaved, usdOf, type Basis, type Manual, KARATS, karatKey, pureGoldG } from "@/lib/zakatCalc";
 import { CURRENCIES, both, rateLine, type Currency } from "@/lib/currency";
 import { priceLabel, stateOf, unavailable, usable, validPrice, withDemo, withManual, type Metal, type MetalPrice, type MetalPrices } from "@/lib/metalPricing";
 import { useFx } from "@/lib/useFx";
@@ -21,7 +21,6 @@ const $ = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits
 export const priceSource = (p?: MetalPrice | null) => priceLabel(p);
 
 const FIELDS: { key: keyof Assets; label: string; unit: "g" | "$" }[] = [
-  { key: "goldG", label: "Gold (jewellery, coins, bars)", unit: "g" },
   { key: "silverG", label: "Silver", unit: "g" },
   { key: "cash", label: "Cash and bank balances", unit: "$" },
   { key: "invest", label: "Investments, shares, crypto not in a wallet above (Bitcoin, exchanges)", unit: "$" },
@@ -143,7 +142,7 @@ function Calc({ person }: { person: string }) {
   const input = { manual: v, goldUsdPerG: g, silverUsdPerG: s, walletsReal: wallets.real, walletsTest: wallets.test, connectedTest: onChain || 0, includeTest: wallets.includeTest, goldState, silverState, unpriced: wallets.unpriced };
   const c = calcZakat({ ...input, basis });
   const compare = compareBases(input);
-  const rows = c.rows.map((r) => ({ label: r.label, value: usdOf(r.cents), note: r.key === "gold" ? `${v.goldG} g × ${$(g)}` : r.key === "silver" ? `${v.silverG} g × ${$(s)}` : undefined }));
+  const rows = c.rows.map((r) => ({ label: r.label, value: usdOf(r.cents), note: r.key === "gold" ? `${r.note} × ${$(g)}` : r.key === "silver" ? `${v.silverG} g × ${$(s)}` : undefined }));
   const assets = usdOf(c.assets), net = usdOf(c.net), nisab = usdOf(c.nisab), above = c.above, due = usdOf(c.due), testPart = usdOf(c.testPart);
   const blocked = wallets.conflicts > 0;
 
@@ -159,6 +158,17 @@ function Calc({ person }: { person: string }) {
             <h2 style={{ fontSize: 19 }}>2. Cash, gold and other assets</h2>
             {savedAt && <span className="note">Saved in this browser · {savedAt}</span>}
           </div>
+          <fieldset className="grid" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
+            <legend style={{ marginBottom: 6 }}>Gold (jewellery, coins, bars), in grams by karat</legend>
+            {KARATS.map((k) => (
+              <label key={k} className="row between" style={{ gap: 16 }}>
+                <span className="note">{k === 24 ? "24 karat (pure gold, bars and coins)" : `${k} karat`}</span>
+                <input className="input" style={{ maxWidth: 160 }} type="number" min={0} step={1} value={v[karatKey(k)]} aria-label={`Gold, ${k} karat, grams`}
+                  onChange={(e) => setV({ ...v, [karatKey(k)]: Math.max(0, Number(e.target.value)) })} />
+              </label>
+            ))}
+            {KARATS.some((k) => k !== 24 && v[karatKey(k)] > 0) && <div className="note">Counted as {pureGoldG(v)} g of pure gold (grams × karat ÷ 24). Ask your scholar about jewellery you wear.</div>}
+          </fieldset>
           {FIELDS.map((f) => (
             <label key={f.key} className="row between" style={{ gap: 16 }}>
               <span>{f.label} ({f.unit === "g" ? "grams" : "$"})</span>
@@ -173,7 +183,7 @@ function Calc({ person }: { person: string }) {
           <div className="note">{onChain ? `Your connected wallet is included: ${$(onChain)} test dollars on Solana devnet.` : "Connect a wallet (top right) to add its test dollars on Solana automatically."}</div>
           <div className="row wrap" style={{ gap: 8 }}>
             <button className="btn ghost sm" onClick={() => setV(EMPTY)}>Clear my list</button>
-            <button className="btn ghost sm" onClick={() => setV({ goldG: 40, silverG: 0, cash: 9000, invest: 2500, business: 0, owed: 0, debts: 1000 })}>Try an example</button>
+            <button className="btn ghost sm" onClick={() => setV({ ...EMPTY_MANUAL, goldG: 40, cash: 9000, invest: 2500, debts: 1000 })}>Try an example</button>
           </div>
 
           <h2 style={{ fontSize: 19, marginTop: 6 }}>3. Nisab</h2>
