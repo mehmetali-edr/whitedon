@@ -56,3 +56,18 @@ test("demo controls: off in production unless GUEST_DEMO_CONTROLS=on; previews o
   assert.equal(demoControlsOn({ VERCEL_ENV: "preview" }), true);
   assert.equal(demoControlsOn({ VERCEL_ENV: "preview", GUEST_DEMO_CONTROLS: "off" }), false);
 });
+
+import { DEMO_TTL_SECS, demoTtl, workPrefixFrom } from "../lib/workStore.ts";
+
+test("store prefix: previews by default, a production demo prefix allowed, nothing that could hit live keys", () => {
+  assert.equal(workPrefixFrom(undefined), "dubai-preview:");
+  assert.equal(workPrefixFrom(""), "dubai-preview:");
+  assert.equal(workPrefixFrom("dubai-demo:"), "dubai-demo:");
+  for (const bad of ["quiet-gifts:", "zdemo:", "dubai-demo", "Dubai-demo:", "dubai-:", ":", "whitedon-sol:", "dubai-demo:x"]) assert.throws(() => workPrefixFrom(bad), /not allowed/, bad);
+});
+
+test("expiry: 90 days, and only ever on this work's own keys", () => {
+  assert.equal(demoTtl("dubai-preview:pay:abc", "dubai-preview:"), DEMO_TTL_SECS);
+  assert.equal(DEMO_TTL_SECS, 7_776_000);
+  for (const live of ["quiet-gifts", "zdemo:run1", "pay:abc", "dubai-demo:pay:abc"]) assert.throws(() => demoTtl(live, "dubai-preview:"), /Refusing/, live);
+});
