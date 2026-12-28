@@ -53,7 +53,7 @@ export default function PayCard() {
             <label className="grid" style={{ gap: 6 }}>
               <span>Amount (AED, UAE dirhams)</span>
               <input className="input" style={{ maxWidth: 200 }} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-              {fils && <span className="note">{filsText(fils)}, with an {EXAMPLE_FEE_NOTE} of {filsText(exampleFee(fils))}.</span>}
+              {fils && <span className="note">{filsText(fils)}. Fee {filsText(exampleFee(fils))}: {EXAMPLE_FEE_NOTE}.</span>}
             </label>
             <div className="note">Recipient: Tolvarin Builders Fund (sample organization), for “Scholarships for 40 engineering students”.</div>
             <button className="btn" disabled={!purpose || !fils || busy} onClick={review}>{busy ? "Checking…" : "Review the payment"}</button>
@@ -67,7 +67,7 @@ export default function PayCard() {
                 <tr><td>For</td><td style={{ textAlign: "right" }}>{q.terms.title}</td></tr>
                 <tr><td>Given as</td><td style={{ textAlign: "right" }}>{q.terms.purpose === "zakat" ? "Zakat" : "Sadaqah"}</td></tr>
                 <tr><td>Amount</td><td style={{ textAlign: "right" }}><b>{filsText(q.terms.amountFils)}</b></td></tr>
-                <tr><td>Possible fee ({q.terms.feeNote})</td><td style={{ textAlign: "right" }}>{filsText(q.terms.feeFils)}</td></tr>
+                <tr><td>Possible fee: {q.terms.feeNote}</td><td style={{ textAlign: "right" }}>{filsText(q.terms.feeFils)}</td></tr>
                 <tr><td>Would reach the charity</td><td style={{ textAlign: "right" }}>{filsText(q.terms.amountFils - q.terms.feeFils)}</td></tr>
               </tbody>
             </table>

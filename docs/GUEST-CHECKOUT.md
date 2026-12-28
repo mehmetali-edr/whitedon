@@ -1,0 +1,115 @@
+# Card giving without a wallet (test)
+
+Branch `dubai-pay`. **This is a preview only. No real money moves.**
+
+## What is in it
+
+1. **AED and gold karats**
+   - AED is a display currency next to USD, TRY, EUR and GBP.
+     - The ECB publishes no dirham rate, so the site uses the dirham's fixed peg to the US dollar: 3.6725, held since 1997 by the Central Bank of the UAE.
+     - It is labelled as a peg wherever it appears.
+     - Amounts are rounded to the fils before display.
+   - Gold is entered by karat: 24, 22, 21 or 18.
+     - Each karat counts as its pure-gold weight: grams × karat ÷ 24, to the milligram. For example, 24 g of 22k is 22 g pure.
+     - Lists saved before karats existed keep their meaning: their gold is read as 24k.
+     - The nisab options are unchanged: 85 g, 80.18 g and 595 g.
+2. **Tracking link, WhatsApp and QR**
+   - After a gift there are three buttons: "Copy link", "Send on WhatsApp" and "QR code".
+     - "Send on WhatsApp" opens `wa.me` with the text filled in. The site sends nothing itself.
+     - The text never holds an amount or a wallet.
+   - The public link opens the public track page and shows nothing more than that page does.
+   - Quiet gifts get no share prompt. Their giver, signed in, can make a private family link:
+     - The link shows the amount, never the wallet.
+     - It lasts 7, 30 or 90 days, and the giver can turn it off.
+     - It carries a 32-byte random token. The server keeps only the token's SHA-256.
+     - A receipt address or a short reference alone opens nothing private.
+3. **Card payment test**
+   - It takes zakat or sadaqah in AED for one sample campaign, "Scholarships for 40 engineering students".
+   - Payment pages are reached from that campaign's page and from `/pay-card`.
+4. **Four-step tracking with fees**
+   - The steps are Paid, Settled to the charity, Allocated to the scholarship and Delivered. Each step has its own evidence, source and time.
+   - A missing step says what it is waiting for and who provides it.
+   - The page shows the gross amount, any refund, the fee and the net amount to the charity.
+   - Every screen in this flow, the record and the QR page carry a "Test" label.
+
+## Payment flow
+
+1. The person chooses zakat or sadaqah and an amount.
+2. `POST /api/payments/quote`: the server fixes the terms and keeps them for 30 minutes as a one-time quote. The terms are:
+   - campaign, recipient and purpose;
+   - the amount in fils (1,000 AED = 100000);
+   - the currency;
+   - an example fee.
+3. The person sees those terms and confirms. Changing the amount or the purpose means a new quote and a new confirmation.
+4. `POST /api/payments/create { quoteId }`: one payment record and one provider order are created. The client sends only the quote id, so it cannot change the terms.
+5. The person pays on the provider's own page. WhiteDon never sees a card number or CVV.
+6. Back on `/pay-card/return?ref=…`. This page proves nothing on its own: it asks the server to check.
+
+**Verification.** The return page, the webhook (`POST /api/payments/webhook`) and polling (`GET /api/payments/{id}`) all call one function, `verify()`:
+
+- It reads the order from the provider. It never trusts a request body.
+- It checks the outlet, order reference, type (PURCHASE), amount and currency against the stored terms. A mismatch sets "needs review" and issues no record.
+- It maps the provider's state:
+
+  | Provider state | Our state |
+  |---|---|
+  | STARTED, AWAIT_3DS, AUTHORISED | pending (an authorisation is not a completed charge) |
+  | CAPTURED, PURCHASED | succeeded |
+  | FAILED | failed |
+  | REVERSED | cancelled |
+  | refunds on a completed payment | refunded_partial or refunded |
+  | a chargeback | chargeback |
+  | anything else | unknown |
+
+- It is idempotent: the same event twice changes nothing.
+- A state never goes back: a late "pending" after "succeeded" is ignored.
+- Each update runs under the record's lock (`update()` in `lib/store.ts`), so one payment gets one record and one receipt number.
+
+**What a card payment is not.** It is never shown as a Solana donation. It has no signature, is not in the vault and is not in the on-chain totals. It is not linked to a zakat period in the zakat wallet, and the pages say so. The record is a "test payment record", not the charity's official receipt.
+
+## Data
+
+All records of this work are stored under the key prefix `GUEST_STORE_PREFIX` (default `dubai-preview:`). Previews share the live Upstash store, and this keeps these records apart from live data.
+
+| Key | What it holds |
+|---|---|
+| `dubai-preview:pay-quote:<id>` | the terms, expiry, and which payment used the quote |
+| `dubai-preview:pay:<id>` | the payment record: terms, state, refunds, review reason, receipt number, the three later steps, events |
+| `dubai-preview:pay-order:<provider ref>` | payment id |
+| `dubai-preview:sim-order:<ref>` | the simulated provider's order |
+| `dubai-preview:share:<sha256>` | a private link: receipt, giver, created, expires, revoked |
+| `dubai-preview:shares:<wallet>` | the giver's list of private links |
+
+Nothing is written to any campaign, and no gift is made.
+
+## What is simulated
+
+- **The payment page.** While no N-Genius keys are set, a simulated page (`/pay-card/simulated/{ref}`) stands in for the provider. It says so, asks for no card details, and offers success, decline and cancel.
+- **The fee.** It is an example (2.75% + AED 1.00), labelled as such, until a provider quotes one.
+- **Settlement, allocation, delivery, refunds and chargebacks.** These change only through the "Test controls" on the payment page. Those controls exist only for simulated payments outside production.
+
+## Environment variables
+
+Put keys straight into Vercel (Settings → Environment Variables, Preview first). Never paste them into chat or a file.
+
+| Name | What it is |
+|---|---|
+| `NGENIUS_API_KEY` | the service account API key from the N-Genius portal (sandbox first) |
+| `NGENIUS_OUTLET_REF` | the outlet reference |
+| `NGENIUS_API_BASE` | optional; defaults to `https://api-gateway.sandbox.ngenius-payments.com` |
+| `NGENIUS_WEBHOOK_SECRET`, `NGENIUS_WEBHOOK_HEADER` | optional; a custom header value set in the portal's webhook settings. The body is still never trusted. |
+| `GUEST_PAYMENTS` | `on` / `off`. Payment pages are off in production unless this is `on`. |
+| `GUEST_STORE_PREFIX` | the key prefix above; change it only for a real launch |
+
+The N-Genius calls are in `lib/payments/providers.ts` (token, create order, read order). They follow the public API as we understand it and have not been run against a sandbox yet. The refund list under `cnp:refund` is marked ASSUMPTION in the code.
+
+## What a real launch depends on
+
+- **The charity:**
+  - a licensed charity able to take zakat in the UAE (permits from the relevant authority, for example IACAD in Dubai);
+  - its own merchant account, or a provider contract that settles to it;
+  - an agreement on fees and receipts.
+- **The provider:** a signed N-Genius (or other) contract with live keys, real fee quotes, settlement reports and webhook settings.
+- **A scholar:** a review of how zakat is taken by card (fees, refunds, timing, which campaigns qualify). WhiteDon makes no religious ruling.
+- **Data:** the key prefix moves to a live namespace, a retention policy is set, and a privacy notice is written for guest payments.
+- **The official receipt:** the charity issues it. WhiteDon's record stays a payment record.

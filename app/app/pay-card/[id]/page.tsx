@@ -83,7 +83,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
             <tbody>
               <tr><td>Paid by card</td><td style={{ textAlign: "right" }}>{filsText(a.gross)}</td></tr>
               {a.refunded > 0 && <tr><td>Refunded</td><td style={{ textAlign: "right" }}>− {filsText(a.refunded)}</td></tr>}
-              <tr><td>Fee ({v.terms.feeNote})</td><td style={{ textAlign: "right" }}>− {filsText(a.fee)}</td></tr>
+              <tr><td>Fee: {v.terms.feeNote}</td><td style={{ textAlign: "right" }}>− {filsText(a.fee)}</td></tr>
               <tr><td><b>To the charity</b></td><td style={{ textAlign: "right" }}><b>{filsText(paidOk ? a.net : 0)}</b></td></tr>
             </tbody>
           </table>
