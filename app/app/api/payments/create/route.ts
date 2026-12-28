@@ -1,6 +1,7 @@
 // Card payment test, step 2: a confirmed quote becomes one payment and one provider order.
 import { limited } from "@/lib/ratelimit";
 import { createPayment, paymentsEnabled } from "@/lib/payments/server";
+import { newOwnerToken, ownerCookie, ownerHashOf, ownerToken } from "@/lib/payments/owner";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,11 @@ export async function POST(req: Request) {
   let b: { quoteId?: unknown };
   try { b = await req.json(); } catch { return Response.json({ error: "Bad request" }, { status: 400 }); }
   try {
-    return Response.json(await createPayment(b.quoteId, new URL(req.url).origin));
+    const url = new URL(req.url);
+    const token = ownerToken(req.headers.get("cookie")) ?? newOwnerToken();
+    const res = Response.json(await createPayment(b.quoteId, url.origin, ownerHashOf(token)));
+    res.headers.append("Set-Cookie", ownerCookie(token, url.protocol === "https:"));
+    return res;
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 400 });
   }

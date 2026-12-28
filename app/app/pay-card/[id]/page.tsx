@@ -2,7 +2,8 @@
 // One card payment (test): its state, the four steps with their evidence, the money, and the test record.
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import QRCode from "qrcode";
+import { nextFor } from "@/lib/payments/next";
+import { SharePanel } from "@/components/ShareTrack";
 import { filsText, methodName, type Method, type PayEvent, type PayState, type Step, type Terms } from "@/lib/payments/model";
 
 type View = {
@@ -23,7 +24,6 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   const { id } = use(params);
   const [v, setV] = useState<View | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [qr, setQr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refund, setRefund] = useState("200");
 
@@ -37,7 +37,8 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
   }, [v?.state, load]);
-  useEffect(() => { QRCode.toDataURL(location.href, { margin: 1, width: 160 }).then(setQr, () => setQr(null)); }, []);
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(location.origin), []);
 
   const control = async (action: string, fils?: number) => {
     setBusy(true);
@@ -47,10 +48,23 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
     load();
   };
 
-  if (err && !v) return <div className="card pad note">{err} <Link className="x" href="/pay-card">Card giving</Link></div>;
-  if (!v) return <div className="card pad note">Checking the payment…</div>;
+  if (err && !v) return (
+    <div className="card pad grid" style={{ gap: 10, maxWidth: 560, margin: "40px auto" }}>
+      <div className="row between"><b>Test payment not found</b><span className="chip warn">Test</span></div>
+      <div className="note">{err === "No such test payment." ? "There is no test payment with this reference. Check the link you were given; references are long and exact." : err}</div>
+      <div className="row wrap" style={{ gap: 8 }}><Link className="btn" href="/pay-card">Start a test payment</Link><Link className="btn ghost" href="/zakat">Back to zakat</Link></div>
+    </div>
+  );
+  if (!v) return <div className="card pad note" style={{ maxWidth: 560, margin: "40px auto" }}>Checking the payment with the provider…</div>;
   const a = v.amounts;
   const paidOk = v.state === "succeeded" || v.state === "refunded_partial";
+  const nx = nextFor({ state: v.state, method: v.method, kept: a.kept, testControls: v.testControls, resumable: !!v.resumeUrl, settled: !!v.steps[1].done, allocated: !!v.steps[2].done, delivered: !!v.steps[3].done });
+  const act = nx.action;
+  // a payment that ended without money reaching the charity: no step is still waiting
+  const closed = ["failed", "cancelled", "refunded", "chargeback", "needs_review"].includes(v.state);
+  // in the demo, the step that the test controls move next
+  const demoStep = v.testControls && paidOk ? v.steps.findIndex((s, i) => i > 0 && !s.done) : -1;
+  const DEMO_BUTTON = ["", "Settle to the charity", "Allocate to the scholarship", "Record the delivery"];
   return (
     <>
       <div className="section-title page-hero">
@@ -62,19 +76,26 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
       <div className="c-grid">
         <section className="card pad grid" style={{ gap: 12 }}>
           <h2 style={{ fontSize: 19 }}>Where it is</h2>
-          {v.resumeUrl && <div className="verdict fair row between wrap" style={{ gap: 8 }}><span>{v.method === "aani" ? "Waiting for the approval in the bank app. This is the same request: nothing is charged twice." : "Waiting for the payment page. This is the same order: nothing is charged twice."}</span><Link className="btn sm" href={v.resumeUrl}>{v.method === "aani" ? "Open the request again" : "Open the payment page again"}</Link></div>}
+          <div className={`verdict ${nx.tone === "hold" ? "hold" : "fair"} row between wrap`} role="status" style={{ gap: 8 }}>
+            <span><b>Next:</b> {nx.text}</span>
+            {act?.kind === "resume" && v.resumeUrl && <Link className="btn sm" href={v.resumeUrl}>{act.label}</Link>}
+            {act?.kind === "retry" && <Link className="btn sm" href="/pay-card">{act.label}</Link>}
+            {act?.kind === "zakat" && <Link className="btn sm" href="/zakat">{act.label}</Link>}
+            {act?.kind === "recheck" && <button className="btn sm" onClick={() => load()}>{act.label}</button>}
+            {act?.kind === "controls" && <a className="btn sm" href="#test-controls">{act.label}</a>}
+          </div>
           <ol className="track">
-            {v.steps.map((s) => (
+            {v.steps.map((s, i) => (
               <li key={s.key} className={s.done ? "ok" : ""}>
                 <span className="track-dot">{s.done ? "✓" : "•"}</span>
                 <div>
                   <b>{s.title}</b>
-                  {s.done ? <div className="note">{s.done.evidence} · {s.done.source} · {when(s.done.at)}</div> : <div className="note">{s.waiting}</div>}
+                  {s.done ? <div className="note">{s.done.evidence} · {s.done.source} · {when(s.done.at)}</div> : closed ? <div className="note">{s.key === "paid" ? "Not paid: nothing was taken." : "Will not happen for this payment."}</div> : <div className="note">{s.waiting}{i === demoStep && <> <span className="chip warn">Demo</span> press “{DEMO_BUTTON[i]}” below.</>}</div>}
                 </div>
               </li>
             ))}
           </ol>
-          {v.review && <div className="note" style={{ color: "var(--warn)" }}>Kept for review: {v.review}. No record is issued until someone checks it.</div>}
+          {v.review && <div className="note" style={{ color: "var(--warn)" }}>Why it is kept for review: {v.review}.</div>}
           {v.checkError && <div className="note" style={{ color: "var(--warn)" }}>The provider could not be checked just now ({v.checkError}). The state above is the last one read.</div>}
           <div className="note">“Delivered” is shown only with a delivery record. In this test the later steps move only with the test controls below.</div>
         </section>
@@ -89,9 +110,6 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
             </tbody>
           </table>
           <div className="note">Not a Solana donation: it is not in the campaign&apos;s vault or its totals on Solana, and it is not linked to a zakat period in a zakat wallet.</div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {qr && <img src={qr} alt="QR code for this test payment page" width={160} height={160} style={{ background: "#fff", borderRadius: 8, padding: 6 }} />}
-          <div className="note">Test: this QR opens this page.</div>
         </aside>
       </div>
       {v.receiptNo && (
@@ -101,8 +119,15 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => print()}>Print or save as PDF</button>
         </section>
       )}
+      {paidOk && origin && (
+        <section className="card pad grid" style={{ gap: 10, marginTop: 16 }}>
+          <div className="row between"><h2 style={{ fontSize: 19 }}>Share or keep this page</h2><span className="chip warn">Test</span></div>
+          <SharePanel url={`${origin}/pay-card/${v.id}`} title={v.terms.title} quiet={false} sees="this test payment: the campaign, the amount, how it was paid and each step with its evidence. Nothing about your wealth, a wallet or other gifts." />
+          <div className="row wrap" style={{ gap: 8 }}><Link className="btn ghost sm" href="/zakat">Back to zakat</Link><Link className="btn ghost sm" href="/pay-card">Make another test payment</Link></div>
+        </section>
+      )}
       {v.testControls && (
-        <section className="card pad grid" style={{ gap: 8, marginTop: 16 }}>
+        <section id="test-controls" className="card pad grid" style={{ gap: 8, marginTop: 16, scrollMarginTop: 80 }}>
           <div className="row between"><h2 style={{ fontSize: 19 }}>Test controls</h2><span className="chip warn">Preview only</span></div>
           <div className="note">These act on the simulated provider only, to show how the page follows each case. They do not exist in production.</div>
           <div className="row wrap" style={{ gap: 8 }}>

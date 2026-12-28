@@ -54,6 +54,8 @@ export type PaymentRecord = {
   review?: string;
   /** Set once, the first time the provider shows the money taken. */
   receiptNo?: string;
+  /** Hash of the creating browser's owner token (lib/payments/owner.ts). */
+  ownerHash?: string;
   paidAt?: number;
   settled?: Step;
   allocated?: Step;

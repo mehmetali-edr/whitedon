@@ -33,7 +33,12 @@ export default function SimulatedProvider({ params }: { params: Promise<{ ref: s
     location.href = j.next;
   };
 
-  if (!sim) return <div className="card pad note" style={{ maxWidth: 520, margin: "40px auto" }}>{err ?? "Opening the test payment…"}</div>;
+  if (!sim) return (
+    <div className="card pad grid" style={{ gap: 10, maxWidth: 520, margin: "40px auto" }}>
+      <div className="note">{err ?? "Opening the test payment…"}</div>
+      {err && <Link className="btn" style={{ justifySelf: "start" }} href="/pay-card">Start a test payment</Link>}
+    </div>
+  );
 
   if (sim.method === "card") return (
     <div className="card pad grid" style={{ gap: 14, maxWidth: 520, margin: "40px auto" }}>

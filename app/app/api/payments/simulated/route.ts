@@ -1,6 +1,7 @@
 // The simulated provider's page posts here (only while no provider keys are set).
 import { paymentsEnabled, simView, simulatedPay } from "@/lib/payments/server";
 import type { SimOutcome } from "@/lib/payments/model";
+import { ownerToken } from "@/lib/payments/owner";
 
 const OUTCOMES: SimOutcome[] = ["pay", "decline", "cancel", "approve", "expire"];
 
@@ -13,7 +14,7 @@ export async function POST(req: Request) {
   const outcome = OUTCOMES.find((x) => x === b.outcome) ?? null;
   if (typeof b.ref !== "string" || !outcome) return Response.json({ error: "Bad request" }, { status: 400 });
   try {
-    return Response.json({ next: await simulatedPay(b.ref, outcome) });
+    return Response.json({ next: await simulatedPay(b.ref, outcome, ownerToken(req.headers.get("cookie"))) });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 404 });
   }

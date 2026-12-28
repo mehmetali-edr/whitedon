@@ -51,6 +51,14 @@ Aani, the UAE's instant bank payment, is a second method next to Card. It is sim
 
 The N-Genius adapter refuses Aani with a marked stub until its order fields are built and tested.
 
+## Who can move a test payment
+
+The browser that creates a payment gets an httpOnly cookie (`wd-pay-owner`, path `/api/payments`, 30 days); the record keeps only its SHA-256. Only that browser can answer the simulated page and use the demo controls. Anyone with the link can follow the payment but cannot move it.
+
+## Every state has a way on
+
+The payment page always shows a "Next:" line with one button (`lib/payments/next.ts`): waiting → open the same order again; unknown → check again; declined, cancelled, expired, refunded, charged back or under review → start a new test payment; paid → who does the next step and, in the demo, which control moves it; delivered → back to zakat. A paid payment also offers copy link, WhatsApp and QR for its page. An unknown reference gets its own page.
+
 ## Payment flow
 
 1. The person chooses zakat or sadaqah and an amount.

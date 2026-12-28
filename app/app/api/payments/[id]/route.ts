@@ -3,6 +3,7 @@
 import { limited } from "@/lib/ratelimit";
 import { paymentsEnabled, readPayment, testControls, verify } from "@/lib/payments/server";
 import { amounts, methodOf, steps } from "@/lib/payments/model";
+import { isOwner, ownerToken } from "@/lib/payments/owner";
 
 export const dynamic = "force-dynamic";
 
@@ -13,17 +14,19 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const rl = limited(req, "pay-read", 60, 60);
   if (rl) return rl;
   const { id } = await ctx.params;
+  const owner = ownerToken(req.headers.get("cookie"));
   let r = await readPayment(id);
   if (!r) return Response.json({ error: "No such test payment." }, { status: 404 });
   const from = new URL(req.url).searchParams.get("from") === "return" ? "return" : "poll";
   if (OPEN.has(r.state)) {
-    try { r = (await verify(id, from)) ?? r; } catch (e) { return Response.json({ ...view(r), checkError: (e as Error).message }); }
+    try { r = (await verify(id, from)) ?? r; } catch (e) { return Response.json({ ...view(r, owner), checkError: (e as Error).message }); }
   }
-  return Response.json(view(r));
+  return Response.json(view(r, owner));
 }
 
-function view(r: NonNullable<Awaited<ReturnType<typeof readPayment>>>) {
+function view(r: NonNullable<Awaited<ReturnType<typeof readPayment>>>, owner: string | null) {
+  const mine = isOwner(r, owner);
   // a waiting simulated payment can be picked up again where it was: the same order, never a second one
-  const resumeUrl = r.provider === "simulated" && r.state === "pending" && r.providerOrder ? `/pay-card/simulated/${r.providerOrder}` : null;
-  return { id: r.id, provider: r.provider, method: methodOf(r.terms), resumeUrl, state: r.state, review: r.review, receiptNo: r.receiptNo, paidAt: r.paidAt, terms: r.terms, amounts: amounts(r), steps: steps(r), events: r.events, createdAt: r.createdAt, testControls: testControls() && r.provider === "simulated" };
+  const resumeUrl = mine && r.provider === "simulated" && r.state === "pending" && r.providerOrder ? `/pay-card/simulated/${r.providerOrder}` : null;
+  return { id: r.id, provider: r.provider, method: methodOf(r.terms), resumeUrl, state: r.state, review: r.review, receiptNo: r.receiptNo, paidAt: r.paidAt, terms: r.terms, amounts: amounts(r), steps: steps(r), events: r.events, createdAt: r.createdAt, testControls: testControls() && r.provider === "simulated" && mine, mine };
 }

@@ -9,6 +9,7 @@ import { zakatEligible } from "../zakat";
 import { AANI_FEE_NOTE, methodProblem, simNext, simState, type SimOutcome } from "./model";
 import { EXAMPLE_FEE_NOTE, MAX_FILS, MIN_FILS, aedToFils, applyOrder, exampleFee, filsText, type PayEvent, type PaymentRecord, type Purpose, type Step, type Terms } from "./model";
 import { paymentsOn } from "./prefill";
+import { isOwner } from "./owner";
 import { provider, providerFor, readSim, updateSim } from "./providers";
 
 /** Payment pages are off in production unless GUEST_PAYMENTS=on; on in previews and locally unless =off. */
@@ -50,7 +51,7 @@ export async function quote(slug: unknown, purpose: unknown, amountAed: unknown,
 }
 
 /** Step 2: the confirmed quote becomes one payment and one provider order. A quote is used once. */
-export async function createPayment(quoteId: unknown, origin: string, now = Math.floor(Date.now() / 1000)) {
+export async function createPayment(quoteId: unknown, origin: string, ownerHash?: string, now = Math.floor(Date.now() / 1000)) {
   if (typeof quoteId !== "string" || !/^[A-Za-z0-9_-]{20,30}$/.test(quoteId)) throw new Error("Confirm the payment again.");
   const pid = id();
   let terms: Terms | null = null;
@@ -64,7 +65,7 @@ export async function createPayment(quoteId: unknown, origin: string, now = Math
   const t: Terms = terms;
   const p = provider();
   const order = await p.createOrder(t, pid, `${origin}/pay-card/return?ref=${pid}`, `${origin}/pay-card/return?ref=${pid}&cancelled=1`);
-  const rec: PaymentRecord = { id: pid, provider: p.name, providerOrder: order.reference, outlet: p.outlet, terms: t, state: "pending", refundedFils: 0, events: [{ at: now, source: "create", state: "pending", note: `order ${order.reference} created for ${filsText(t.amountFils)}` }], createdAt: now, updatedAt: now };
+  const rec: PaymentRecord = { id: pid, provider: p.name, providerOrder: order.reference, outlet: p.outlet, terms: t, ...(ownerHash ? { ownerHash } : {}), state: "pending", refundedFils: 0, events: [{ at: now, source: "create", state: "pending", note: `order ${order.reference} created for ${filsText(t.amountFils)}` }], createdAt: now, updatedAt: now };
   await store.set(recKey(pid), rec);
   await store.set(orderKey(order.reference), pid);
   return { id: pid, payUrl: order.payUrl };
@@ -88,9 +89,11 @@ export async function verify(pid: string, source: PayEvent["source"]): Promise<P
 }
 
 // ---------------------------------------------------------------- simulated page and test controls
-export async function simulatedPay(ref: string, outcome: SimOutcome) {
+export async function simulatedPay(ref: string, outcome: SimOutcome, owner: string | null) {
   const o = await readSim(ref);
   if (!o) throw new Error("No such simulated order.");
+  const r = await readPayment(o.merchantRef);
+  if (!r || !isOwner(r, owner)) throw new Error("Only the browser that started this test payment can answer it.");
   const now = Math.floor(Date.now() / 1000);
   await updateSim(ref, (x) => { x.state = simNext(x, outcome, now); });
   return outcome === "cancel" && o.method !== "aani" ? o.cancelUrl : o.returnUrl;
@@ -104,10 +107,11 @@ export async function simView(ref: string) {
   return { method: o.method ?? "card", state: simState(o, now), amountFils: o.amountFils, expiresAt: o.expiresAt ?? null, now, returnUrl: o.returnUrl };
 }
 
-export async function testControl(pid: string, action: "refund" | "refund_all" | "chargeback" | "settle" | "allocate" | "deliver", fils?: number) {
+export async function testControl(pid: string, action: "refund" | "refund_all" | "chargeback" | "settle" | "allocate" | "deliver", fils: number | undefined, owner: string | null) {
   if (!testControls()) throw new Error("Test controls are off here.");
   const r = await readPayment(pid);
   if (!r || r.provider !== "simulated" || !r.providerOrder) throw new Error("Test controls work on simulated payments only.");
+  if (!isOwner(r, owner)) throw new Error("Only the browser that made this test payment can use its test controls.");
   const ref = r.providerOrder;
   const now = Math.floor(Date.now() / 1000);
   if (action === "refund" || action === "refund_all" || action === "chargeback") {

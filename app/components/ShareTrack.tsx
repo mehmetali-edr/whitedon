@@ -17,7 +17,7 @@ export default function ShareTrack({ path, title, quiet, receipt, giver }: { pat
   return quiet ? <PrivateLinks receipt={receipt!} title={title} origin={origin} /> : <SharePanel url={`${origin}/track/${path}`} title={title} quiet={!own} sees={`the campaign, this gift and its amount, the invoices it helped pay and who received the goods. ${own ? "Your" : "The giver\u2019s"} wallet shows in short form, as on the public page. Nothing about anyone\u2019s wealth or other gifts.`} />;
 }
 
-function SharePanel({ url, title, quiet, sees, until }: { url: string; title: string; quiet: boolean; sees: string; until?: number }) {
+export function SharePanel({ url, title, quiet, sees, until }: { url: string; title: string; quiet: boolean; sees: string; until?: number }) {
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);

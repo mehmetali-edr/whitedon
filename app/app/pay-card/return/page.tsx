@@ -19,9 +19,9 @@ export default function PayReturn() {
   }, []);
   return (
     <div className="card pad grid" style={{ gap: 10, maxWidth: 520, margin: "40px auto" }}>
-      <div className="row between"><b>Card payment</b><span className="chip warn">Test</span></div>
+      <div className="row between"><b>Test payment</b><span className="chip warn">Test</span></div>
       <div className="note">{msg}</div>
-      <Link className="x note" href="/pay-card">Back to card giving</Link>
+      <Link className="x note" href="/pay-card">Start a test payment</Link>
     </div>
   );
 }
