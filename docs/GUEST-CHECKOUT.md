@@ -32,6 +32,25 @@ Branch `dubai-pay`. **This is a preview only. No real money moves.**
    - The page shows the gross amount, any refund, the fee and the net amount to the charity.
    - Every screen in this flow, the record and the QR page carry a "Test" label.
 
+## Where people find it
+
+A "Pay by card or Aani" button ("No wallet needed") sits wherever people pay: under the calculator result next to "Pay my zakat", in the zakat wallet's Next box before a wallet is connected and at the pay step, in the scholarship campaign's give box, on the home page next to "Pay my zakat", and on /sadaqah. The buttons ask `/api/payments/status` and show only when card payments are open, so none appear in production by default.
+
+From the calculator (or the zakat wallet's pay step) the zakat due is handed to /pay-card in sessionStorage (`whitedon-card-prefill`, read once, 30 minutes), never in the URL. Only the purpose and the amount travel, converted to AED at the 3.6725 peg; the person can change it before confirming, and the server still fixes the final terms.
+
+## Aani (simulated)
+
+Aani, the UAE's instant bank payment, is a second method next to Card. It is simulated and not connected to Aani:
+
+- the same quote, record, verification, receipts and tracking as card; only `terms.method` differs;
+- the simulated screen says "Request sent to your bank app", counts down 2 minutes, and offers approve, decline and no answer. It asks for nothing: the mobile number shown is a made-up one;
+- the request expires after 5 minutes. An approval before then counts once, even after the countdown (late approval). After expiry it can no longer be approved;
+- closing the tab is safe: the payment page offers "Open the request again" for the same order, and nothing opens a second charge;
+- payments above AED 50,000, the published general Aani limit, are not offered Aani (this test is capped at AED 10,000 anyway);
+- no Aani fee is claimed: it shows as "not known yet".
+
+The N-Genius adapter refuses Aani with a marked stub until its order fields are built and tested.
+
 ## Payment flow
 
 1. The person chooses zakat or sadaqah and an amount.

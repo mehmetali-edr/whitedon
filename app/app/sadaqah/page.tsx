@@ -26,7 +26,7 @@ export default function Sadaqah() {
           </p>
         </div>
         <div className="row wrap" style={{ gap: 10, alignItems: "flex-start" }}>
-          <CardPayButton purpose="sadaqah" from="sadaqah" label="Give sadaqah by card" />
+          <CardPayButton purpose="sadaqah" from="sadaqah" label="Give sadaqah by card or Aani" />
           <Link className="btn white" href="/zakat">Zakat first →</Link>
         </div>
       </div>

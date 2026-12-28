@@ -7,6 +7,8 @@
 // Money is in fils (1 AED = 100 fils), whole numbers only.
 
 export type Purpose = "zakat" | "sadaqah";
+/** How the person pays: a card on the provider page, or Aani (UAE instant bank payment, approved in their own bank app). */
+export type Method = "card" | "aani";
 export type PayState = "pending" | "succeeded" | "failed" | "cancelled" | "refunded_partial" | "refunded" | "chargeback" | "unknown" | "needs_review";
 
 /** What the server fixed when the person confirmed. The client never sends these again. */
@@ -16,6 +18,8 @@ export type Terms = {
   title: string;
   recipient: string;
   purpose: Purpose;
+  /** Missing on records made before Aani was added: those are card payments. */
+  method?: Method;
   amountFils: number;
   currency: "AED";
   /** Example fee until the provider quotes one (labelled as an example everywhere). */
@@ -89,7 +93,7 @@ export function mapState(o: ProviderOrder): PayState {
   }
   if (s === "STARTED" || s === "AWAIT_3DS" || s === "AUTHORISED" || s === "PENDING" || s === "AWAITING_PAYMENT") return "pending";
   if (s === "FAILED" || s === "DECLINED") return "failed";
-  if (s === "REVERSED" || s === "CANCELLED" || s === "CANCELED" || s === "VOIDED") return "cancelled";
+  if (s === "REVERSED" || s === "CANCELLED" || s === "CANCELED" || s === "VOIDED" || s === "EXPIRED") return "cancelled";
   return "unknown";
 }
 
@@ -145,9 +149,53 @@ export function amounts(r: PaymentRecord) {
 export function steps(r: PaymentRecord) {
   const paid = r.paidAt ? { at: r.paidAt, source: r.provider === "simulated" ? "simulated provider" : "N-Genius order", evidence: `order ${r.providerOrder}, state read from the provider` } : null;
   return [
-    { key: "paid", title: "Paid", done: paid, waiting: "Waiting: the card payment (the payment provider confirms it)" },
+    { key: "paid", title: "Paid", done: paid, waiting: methodOf(r.terms) === "aani" ? "Waiting: the approval in the giver's bank app (the bank confirms it through the provider)" : "Waiting: the card payment (the payment provider confirms it)" },
     { key: "settled", title: "Settled to the charity", done: paid ? r.settled ?? null : null, waiting: `Waiting: the provider's settlement to ${r.terms.recipient} (the provider's settlement report)` },
     { key: "allocated", title: "Allocated to the scholarship", done: paid && r.settled ? r.allocated ?? null : null, waiting: `Waiting: ${r.terms.recipient} records which scholarship it funds` },
     { key: "delivered", title: "Delivered", done: paid && r.settled && r.allocated ? r.delivered ?? null : null, waiting: `Waiting: a delivery record (the stipend paid to the student, confirmed by ${r.terms.recipient})` },
   ];
 }
+
+// ---------------------------------------------------------------- Aani (simulated in this test)
+/** The published general Aani limit per payment. Above it Aani is not offered. */
+export const AANI_MAX_FILS = 5_000_000; // AED 50,000
+/** How long the waiting screen counts down before it says "no answer yet". */
+export const AANI_WAIT_SECS = 120;
+/** When the request itself expires: after this the bank can no longer approve it. */
+export const AANI_EXPIRY_SECS = 300;
+export const AANI_FEE_NOTE = "Aani fee not known yet, so none is counted in this test";
+export const methodOf = (t: Terms): Method => t.method ?? "card";
+export const methodName = (m: Method) => (m === "aani" ? "Aani (instant bank payment)" : "card");
+
+/** Why a method cannot take this amount, or null. */
+export function methodProblem(m: Method, fils: number): string | null {
+  if (m === "aani" && fils > AANI_MAX_FILS) return `Aani takes at most ${filsText(AANI_MAX_FILS)} per payment, so it is not offered for this amount.`;
+  return null;
+}
+
+export type SimOutcome = "pay" | "decline" | "cancel" | "approve" | "expire";
+/**
+ * What a simulated order becomes. Only an order still waiting (STARTED) moves; anything after that is
+ * left as it is, so a second click or a repeated event changes nothing. An expired Aani request can
+ * no longer be approved.
+ */
+export function simNext(o: { state: string; method?: Method; expiresAt?: number }, outcome: SimOutcome, now: number): string {
+  const state = simState(o, now);
+  if (state !== "STARTED") {
+    if (outcome === "approve" && state === "EXPIRED") throw new Error("This request has expired: the bank can no longer approve it. Start a new payment.");
+    return state;
+  }
+  if (o.method === "aani") {
+    if (outcome === "approve") return "PURCHASED";
+    if (outcome === "decline") return "FAILED";
+    if (outcome === "expire" || outcome === "cancel") return "EXPIRED";
+    throw new Error("Not an Aani outcome.");
+  }
+  if (outcome === "pay") return "CAPTURED";
+  if (outcome === "decline") return "FAILED";
+  if (outcome === "cancel") return "REVERSED";
+  throw new Error("Not a card outcome.");
+}
+/** A waiting Aani request past its expiry reads as EXPIRED. */
+export const simState = (o: { state: string; method?: Method; expiresAt?: number }, now: number) =>
+  o.state === "STARTED" && o.method === "aani" && o.expiresAt !== undefined && now >= o.expiresAt ? "EXPIRED" : o.state;

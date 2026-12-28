@@ -378,7 +378,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
         <span><b>Next:</b> {next.text}</span>
         <span className="row wrap" style={{ gap: 10, alignItems: "flex-start" }}>
           {next.href ? <Link className="btn" href={next.href}>{next.button}</Link> : next.button && next.act ? <button className="btn" disabled={busy !== null && busy !== "signin"} onClick={next.act}>{next.button}</button> : null}
-          {!publicKey && <CardPayButton purpose="zakat" from="wallet" label="No wallet? Pay by card" note="Test, no real money" />}
+          {!publicKey && <CardPayButton purpose="zakat" from="wallet" label="No wallet? Pay by card or Aani" note="Test, no real money" />}
         </span>
       </div>
       {v?.hawl?.demo && <div className="testnet-banner"><Glyph name="forward" size={13} /> Demo fast mode: a lunar year (hawl) lasts {v.hawlSecs} seconds here so you can try the whole cycle. A real period runs a lunar year (354 days).</div>}
@@ -582,7 +582,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(centsToUsd(plan.total), 2)} in one signature`}
               </button>
               <div className="note">Devnet: you pay in test dollars, which have no real value.</div>
-              <CardPayButton purpose="zakat" from="wallet" usdCents={plan.totalZakat > 0 ? plan.totalZakat : null} label="Pay this zakat by card instead" note="No wallet needed · test, no real money · a card payment is not recorded in this zakat period" />
+              <CardPayButton purpose="zakat" from="wallet" usdCents={plan.totalZakat > 0 ? plan.totalZakat : null} label="Pay this zakat by card or Aani instead" note="No wallet needed · test, no real money · a card or Aani payment is not recorded in this zakat period" />
               {complete && usdcShort && <div className="note">This plan needs devnet USDC. Get free test USDC at faucet.circle.com (Solana Devnet); WhiteDon never swaps tUSD for USDC.</div>}
               {complete && short > 0 && (
                 <div className="row between wrap" style={{ gap: 8 }}>

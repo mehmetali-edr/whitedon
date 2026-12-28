@@ -241,7 +241,7 @@ function Calc({ person }: { person: string }) {
               {testPart > 0 && <div className="note" style={{ marginTop: 6 }}>Includes {$(testPart)} of test money on Solana devnet, counted for the demo only.</div>}
             </div>
             <div className="grid" style={{ gap: 6 }}>
-              <span className="note"><b>Next:</b> {c.status === "due" ? (card ? "pay it with your wallet or by card (test), or try the wallet payment first with test money." : "pay it with your wallet, or try the payment first with test money.") : c.status === "below" ? "nothing is due. You can still try the payment with test money." : "wait for a live price, or enter the price yourself above. You can still try the payment with test money."}</span>
+              <span className="note"><b>Next:</b> {c.status === "due" ? (card ? "pay it with your wallet, or by card or Aani (test), or try the wallet payment first with test money." : "pay it with your wallet, or try the payment first with test money.") : c.status === "below" ? "nothing is due. You can still try the payment with test money." : "wait for a live price, or enter the price yourself above. You can still try the payment with test money."}</span>
               <div className="row wrap" style={{ gap: 10, alignItems: "flex-start" }}>
                 <span className="grid" style={{ gap: 4 }}>
                   <Link className="btn" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "0")}>Pay my zakat →</Link>

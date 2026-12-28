@@ -17,7 +17,7 @@ export function useCardPayments(slug?: string) {
   return on;
 }
 
-export default function CardPayButton({ purpose, from, usdCents, slug, label = "Pay by card", variant = "ghost", note = "No wallet needed · test, no real money" }: {
+export default function CardPayButton({ purpose, from, usdCents, slug, label = "Pay by card or Aani", variant = "ghost", note = "No wallet needed · test, no real money" }: {
   purpose: Purpose; from: Prefill["from"]; usdCents?: number | null; slug?: string; label?: string; variant?: "primary" | "ghost" | "outline"; note?: string;
 }) {
   const on = useCardPayments(slug);

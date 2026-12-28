@@ -6,6 +6,7 @@ import { store, update } from "../store";
 import { WORK_PREFIX } from "../workStore";
 import { metaBySlug } from "../catalog";
 import { zakatEligible } from "../zakat";
+import { AANI_FEE_NOTE, methodProblem, simNext, simState, type SimOutcome } from "./model";
 import { EXAMPLE_FEE_NOTE, MAX_FILS, MIN_FILS, aedToFils, applyOrder, exampleFee, filsText, type PayEvent, type PaymentRecord, type Purpose, type Step, type Terms } from "./model";
 import { paymentsOn } from "./prefill";
 import { provider, providerFor, readSim, updateSim } from "./providers";
@@ -25,7 +26,8 @@ const orderKey = (ref: string) => WORK_PREFIX + "pay-order:" + ref;
 const QUOTE_SECONDS = 30 * 60;
 type Quote = { terms: Terms; expiresAt: number; used?: string };
 
-export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown): Terms {
+export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown, method: unknown = "card"): Terms {
+  if (method !== "card" && method !== "aani") throw new Error("Choose card or Aani.");
   const meta = typeof slug === "string" && CARD_CAMPAIGNS.includes(slug) ? metaBySlug(slug) : undefined;
   if (!meta) throw new Error("This test takes card payments for the sample scholarship campaign only.");
   if (purpose !== "zakat" && purpose !== "sadaqah") throw new Error("Choose zakat or sadaqah.");
@@ -33,12 +35,15 @@ export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown): T
   const fils = aedToFils(amountAed);
   if (fils === null) throw new Error("Enter an amount in dirhams, with at most two decimals.");
   if (fils < MIN_FILS || fils > MAX_FILS) throw new Error(`The amount must be between ${filsText(MIN_FILS)} and ${filsText(MAX_FILS)}.`);
-  return { campaign: meta.id, slug: meta.slug, title: meta.title, recipient: meta.org, purpose: purpose as Purpose, amountFils: fils, currency: "AED", feeFils: exampleFee(fils), feeNote: EXAMPLE_FEE_NOTE };
+  const problem = methodProblem(method, fils);
+  if (problem) throw new Error(problem);
+  return { campaign: meta.id, slug: meta.slug, title: meta.title, recipient: meta.org, purpose: purpose as Purpose, method, amountFils: fils, currency: "AED", ...(method === "aani" ? { feeFils: 0, feeNote: AANI_FEE_NOTE } : { feeFils: exampleFee(fils), feeNote: EXAMPLE_FEE_NOTE }) };
 }
 
 /** Step 1: the server fixes the terms. The person confirms these, and only these. */
-export async function quote(slug: unknown, purpose: unknown, amountAed: unknown, now = Math.floor(Date.now() / 1000)) {
-  const terms = termsFor(slug, purpose, amountAed);
+export async function quote(slug: unknown, purpose: unknown, amountAed: unknown, method: unknown = "card", now = Math.floor(Date.now() / 1000)) {
+  const terms = termsFor(slug, purpose, amountAed, method);
+  if (terms.method === "aani" && provider().name !== "simulated") throw new Error("Aani is not connected on this server yet.");
   const q = id(16);
   await store.set<Quote>(quoteKey(q), { terms, expiresAt: now + QUOTE_SECONDS });
   return { quoteId: q, terms, expiresAt: now + QUOTE_SECONDS };
@@ -83,11 +88,20 @@ export async function verify(pid: string, source: PayEvent["source"]): Promise<P
 }
 
 // ---------------------------------------------------------------- simulated page and test controls
-export async function simulatedPay(ref: string, outcome: "pay" | "decline" | "cancel") {
+export async function simulatedPay(ref: string, outcome: SimOutcome) {
   const o = await readSim(ref);
   if (!o) throw new Error("No such simulated order.");
-  if (o.state === "STARTED") await updateSim(ref, (x) => { x.state = outcome === "pay" ? "CAPTURED" : outcome === "decline" ? "FAILED" : "REVERSED"; });
-  return outcome === "cancel" ? o.cancelUrl : o.returnUrl;
+  const now = Math.floor(Date.now() / 1000);
+  await updateSim(ref, (x) => { x.state = simNext(x, outcome, now); });
+  return outcome === "cancel" && o.method !== "aani" ? o.cancelUrl : o.returnUrl;
+}
+
+/** What the simulated page shows: the method, the amount and how long the request waits. Nothing else. */
+export async function simView(ref: string) {
+  const o = await readSim(ref);
+  if (!o) return null;
+  const now = Math.floor(Date.now() / 1000);
+  return { method: o.method ?? "card", state: simState(o, now), amountFils: o.amountFils, expiresAt: o.expiresAt ?? null, now, returnUrl: o.returnUrl };
 }
 
 export async function testControl(pid: string, action: "refund" | "refund_all" | "chargeback" | "settle" | "allocate" | "deliver", fils?: number) {
@@ -98,7 +112,7 @@ export async function testControl(pid: string, action: "refund" | "refund_all" |
   const now = Math.floor(Date.now() / 1000);
   if (action === "refund" || action === "refund_all" || action === "chargeback") {
     await updateSim(ref, (o) => {
-      if (o.state !== "CAPTURED") throw new Error("Only a completed payment can be refunded or charged back.");
+      if (o.state !== "CAPTURED" && o.state !== "PURCHASED") throw new Error("Only a completed payment can be refunded or charged back.");
       if (action === "chargeback") o.chargeback = true;
       else o.refundedFils = action === "refund_all" ? o.amountFils : Math.min(o.amountFils, o.refundedFils + Math.max(1, Math.floor(fils ?? 0)));
     });

@@ -3,10 +3,10 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { filsText, type PayEvent, type PayState, type Step, type Terms } from "@/lib/payments/model";
+import { filsText, methodName, type Method, type PayEvent, type PayState, type Step, type Terms } from "@/lib/payments/model";
 
 type View = {
-  id: string; provider: "ngenius" | "simulated"; state: PayState; review?: string; receiptNo?: string; paidAt?: number; terms: Terms;
+  id: string; provider: "ngenius" | "simulated"; method: Method; resumeUrl: string | null; state: PayState; review?: string; receiptNo?: string; paidAt?: number; terms: Terms;
   amounts: { gross: number; refunded: number; kept: number; fee: number; net: number };
   steps: { key: string; title: string; done: Step | null; waiting: string }[];
   events: PayEvent[]; createdAt: number; testControls: boolean; checkError?: string;
@@ -56,12 +56,13 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
       <div className="section-title page-hero">
         <div>
           <h1 style={{ fontSize: 28 }}>{STATE[v.state]} <span className="chip warn" style={{ verticalAlign: "middle" }}>Test</span></h1>
-          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>{v.terms.purpose === "zakat" ? "Zakat" : "Sadaqah"} by card to {v.terms.recipient} (sample), for “{v.terms.title}”. Tracking reference <span className="mono">{v.id}</span>.</p>
+          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>{v.terms.purpose === "zakat" ? "Zakat" : "Sadaqah"} by {methodName(v.method)} to {v.terms.recipient} (sample), for “{v.terms.title}”. Tracking reference <span className="mono">{v.id}</span>.</p>
         </div>
       </div>
       <div className="c-grid">
         <section className="card pad grid" style={{ gap: 12 }}>
           <h2 style={{ fontSize: 19 }}>Where it is</h2>
+          {v.resumeUrl && <div className="verdict fair row between wrap" style={{ gap: 8 }}><span>{v.method === "aani" ? "Waiting for the approval in the bank app. This is the same request: nothing is charged twice." : "Waiting for the payment page. This is the same order: nothing is charged twice."}</span><Link className="btn sm" href={v.resumeUrl}>{v.method === "aani" ? "Open the request again" : "Open the payment page again"}</Link></div>}
           <ol className="track">
             {v.steps.map((s) => (
               <li key={s.key} className={s.done ? "ok" : ""}>
@@ -81,9 +82,9 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           <h2 style={{ fontSize: 19 }}>The money</h2>
           <table className="note" style={{ width: "100%" }}>
             <tbody>
-              <tr><td>Paid by card</td><td style={{ textAlign: "right" }}>{filsText(a.gross)}</td></tr>
+              <tr><td>Paid by {v.method === "aani" ? "Aani" : "card"}</td><td style={{ textAlign: "right" }}>{filsText(a.gross)}</td></tr>
               {a.refunded > 0 && <tr><td>Refunded</td><td style={{ textAlign: "right" }}>− {filsText(a.refunded)}</td></tr>}
-              <tr><td>Fee: {v.terms.feeNote}</td><td style={{ textAlign: "right" }}>− {filsText(a.fee)}</td></tr>
+              <tr><td>Fee: {v.terms.feeNote}</td><td style={{ textAlign: "right" }}>{v.method === "aani" ? "not known yet" : `− ${filsText(a.fee)}`}</td></tr>
               <tr><td><b>To the charity</b></td><td style={{ textAlign: "right" }}><b>{filsText(paidOk ? a.net : 0)}</b></td></tr>
             </tbody>
           </table>

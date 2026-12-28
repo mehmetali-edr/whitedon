@@ -230,7 +230,7 @@ function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { camp
       <button className="btn" onClick={donate} disabled={busy || !!low || verified === false || over}>
         {busy ? "Waiting for wallet…" : publicKey ? `Give ${usd(amount)} as sadaqah` : "Connect wallet to give"}
       </button>
-      {!over && verified !== false && <CardPayButton purpose="sadaqah" from="campaign" slug={slug} usdCents={Math.round(amount * 100)} label="Give by card instead" />}
+      {!over && verified !== false && <CardPayButton purpose="sadaqah" from="campaign" slug={slug} usdCents={Math.round(amount * 100)} label="Give by card or Aani instead" />}
       {publicKey && (
         <div className="row between note">
           <span>Balance: {bal === null ? "…" : usd(bal, 2)} {tokenName(mint)}</span>

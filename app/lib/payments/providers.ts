@@ -19,7 +19,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { store, update } from "../store";
 import { WORK_PREFIX } from "../workStore";
-import type { ProviderOrder, Terms } from "./model";
+import { AANI_EXPIRY_SECS, methodOf, simState, type Method, type ProviderOrder, type Terms } from "./model";
 
 export interface Provider {
   name: "ngenius" | "simulated";
@@ -50,6 +50,8 @@ function ngenius(apiKey: string, outlet: string): Provider {
     name: "ngenius",
     outlet,
     async createOrder(t, merchantRef, returnUrl, cancelUrl) {
+      // STUB: Aani would go through N-Genius too, but its order fields are not built or tested yet.
+      if (methodOf(t) === "aani") throw new Error("Aani through N-Genius is not connected yet.");
       const j = await call(`/transactions/outlets/${encodeURIComponent(outlet)}/orders`, {
         method: "POST",
         body: JSON.stringify({ action: "PURCHASE", amount: { currencyCode: t.currency, value: t.amountFils }, merchantOrderReference: merchantRef, merchantAttributes: { redirectUrl: returnUrl, cancelUrl, skipConfirmationPage: true } }),
@@ -80,7 +82,7 @@ function ngenius(apiKey: string, outlet: string): Provider {
 }
 
 // ---------------------------------------------------------------- simulated provider
-export type SimOrder = ProviderOrder & { merchantRef: string; returnUrl: string; cancelUrl: string };
+export type SimOrder = ProviderOrder & { merchantRef: string; returnUrl: string; cancelUrl: string; method?: Method; expiresAt?: number };
 export const SIM_OUTLET = "simulated-outlet";
 const simKey = (ref: string) => WORK_PREFIX + "sim-order:" + ref;
 export const readSim = (ref: string) => store.get<SimOrder>(simKey(ref));
@@ -92,13 +94,14 @@ const simulated: Provider = {
   outlet: SIM_OUTLET,
   async createOrder(t, merchantRef, returnUrl, cancelUrl) {
     const reference = "SIM-" + randomBytes(9).toString("base64url");
-    await store.set<SimOrder>(simKey(reference), { outlet: SIM_OUTLET, reference, action: "PURCHASE", amountFils: t.amountFils, currency: t.currency, state: "STARTED", refundedFils: 0, merchantRef, returnUrl, cancelUrl });
+    const method = methodOf(t);
+    await store.set<SimOrder>(simKey(reference), { outlet: SIM_OUTLET, reference, action: "PURCHASE", amountFils: t.amountFils, currency: t.currency, state: "STARTED", refundedFils: 0, merchantRef, returnUrl, cancelUrl, method, ...(method === "aani" ? { expiresAt: Math.floor(Date.now() / 1000) + AANI_EXPIRY_SECS } : {}) });
     return { reference, payUrl: `/pay-card/simulated/${reference}` };
   },
   async getOrder(reference) {
     const o = await readSim(reference);
     if (!o) throw new Error("No such simulated order.");
-    return { outlet: o.outlet, reference: o.reference, action: o.action, amountFils: o.amountFils, currency: o.currency, state: o.state, refundedFils: o.refundedFils, chargeback: o.chargeback };
+    return { outlet: o.outlet, reference: o.reference, action: o.action, amountFils: o.amountFils, currency: o.currency, state: simState(o, Math.floor(Date.now() / 1000)), refundedFils: o.refundedFils, chargeback: o.chargeback };
   },
 };
 

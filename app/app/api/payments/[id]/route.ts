@@ -2,7 +2,7 @@
 // Opening this (or the return page) never marks anything paid by itself: only the provider's order does.
 import { limited } from "@/lib/ratelimit";
 import { paymentsEnabled, readPayment, testControls, verify } from "@/lib/payments/server";
-import { amounts, steps } from "@/lib/payments/model";
+import { amounts, methodOf, steps } from "@/lib/payments/model";
 
 export const dynamic = "force-dynamic";
 
@@ -23,5 +23,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 }
 
 function view(r: NonNullable<Awaited<ReturnType<typeof readPayment>>>) {
-  return { id: r.id, provider: r.provider, state: r.state, review: r.review, receiptNo: r.receiptNo, paidAt: r.paidAt, terms: r.terms, amounts: amounts(r), steps: steps(r), events: r.events, createdAt: r.createdAt, testControls: testControls() && r.provider === "simulated" };
+  // a waiting simulated payment can be picked up again where it was: the same order, never a second one
+  const resumeUrl = r.provider === "simulated" && r.state === "pending" && r.providerOrder ? `/pay-card/simulated/${r.providerOrder}` : null;
+  return { id: r.id, provider: r.provider, method: methodOf(r.terms), resumeUrl, state: r.state, review: r.review, receiptNo: r.receiptNo, paidAt: r.paidAt, terms: r.terms, amounts: amounts(r), steps: steps(r), events: r.events, createdAt: r.createdAt, testControls: testControls() && r.provider === "simulated" };
 }
