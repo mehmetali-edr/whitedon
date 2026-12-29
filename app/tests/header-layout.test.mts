@@ -26,7 +26,7 @@ test("on small phones the wallet label and the Zakat label give way before anyth
 });
 
 test("header, tabs, page and footer share one centred edge, wider on large screens", () => {
-  assert.match(css, /\.giving-site \.giving-width \{ max-width: var\(--giving-measure\); margin-inline: auto; \}/);
+  assert.match(css, /\.giving-site \.giving-width \{ width: auto; max-width: none; margin-inline: max\(var\(--giving-gutter\), \(100% - var\(--giving-measure\)\) \/ 2\); \}/);
   assert.match(css, /@media\(min-width: 1600px\) \{ :root \{ --giving-measure: 1440px; \} \}/);
   assert.match(css, /@media\(min-width: 1920px\) \{ :root \{ --giving-measure: 1560px; \} \}/);
 });
