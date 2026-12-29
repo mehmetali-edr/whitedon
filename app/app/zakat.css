@@ -182,3 +182,8 @@
   .zw .kpis { grid-template-columns: 1fr; }
   .zw .row { flex-wrap: wrap; }
 }
+
+/* Calculator notice: an estimate, not a ruling */
+.giving-site .z-notice { display: grid; gap: 4px; margin: 0 0 16px; padding: 14px 18px; border: 1px solid var(--giving-rule); border-left: 4px solid var(--giving-green); border-radius: 16px; background: var(--giving-soft); color: var(--giving-ink); font-size: 14px; line-height: 1.55; }
+.giving-site .z-notice b { font-size: 15px; font-weight: 800; }
+.giving-site .z-notice span { color: var(--giving-quiet); }

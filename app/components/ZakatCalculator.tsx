@@ -150,9 +150,11 @@ function Calc({ person }: { person: string }) {
 
   return (
     <>
-      <div className="note" style={{ margin: "0 0 12px" }}>
-        This is an estimate. Ask a qualified scholar about nisab, jewellery and debts.
-      </div>
+      <aside className="z-notice" aria-label="About this calculator">
+        <b>An estimate, not a fatwa.</b>
+        <span>Rules differ between schools (gold or silver nisab, jewellery, debts). Ask a qualified scholar about your situation.</span>
+        <span>No wallet needed. Your list is saved only in this browser.</span>
+      </aside>
       <div className="c-grid z-layout">
         <div className="z-fields">
         <ZakatWallets onChange={setWallets} person={person} />
