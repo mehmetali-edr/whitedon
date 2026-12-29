@@ -63,7 +63,7 @@ test("a repeated answer changes nothing: the first one stands", () => {
 
 test("over the Aani cap: not offered, with the reason; card is unaffected", () => {
   assert.equal(methodProblem("aani", AANI_MAX_FILS), null);
-  assert.match(methodProblem("aani", AANI_MAX_FILS + 1)!, /at most AED 50,000\.00/);
+  assert.match(methodProblem("aani", AANI_MAX_FILS + 1)!, /at most AED\u00a050,000\.00/);
   assert.equal(methodProblem("card", AANI_MAX_FILS + 1), null);
 });
 

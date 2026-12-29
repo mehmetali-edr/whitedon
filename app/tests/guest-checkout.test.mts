@@ -1,7 +1,7 @@
 // Card payment test: one verification rule, idempotent, never trusting the return page or a request body.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aedToFils, amounts, applyOrder, exampleFee, filsText, mapState, steps, type PaymentRecord, type ProviderOrder } from "../lib/payments/model.ts";
+import { EXAMPLE_FEE_NOTE, aedToFils, amounts, applyOrder, exampleFee, filsText, joinAmounts, mapState, steps, type PaymentRecord, type ProviderOrder } from "../lib/payments/model.ts";
 import { publicTotals } from "../lib/publicTotals.ts";
 import fixture from "./fixtures/campaign-3000000006.json" with { type: "json" };
 
@@ -16,7 +16,10 @@ test("amounts: AED in whole fils; 1,000 AED is 100000 fils", () => {
   assert.equal(aedToFils("1,000.50"), 100050);
   assert.equal(aedToFils("0.1"), 10);
   for (const bad of ["", "-5", "1.234", "abc", "0", "1e3", null]) assert.equal(aedToFils(bad), null, String(bad));
-  assert.equal(filsText(100000), "AED 1,000.00");
+  assert.equal(filsText(100000), "AED\u00a01,000.00");
+  assert.doesNotMatch(filsText(162413), / /, "the currency and the number stay on one line");
+  assert.equal(joinAmounts("created for AED 1,000.00"), "created for AED\u00a01,000.00");
+  assert.doesNotMatch(EXAMPLE_FEE_NOTE, /AED \d/);
   assert.equal(exampleFee(100000), 2850);
 });
 

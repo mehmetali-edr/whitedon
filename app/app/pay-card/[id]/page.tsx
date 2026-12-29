@@ -4,7 +4,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { nextFor } from "@/lib/payments/next";
 import { SharePanel } from "@/components/ShareTrack";
-import { filsText, methodName, type Method, type PayEvent, type PayState, type Step, type Terms } from "@/lib/payments/model";
+import { filsText, joinAmounts, methodName, type Method, type PayEvent, type PayState, type Step, type Terms } from "@/lib/payments/model";
 
 type View = {
   id: string; provider: "ngenius" | "simulated" | "tap"; method: Method; resumeUrl: string | null; state: PayState; review?: string; reason?: string; receiptNo?: string; paidAt?: number; terms: Terms;
@@ -105,8 +105,8 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           <table className="note" style={{ width: "100%" }}>
             <tbody>
               <tr><td>Paid by {v.method === "aani" ? "Aani" : "card"}</td><td style={{ textAlign: "right" }}>{filsText(a.gross)}</td></tr>
-              {a.refunded > 0 && <tr><td>Refunded</td><td style={{ textAlign: "right" }}>− {filsText(a.refunded)}</td></tr>}
-              <tr><td>Fee: {v.terms.feeNote}</td><td style={{ textAlign: "right" }}>{v.method === "aani" ? "not known yet" : `− ${filsText(a.fee)}`}</td></tr>
+              {a.refunded > 0 && <tr><td>Refunded</td><td style={{ textAlign: "right" }}>{"−\u00a0" + filsText(a.refunded)}</td></tr>}
+              <tr><td>Fee: {joinAmounts(v.terms.feeNote)}</td><td style={{ textAlign: "right" }}>{v.method === "aani" ? "not known yet" : `−\u00a0${filsText(a.fee)}`}</td></tr>
               <tr><td><b>To the charity</b></td><td style={{ textAlign: "right" }}><b>{filsText(paidOk ? a.net : 0)}</b></td></tr>
             </tbody>
           </table>
@@ -148,7 +148,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
       <details className="card pad" style={{ marginTop: 16 }}>
         <summary className="x" style={{ cursor: "pointer" }}>What happened, step by step</summary>
         <ul className="note" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-          {v.events.map((e, i) => <li key={i}>{when(e.at)} · {e.source} · {e.note}</li>)}
+          {v.events.map((e, i) => <li key={i}>{when(e.at)} · {e.source} · {joinAmounts(e.note)}</li>)}
         </ul>
       </details>
     </>

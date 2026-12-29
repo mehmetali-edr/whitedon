@@ -20,7 +20,7 @@ export function snapOf(t: FxTable | null | undefined, c: Currency): FxSnap | nul
   return r && r > 0 ? { currency: c, rate: r, date: t!.date, source: t!.source } : null;
 }
 
-const SYMBOL: Record<Currency, string> = { USD: "$", AED: "AED ", TRY: "₺", EUR: "€", GBP: "£" };
+const SYMBOL: Record<Currency, string> = { USD: "$", AED: "AED\u00a0", TRY: "₺", EUR: "€", GBP: "£" };
 export function money(usd: number, s: FxSnap | null, digits = 2) {
   const c = s?.currency ?? "USD";
   // whole cents (or fils) first, so a converted figure never carries float dust
