@@ -6,30 +6,30 @@
 :root {
   color-scheme: light;
   --bg: #e3f4ea;
-  --surface: #fffaf4;
+  --surface: #f3f8f5;
   --surface-2: #dfe5e2;
   --text: #171d1c;
-  --muted: #7f6a5d;
+  --muted: #626d69;
   --line: #bfe9d4;
   --brand: #138453;
   --brand-2: #28af72;
   --brand-ink: #171d1c;
   --brand-grad: linear-gradient(135deg, #8ae8bc 0%, #60daa6 50%, #28af72 100%);
-  --side: linear-gradient(180deg, #23120f 0%, #34191a 55%, #461f1f 100%);
+  --side: linear-gradient(180deg, #101c19 0%, #171d1c 55%, #1a2d26 100%);
   --shadow: 0 1px 2px rgba(26, 45, 38, 0.06), 0 10px 30px rgba(32, 58, 48, 0.08);
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #140c0e;
-  --surface: #1f1416;
-  --surface-2: #2a1c1d;
+  --bg: #101c19;
+  --surface: #101c19;
+  --surface-2: #171d1c;
   --text: #e3f4ea;
   --muted: #28af72;
-  --line: #3a2a28;
+  --line: #1a2d26;
   --brand: #60daa6;
   --brand-2: #8ae8bc;
   --brand-ink: #171d1c;
-  --side: linear-gradient(180deg, #0f0809 0%, #1b0e10 60%, #261314 100%);
+  --side: linear-gradient(180deg, #101c19 0%, #101c19 60%, #101c19 100%);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.4);
 }
 
@@ -38,7 +38,7 @@
 .aurora .b2 { background: radial-gradient(closest-side, rgba(232, 140, 120, 0.32), transparent 70%); }
 .aurora .b3 { background: radial-gradient(closest-side, rgba(191, 233, 212, 0.35), transparent 70%); }
 [data-theme="dark"] .aurora .b1 { background: radial-gradient(closest-side, rgba(40, 175, 114, 0.2), transparent 70%); }
-[data-theme="dark"] .aurora .b2 { background: radial-gradient(closest-side, rgba(170, 60, 70, 0.2), transparent 70%); }
+[data-theme="dark"] .aurora .b2 { background: radial-gradient(closest-side, rgba(9, 102, 64, 0.2), transparent 70%); }
 [data-theme="dark"] .aurora .b3 { background: radial-gradient(closest-side, rgba(96, 218, 166, 0.12), transparent 70%); }
 .aurora .grain { background-image: radial-gradient(rgba(9, 102, 64, 0.07) 1px, transparent 1px); }
 
@@ -56,7 +56,7 @@
 .m-quote em { background: linear-gradient(90deg, #bfe9d4, #60daa6); -webkit-background-clip: text; background-clip: text; }
 .m-label { fill: #8ae8bc; }
 .m-step { fill: #60daa6; }
-.m-node { fill: #34191a; }
+.m-node { fill: #171d1c; }
 
 /* buttons: gold with dark ink, like the hero */
 .btn { color: var(--brand-ink); box-shadow: 0 8px 20px rgba(40, 175, 114, 0.25); }
@@ -71,13 +71,13 @@
 .filter button.on { background: var(--text); color: var(--bg); }
 
 /* page bands: the hero's dusk, everywhere */
-.page-hero { background: radial-gradient(70% 120% at 85% 0%, rgba(40, 175, 114, 0.55), transparent 60%), linear-gradient(120deg, #2a1410 0%, #3d1c1a 50%, #2a1220 100%); box-shadow: 0 26px 56px rgba(26, 45, 38, 0.28); }
+.page-hero { background: radial-gradient(70% 120% at 85% 0%, rgba(40, 175, 114, 0.55), transparent 60%), linear-gradient(120deg, #101c19 0%, #1a2d26 50%, #2a1220 100%); box-shadow: 0 26px 56px rgba(26, 45, 38, 0.28); }
 .page-hero::before { background: radial-gradient(closest-side, rgba(96, 218, 166, 0.4), transparent); }
 .page-hero .eyebrow { color: #8ae8bc; letter-spacing: 0.22em; }
 .page-hero .muted, .page-hero p { color: #bfe9d4 !important; }
 .page-hero .btn:not(.ghost) { background: linear-gradient(135deg, #8ae8bc, #60daa6); color: #171d1c; }
-[data-theme="dark"] .page-hero { background: radial-gradient(70% 120% at 85% 0%, rgba(40, 175, 114, 0.35), transparent 60%), linear-gradient(120deg, #1d0e0c 0%, #2a1414 50%, #1d0d16 100%); }
-.c-head::after { background: linear-gradient(0deg, rgba(30, 12, 8, 0.92), rgba(16, 28, 25, 0.25) 70%); }
+[data-theme="dark"] .page-hero { background: radial-gradient(70% 120% at 85% 0%, rgba(40, 175, 114, 0.35), transparent 60%), linear-gradient(120deg, #101c19 0%, #101c19 50%, #1d0d16 100%); }
+.c-head::after { background: linear-gradient(0deg, rgba(16, 28, 25, 0.92), rgba(16, 28, 25, 0.25) 70%); }
 
 /* cards and accents */
 .eyebrow { color: var(--brand); letter-spacing: 0.16em; }
@@ -120,7 +120,7 @@ h1 em, h2 em { color: var(--brand); }
   .plan-row img { width: 40px; height: 40px; }
 }
 .assist.card { background: var(--surface); }
-@media (max-width: 820px) { .assist.card { box-shadow: 0 0 0 100vmax rgba(20, 10, 8, 0.5), 0 -10px 40px rgba(0, 0, 0, 0.25); animation: sheetUp 0.35s var(--ease) both; } }
+@media (max-width: 820px) { .assist.card { box-shadow: 0 0 0 100vmax rgba(16, 28, 25, 0.5), 0 -10px 40px rgba(0, 0, 0, 0.25); animation: sheetUp 0.35s var(--ease) both; } }
 @keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } }
 @media (max-width: 820px) {
   .filter { max-width: 100%; min-width: 0; }
@@ -133,7 +133,7 @@ h1 em, h2 em { color: var(--brand); }
 
 /* ---- faith picker: dusk stage, glass pills, gold symbols ---- */
 .faith-stage { position: relative; overflow: hidden; border-radius: 28px; padding: 22px; margin-top: 4px;
-  background: radial-gradient(70% 90% at 80% 110%, rgba(40, 175, 114, 0.55), transparent 60%), radial-gradient(60% 80% at 10% -10%, rgba(9, 102, 64, 0.45), transparent 60%), linear-gradient(180deg, #171d1c 0%, #1d1013 100%);
+  background: radial-gradient(70% 90% at 80% 110%, rgba(40, 175, 114, 0.55), transparent 60%), radial-gradient(60% 80% at 10% -10%, rgba(9, 102, 64, 0.45), transparent 60%), linear-gradient(180deg, #171d1c 0%, #101c19 100%);
   box-shadow: 0 30px 60px rgba(16, 28, 25, 0.3); }
 .faith-picker { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
 .faith-tab { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 999px; text-align: left; color: #e3f4ea;
@@ -147,7 +147,7 @@ h1 em, h2 em { color: var(--brand); }
 .faith-tab:hover .faith-svg, .faith-tab.on .faith-svg { transform: scale(1.08); }
 
 .faith-about { position: relative; overflow: hidden; display: flex; align-items: center; gap: 26px; margin-top: 20px; padding: 22px 28px; border-radius: 26px; color: #e3f4ea;
-  background: linear-gradient(90deg, rgba(30, 16, 14, 0.85) 0%, rgba(40, 22, 18, 0.6) 60%, rgba(26, 45, 38, 0.35) 100%); border: 1px solid rgba(138, 232, 188, 0.28); animation: rise 0.45s var(--ease) both; }
+  background: linear-gradient(90deg, rgba(16, 28, 25, 0.85) 0%, rgba(16, 28, 25, 0.6) 60%, rgba(26, 45, 38, 0.35) 100%); border: 1px solid rgba(138, 232, 188, 0.28); animation: rise 0.45s var(--ease) both; }
 .faith-ring { position: relative; width: 120px; height: 120px; flex: none; display: grid; place-items: center; }
 .faith-ring-frame { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 8px rgba(96, 218, 166, 0.4)); }
 .faith-emblem { width: 78px; height: 52px; filter: drop-shadow(0 0 6px rgba(96, 218, 166, 0.4)); }
@@ -174,26 +174,26 @@ h1 em, h2 em { color: var(--brand); }
 /* ---- faith stage: sunset landscape + backlit silhouettes ---- */
 .faith-stage { background: #171d1c; isolation: isolate; }
 .faith-stage > .sunset { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
-.faith-tab { background: linear-gradient(180deg, rgba(40, 20, 22, 0.55), rgba(30, 14, 16, 0.42)); }
+.faith-tab { background: linear-gradient(180deg, rgba(16, 28, 25, 0.55), rgba(16, 28, 25, 0.42)); }
 .faith-tab.on { background: linear-gradient(180deg, rgba(53, 68, 64, 0.6), rgba(23, 29, 28, 0.5)); }
-.faith-about { background: linear-gradient(90deg, rgba(26, 13, 14, 0.82) 0%, rgba(36, 18, 18, 0.55) 45%, rgba(26, 45, 38, 0.12) 100%); }
+.faith-about { background: linear-gradient(90deg, rgba(16, 28, 25, 0.82) 0%, rgba(16, 28, 25, 0.55) 45%, rgba(26, 45, 38, 0.12) 100%); }
 .faith-about::before { content: ""; position: absolute; right: 6%; bottom: -40%; width: 46%; height: 140%; background: radial-gradient(closest-side, rgba(138, 232, 188, 0.55), rgba(40, 175, 114, 0.18) 55%, transparent 75%); pointer-events: none; }
-.faith-skyline { color: #2a120d; opacity: 0.92; width: 400px; height: 230px; right: 2%; filter: drop-shadow(0 0 1px #8ae8bc) drop-shadow(0 0 10px rgba(96, 218, 166, 0.55)); mask-image: none; }
+.faith-skyline { color: #101c19; opacity: 0.92; width: 400px; height: 230px; right: 2%; filter: drop-shadow(0 0 1px #8ae8bc) drop-shadow(0 0 10px rgba(96, 218, 166, 0.55)); mask-image: none; }
 @media (max-width: 820px) { .faith-skyline { width: 240px; height: 140px; opacity: 0.7; } }
-.faith-tab { background: linear-gradient(180deg, rgba(40, 20, 22, 0.42), rgba(30, 14, 16, 0.3)); }
-.faith-about { background: linear-gradient(90deg, rgba(26, 13, 14, 0.78) 0%, rgba(36, 18, 18, 0.42) 45%, rgba(26, 45, 38, 0.05) 100%); }
+.faith-tab { background: linear-gradient(180deg, rgba(16, 28, 25, 0.42), rgba(16, 28, 25, 0.3)); }
+.faith-about { background: linear-gradient(90deg, rgba(16, 28, 25, 0.78) 0%, rgba(16, 28, 25, 0.42) 45%, rgba(26, 45, 38, 0.05) 100%); }
 .faith-stage { padding: 26px 22px 30px; }
 
 /* ---- faith stage v3: real sunset photo, glass, glowing gold ---- */
 .faith-stage > .sunset-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 62%; z-index: -2; }
 .faith-stage::before { content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(180deg, rgba(30, 14, 18, 0.35) 0%, rgba(30, 14, 18, 0.1) 40%, rgba(25, 12, 14, 0.45) 100%), radial-gradient(60% 80% at 65% 85%, rgba(96, 218, 166, 0.25), transparent 70%); }
-.faith-tab { background: linear-gradient(180deg, rgba(50, 26, 24, 0.55), rgba(30, 15, 16, 0.45)); border-color: rgba(191, 233, 212, 0.22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 24px rgba(0, 0, 0, 0.25); }
-.faith-tab.on { background: linear-gradient(180deg, rgba(53, 68, 64, 0.65), rgba(48, 24, 20, 0.55)); border-color: rgba(138, 232, 188, 0.85); box-shadow: 0 0 0 1px rgba(138, 232, 188, 0.35), 0 0 34px rgba(96, 218, 166, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
+  background: linear-gradient(180deg, rgba(16, 28, 25, 0.35) 0%, rgba(16, 28, 25, 0.1) 40%, rgba(16, 28, 25, 0.45) 100%), radial-gradient(60% 80% at 65% 85%, rgba(96, 218, 166, 0.25), transparent 70%); }
+.faith-tab { background: linear-gradient(180deg, rgba(23, 29, 28, 0.55), rgba(16, 28, 25, 0.45)); border-color: rgba(191, 233, 212, 0.22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 24px rgba(0, 0, 0, 0.25); }
+.faith-tab.on { background: linear-gradient(180deg, rgba(53, 68, 64, 0.65), rgba(23, 29, 28, 0.55)); border-color: rgba(138, 232, 188, 0.85); box-shadow: 0 0 0 1px rgba(138, 232, 188, 0.35), 0 0 34px rgba(96, 218, 166, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
 .faith-svg { width: 48px; height: 48px; filter: drop-shadow(0 0 4px rgba(138, 232, 188, 0.75)) drop-shadow(0 0 12px rgba(40, 175, 114, 0.45)); }
-.faith-about { background: linear-gradient(90deg, rgba(28, 14, 14, 0.8) 0%, rgba(40, 20, 18, 0.55) 48%, rgba(26, 45, 38, 0.1) 100%); border-color: rgba(138, 232, 188, 0.4); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 40px rgba(0, 0, 0, 0.3); }
+.faith-about { background: linear-gradient(90deg, rgba(16, 28, 25, 0.8) 0%, rgba(16, 28, 25, 0.55) 48%, rgba(26, 45, 38, 0.1) 100%); border-color: rgba(138, 232, 188, 0.4); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 40px rgba(0, 0, 0, 0.3); }
 .faith-ring { width: 132px; height: 132px; }
-.faith-ring::before { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: radial-gradient(circle, rgba(26, 45, 38, 0.9), rgba(30, 14, 14, 0.95)); box-shadow: 0 0 30px rgba(96, 218, 166, 0.35); }
+.faith-ring::before { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: radial-gradient(circle, rgba(26, 45, 38, 0.9), rgba(16, 28, 25, 0.95)); box-shadow: 0 0 30px rgba(96, 218, 166, 0.35); }
 .faith-ring-frame { z-index: 1; }
 .faith-emblem { position: relative; z-index: 2; width: 92px; height: 52px; filter: drop-shadow(0 0 5px rgba(138, 232, 188, 0.7)); }
 .faith-skyline { width: 460px; height: 260px; right: 1%; bottom: -14px; color: #101c19; opacity: 0.95; filter: drop-shadow(0 0 1px #bfe9d4) drop-shadow(0 0 14px rgba(96, 218, 166, 0.6)); }
@@ -208,16 +208,16 @@ h1 em, h2 em { color: var(--brand); }
 .faith-emblem { width: 76px; height: 43px; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 4px rgba(138, 232, 188, 0.5)); }
 .faith-skyline { width: 360px; height: 202px; bottom: -8px; right: 3%; opacity: 0.88;
   filter: drop-shadow(0 0 1px #bfe9d4) drop-shadow(0 0 10px rgba(96, 218, 166, 0.45)) drop-shadow(-14px 10px 18px rgba(0, 0, 0, 0.55)); }
-.faith-about::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: linear-gradient(180deg, transparent, rgba(15, 7, 8, 0.45)); pointer-events: none; }
+.faith-about::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: linear-gradient(180deg, transparent, rgba(16, 28, 25, 0.45)); pointer-events: none; }
 .faith-text { z-index: 2; }
 @media (max-width: 820px) { .faith-skyline { width: 210px; height: 118px; } .faith-ring { width: 90px; height: 90px; } .faith-svg { width: 32px; height: 32px; } }
 
 /* ---- badges: tinted glass cards with glowing gold orbs ---- */
 .badge-stage { position: relative; overflow: hidden; border-radius: 28px; padding: 26px; isolation: isolate;
-  background: radial-gradient(60% 70% at 90% 100%, rgba(40, 175, 114, 0.22), transparent 60%), linear-gradient(180deg, #101c19 0%, #1a0e0f 100%); box-shadow: 0 30px 60px rgba(16, 28, 25, 0.3); }
+  background: radial-gradient(60% 70% at 90% 100%, rgba(40, 175, 114, 0.22), transparent 60%), linear-gradient(180deg, #101c19 0%, #101c19 100%); box-shadow: 0 30px 60px rgba(16, 28, 25, 0.3); }
 .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px; position: relative; z-index: 1; }
 .bcard { position: relative; overflow: hidden; isolation: isolate; display: grid; justify-items: center; gap: 6px; padding: 26px 22px 22px; border-radius: 22px; color: #e3f4ea; text-align: center;
-  background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--tint) 55%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--tint) 30%, #1d1012) 0%, #1b0f12 70%);
+  background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--tint) 55%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--tint) 30%, #101c19) 0%, #101c19 70%);
   border: 1px solid color-mix(in srgb, var(--tint) 45%, rgba(223, 229, 226, 0.2)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 34px rgba(0, 0, 0, 0.35); transition: transform 0.3s var(--ease), box-shadow 0.3s; animation: rise 0.6s var(--ease) both; }
 .bcard:nth-child(2) { animation-delay: 0.06s; } .bcard:nth-child(3) { animation-delay: 0.12s; } .bcard:nth-child(4) { animation-delay: 0.18s; } .bcard:nth-child(5) { animation-delay: 0.24s; } .bcard:nth-child(6) { animation-delay: 0.3s; }
 .bcard:hover { transform: translateY(-4px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 22px 44px rgba(0, 0, 0, 0.45), 0 0 24px color-mix(in srgb, var(--tint) 35%, transparent); }
@@ -227,7 +227,7 @@ h1 em, h2 em { color: var(--brand); }
 .badge-wm { position: absolute; z-index: -1; right: -6px; top: 14px; width: 120px; height: 120px; color: color-mix(in srgb, var(--tint) 70%, #000); opacity: 0.22; }
 .badge-wm[viewBox="0 0 160 90"] { width: 150px; height: 90px; top: 34px; }
 .borb { position: relative; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 8px;
-  background: radial-gradient(circle at 50% 35%, rgba(70, 36, 28, 0.95), rgba(22, 10, 12, 0.98) 70%);
+  background: radial-gradient(circle at 50% 35%, rgba(26, 45, 38, 0.95), rgba(16, 28, 25, 0.98) 70%);
   box-shadow: 0 0 0 2px rgba(138, 232, 188, 0.75), 0 0 0 6px rgba(138, 232, 188, 0.08), 0 0 26px rgba(96, 218, 166, 0.45), inset 0 6px 14px rgba(0, 0, 0, 0.6), inset 0 -2px 8px rgba(96, 218, 166, 0.15); }
 .borb::after { content: ""; position: absolute; left: 22%; top: 8%; width: 40%; height: 22%; border-radius: 50%; background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent); }
 .badge-icon { width: 58px; height: 58px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 8px rgba(96, 218, 166, 0.55)); }
@@ -259,7 +259,7 @@ h1 em, h2 em { color: var(--brand); }
 .signer-icon { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 8px rgba(96, 218, 166, 0.5)); }
 .msig { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 14px 18px; border-radius: 20px; color: #e3f4ea; background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(223, 229, 226, 0.14); }
 .msig-signers { display: flex; }
-.msig-dot { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; margin-left: -8px; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--tint) 45%, #2a1410), #160a0c 75%); box-shadow: 0 0 0 2px rgba(138, 232, 188, 0.7), 0 0 14px rgba(96, 218, 166, 0.35); }
+.msig-dot { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; margin-left: -8px; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--tint) 45%, #101c19), #101c19 75%); box-shadow: 0 0 0 2px rgba(138, 232, 188, 0.7), 0 0 14px rgba(96, 218, 166, 0.35); }
 .msig-dot:first-child { margin-left: 0; }
 .msig-arrow { width: 38px; height: 2px; background: linear-gradient(90deg, rgba(138, 232, 188, 0.2), #8ae8bc); position: relative; }
 .msig-arrow::after { content: ""; position: absolute; right: -2px; top: -4px; border: 5px solid transparent; border-left-color: #8ae8bc; }

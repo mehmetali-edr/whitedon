@@ -18,7 +18,7 @@
 .demo-line::before { content: ""; position: absolute; left: 55px; top: 40px; bottom: 40px; width: 3px; border-radius: 3px; background: linear-gradient(180deg, #8ae8bc, rgba(96, 218, 166, 0.25)); box-shadow: 0 0 12px rgba(96, 218, 166, 0.55); }
 .demo-step { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 22px; align-items: start; }
 .demo-orb { position: relative; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; z-index: 1;
-  background: radial-gradient(circle at 50% 35%, rgba(70, 36, 28, 0.98), rgba(22, 10, 12, 1) 70%);
+  background: radial-gradient(circle at 50% 35%, rgba(26, 45, 38, 0.98), rgba(16, 28, 25, 1) 70%);
   box-shadow: 0 0 0 2px rgba(138, 232, 188, 0.75), 0 0 0 7px rgba(138, 232, 188, 0.07), 0 0 26px rgba(96, 218, 166, 0.4), inset 0 6px 14px rgba(0, 0, 0, 0.6); transition: transform 0.3s var(--ease), box-shadow 0.3s; }
 .demo-num { position: absolute; top: -4px; right: -4px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #171d1c; background: linear-gradient(135deg, #bfe9d4, #60daa6); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4); }
 .demo-step.todo .demo-orb { filter: saturate(0.5) brightness(0.7); }
@@ -41,7 +41,7 @@
 
 /* step visuals */
 .dv { margin-top: 14px; animation: rise 0.6s var(--ease) both; }
-.dv-campaign { position: relative; display: grid; gap: 6px; padding: 16px 18px; padding-top: 44px; border-radius: 16px; max-width: 520px; background: linear-gradient(160deg, rgba(194, 65, 79, 0.35), rgba(30, 14, 16, 0.6)); border: 1px solid rgba(255, 160, 150, 0.3); }
+.dv-campaign { position: relative; display: grid; gap: 6px; padding: 16px 18px; padding-top: 44px; border-radius: 16px; max-width: 520px; background: linear-gradient(160deg, rgba(194, 65, 79, 0.35), rgba(16, 28, 25, 0.6)); border: 1px solid rgba(255, 160, 150, 0.3); }
 .dv-campaign b { font-size: 18px; color: #fff; }
 .dv-campaign span { color: #8ae8bc; font-size: 14px; }
 .dv-flow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -204,7 +204,7 @@ details.audit-more[open] summary { margin-bottom: 8px; }
 :root:not([data-theme="dark"]) .eyebrow { color: #096640; }
 :root:not([data-theme="dark"]) .page-hero .eyebrow { color: #8ae8bc; }
 :root:not([data-theme="dark"]) .trace .eyebrow { color: var(--gold-2); }
-:root:not([data-theme="dark"]) { --muted: #6b5649; }
+:root:not([data-theme="dark"]) { --muted: #626d69; }
 :root:not([data-theme="dark"]) .chip.ok { color: #0b6e50; }
 :root:not([data-theme="dark"]) .amounts button.on { color: #096640; }
 
@@ -222,7 +222,7 @@ details.audit-more[open] summary { margin-bottom: 8px; }
 .net-dot.ok { background: #2f9e5b; }
 .net-dot.bad { background: #d9534f; }
 .wallet-menu-wrap { position: relative; }
-.wallet-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 270px; padding: 12px; display: grid; gap: 6px; background: var(--surface, #fffaf3) !important; backdrop-filter: none !important; box-shadow: 0 18px 40px rgba(16, 28, 25, 0.25); }
+.wallet-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 270px; padding: 12px; display: grid; gap: 6px; background: var(--surface, #f3f8f5) !important; backdrop-filter: none !important; box-shadow: 0 18px 40px rgba(16, 28, 25, 0.25); }
 .wm-item { text-align: left; background: none; border: 0; padding: 8px 10px; border-radius: 10px; font: inherit; color: var(--text); cursor: pointer; }
 .wm-item:hover, .wm-item:focus-visible { background: var(--surface-2, rgba(0,0,0,0.05)); }
 .wm-net { font-size: 13px; padding: 4px 10px; display: flex; align-items: center; gap: 6px; }
@@ -274,14 +274,14 @@ a.wm-item { display: block; text-decoration: none; }
 .brand-mark svg { stroke: none; display: block; }
 
 /* zakat demo: the Next box, the calculator and the statement sit on the dark stage */
-.zd-next { background: rgba(18, 9, 8, 0.72) !important; color: #e3f4ea; border: 2px solid #5fc08a !important; }
+.zd-next { background: rgba(16, 28, 25, 0.72) !important; color: #e3f4ea; border: 2px solid #5fc08a !important; }
 .zd-next .muted { color: #60daa6; }
 .demo-stage .note { color: #60daa6; }
 .zd-glyph { color: #8ae8bc; }
 .zd-calc label.field { display: grid; gap: 4px; font-size: 14px; color: #8ae8bc; }
 .zd-calc input[type="text"], .zd-calc input:not([type]) { background: rgba(255, 255, 255, 0.92); color: #171d1c; border: 1px solid rgba(223, 229, 226, 0.4); border-radius: 10px; padding: 8px 10px; width: 180px; }
 .zd-calc legend { color: #fff; margin-bottom: 4px; }
-.zd-panel { background: rgba(18, 9, 8, 0.72); color: #e3f4ea; border: 1px solid rgba(223, 229, 226, 0.25); border-radius: 18px; padding: 18px 22px; }
+.zd-panel { background: rgba(16, 28, 25, 0.72); color: #e3f4ea; border: 1px solid rgba(223, 229, 226, 0.25); border-radius: 18px; padding: 18px 22px; }
 .zd-panel h2 { color: #fff; font-family: var(--display); font-weight: 400; }
 .zd-panel table { width: 100%; border-collapse: collapse; }
 .zd-panel td { padding: 8px 10px; border-top: 1px solid rgba(223, 229, 226, 0.14); vertical-align: top; }
