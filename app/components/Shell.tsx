@@ -8,7 +8,7 @@ import { DEMO_NOTE } from "./DemoPill";
 import DonationAssistant from "./DonationAssistant";
 import { Manifesto } from "./Motion";
 import { useSession } from "@/lib/useSession";
-import { Glyph } from "./Glyph";
+import RoleMenu, { type RolePage } from "./RoleMenu";
 import {
   IconMoonStar, IconHeart, IconHome, IconLedger, IconShield,
   IconWallet, IconMedal, IconPen, IconSpark, IconPlay, IconRoute, IconFileCheck, IconBuilding, IconCalc, IconBox, IconDepot, IconCart,
@@ -41,6 +41,16 @@ const PRO: Item[] = [
   { href: "/sandbox", label: "Role sandbox", icon: IconPen, match: ["/sandbox"] },
   { href: "/demo", label: "Demo mode", icon: IconPlay, match: ["/demo"] },
 ];
+/** Who each role page is for, shown in the "Role pages" menu. */
+const ROLE_PAGES: { href: string; who: string; role: "charity" | "signer" | null }[] = [
+  { href: "/org", who: "Charities: open campaigns and upload invoices", role: "charity" },
+  { href: "/orders", who: "Charities: order from listed suppliers first", role: "charity" },
+  { href: "/review", who: "Charities and signers: check an invoice before payout", role: "signer" },
+  { href: "/signers", who: "Vault signers: approve or veto a payout", role: "signer" },
+  { href: "/depot", who: "Depots: sign for an incoming parcel", role: null },
+  { href: "/witness", who: "Witnesses: confirm that the goods arrived", role: null },
+];
+const OPEN_PRO = ["/for-charities", "/demo", "/sandbox"];
 /** Tab strips shown above pages that share a sidebar entry. */
 const SECTIONS: { tabs: { href: string; label: string; icon: Item["icon"] }[] }[] = [
   { tabs: [{ href: "/zakat", label: "Zakat", icon: IconMoonStar }, { href: "/zakat/calculator", label: "Zakat calculator", icon: IconCalc }, { href: "/zakat/wallet", label: "Zakat wallet", icon: IconWallet }, { href: "/zakat/statement", label: "Statement", icon: IconFileCheck }] },
@@ -65,8 +75,17 @@ export default function Shell({ children }: { children: ReactNode }) {
     localStorage.setItem("whitedon-theme", t);
     setTheme(t);
   };
-  const { anyRole } = useSession();
+  const { anyRole, roles } = useSession();
   const inPro = PRO.some((it) => isOn(path, it)) && path !== "/start";
+  // a signed-in role sees its own pages in the row; every role page is also in the "Role pages" menu
+  const mine = (href: string) => {
+    const r = ROLE_PAGES.find((x) => x.href === href)?.role;
+    return r === "charity" ? roles.charity.length > 0 || roles.orgs.length > 0 || roles.desk : r === "signer" ? roles.signer.length > 0 : false;
+  };
+  const rolePages: RolePage[] = ROLE_PAGES.map((x) => {
+    const it = PRO.find((i) => i.href === x.href)!;
+    return { href: it.href, label: it.label, icon: it.icon, who: x.who, locked: !anyRole, on: isOn(path, it) };
+  });
   const section = SECTIONS.find((s) => s.tabs.some((t) => under(path, t.href)) || (s.tabs[0].href === "/zakat" && path === "/faith"));
 
   // One layout for every page. Pages for charities and signers get their own tab strip, so they
@@ -76,12 +95,12 @@ export default function Shell({ children }: { children: ReactNode }) {
       <GivingHeader main={MAIN} pro={PRO} wallet={<HeaderWallet />} dark={theme === "dark"} toggle={toggle} />
       {inPro ? (
         <nav className="section-tabs pro-tabs giving-width" aria-label="For charities and signers">
-          {PRO.filter((it) => it.href !== "/start").map((it) => (
-            <Link key={it.href} href={it.href} className={isOn(path, it) ? "on" : ""}>
+          {PRO.filter((it) => OPEN_PRO.includes(it.href) || mine(it.href)).map((it) => (
+            <Link key={it.href} href={it.href} className={isOn(path, it) ? "on" : ""} aria-current={isOn(path, it) ? "page" : undefined}>
               <it.icon size={16} /> {it.label}
-              {!anyRole && it.href !== "/for-charities" && it.href !== "/demo" && it.href !== "/sandbox" && <Glyph name="lock" size={11} />}
             </Link>
           ))}
+          <RoleMenu path={path} pages={rolePages} />
         </nav>
       ) : (
         section && (
