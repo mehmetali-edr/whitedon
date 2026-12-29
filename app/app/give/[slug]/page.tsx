@@ -37,7 +37,7 @@ export default function Give({ params }: { params: Promise<{ slug: string }> }) 
 
   useEffect(() => {
     if (!payUri) return;
-    QRCode.toDataURL(payUri, { margin: 1, width: 560, color: { dark: "#2b1a10", light: "#ffffff" } }).then(setQr).catch(() => setQr(null));
+    QRCode.toDataURL(payUri, { margin: 1, width: 560, color: { dark: "#171d1c", light: "#ffffff" } }).then(setQr).catch(() => setQr(null));
   }, [payUri]);
 
   // Watch the chain for a transaction that carries this page's reference key.
@@ -94,7 +94,7 @@ export default function Give({ params }: { params: Promise<{ slug: string }> }) 
           </div>
 
           <div className="row wrap" style={{ gap: 18, alignItems: "center" }}>
-            <div style={{ background: "#fff", borderRadius: 16, padding: 10, boxShadow: "0 6px 24px rgba(60,30,10,.12)" }}>
+            <div style={{ background: "#fff", borderRadius: 16, padding: 10, boxShadow: "0 6px 24px rgba(16,28,25,.12)" }}>
               {qr ? <img src={qr} alt="Solana Pay QR code" width={220} height={220} style={{ display: "block" }} /> : <div style={{ width: 220, height: 220 }} />}
             </div>
             <div className="grid" style={{ gap: 8, flex: "1 1 220px" }}>

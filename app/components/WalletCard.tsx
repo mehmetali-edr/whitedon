@@ -38,26 +38,26 @@ export default function WalletCard() {
   }
 
   return (
-    <div className="card pad wallet-card grid" style={{ gap: 14 }}>
-      <div className="row between">
-        <span style={{ fontWeight: 700 }}>Your wallet</span>
-        <span className="muted mono">{publicKey ? short(publicKey.toBase58()) : "Not connected"}</span>
+    <section className="giving-walletcard" aria-label="Your wallet">
+      <div className="gw-top">
+        <h2>Your wallet</h2>
+        <span className="mono">{publicKey ? short(publicKey.toBase58()) : "Not connected"}</span>
       </div>
-      <div>
-        <div className="muted" style={{ fontSize: 13 }}>Test dollars (tUSD) on devnet</div>
-        <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: "-0.02em" }}>{bal === null ? "—" : usd(bal, 2)}</div>
+      <div className="gw-balance">
+        <span>Test dollars (tUSD) on devnet</span>
+        <b>{bal === null ? "—" : usd(bal, 2)}</b>
       </div>
-      {publicKey ? (
-        <button className="btn white" onClick={faucet} disabled={busy}>
-          {busy ? "Sending…" : "Get 500 test dollars"}
-        </button>
-      ) : (
-        <button className="btn white" onClick={() => setVisible(true)}>Connect Phantom</button>
-      )}
-      {msg && <div className="muted" style={{ fontSize: 13 }}>{msg}</div>}
-      <div className="muted" style={{ fontSize: 12 }}>
-        Phantom must be on devnet: Settings → Developer Settings → Testnet Mode → Solana Devnet.
+      <div className="gw-actions">
+        {publicKey ? (
+          <button className="giving-primary" onClick={faucet} disabled={busy}>
+            {busy ? "Sending…" : "Get 500 test dollars"}
+          </button>
+        ) : (
+          <button className="giving-primary" onClick={() => setVisible(true)}>Connect wallet</button>
+        )}
+        {msg && <span role="status">{msg}</span>}
       </div>
-    </div>
+      <p className="gw-hint">Test money on Solana devnet. In Phantom: Settings → Developer settings → Testnet mode → Solana Devnet.</p>
+    </section>
   );
 }

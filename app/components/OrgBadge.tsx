@@ -11,7 +11,7 @@ export function OrgBadge({ name, light = false }: { name: string; light?: boolea
   const data = useOrgs();
   if (!data) return null;
   const o = data.orgs[name];
-  const color = light ? "#f3c98a" : undefined;
+  const color = light ? "#8ae8bc" : undefined;
   if (o?.status === "sample") return <span className="org-badge" style={{ color }}>Sample organization (fictional)</span>;
   if (o?.status === "verified")
     return (

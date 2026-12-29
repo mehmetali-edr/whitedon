@@ -44,8 +44,8 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
             From the gift to the vault, the supplier&apos;s invoice and the AI Auditor, the signers, the payout and who received the goods. Test dollars on Solana devnet. Every step links to the Solana explorer, so you don&apos;t have to take our word for it.
           </p>
-          <div className="note mono" style={{ marginTop: 8, color: "#f3c98a" }}>
-            {isSig ? "tx" : "receipt"} <a className="x" style={{ color: "#f3c98a" }} href={explorer(isSig ? "tx" : "address", ref)} target="_blank" rel="noreferrer">{ref.slice(0, 10)}…{ref.slice(-6)}</a>
+          <div className="note mono" style={{ marginTop: 8, color: "#8ae8bc" }}>
+            {isSig ? "tx" : "receipt"} <a className="x" style={{ color: "#8ae8bc" }} href={explorer(isSig ? "tx" : "address", ref)} target="_blank" rel="noreferrer">{ref.slice(0, 10)}…{ref.slice(-6)}</a>
           </div>
         </div>
       </div>

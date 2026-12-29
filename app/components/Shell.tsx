@@ -7,11 +7,10 @@ import GivingHeader from "./GivingHeader";
 import { DEMO_NOTE } from "./DemoPill";
 import DonationAssistant from "./DonationAssistant";
 import { Manifesto } from "./Motion";
-import { setLang, useLang } from "@/lib/lang";
 import { useSession } from "@/lib/useSession";
 import { Glyph } from "./Glyph";
 import {
-  IconMoonStar, IconHeart, IconHome, IconLedger, IconMoon, IconSearch, IconShield, IconSun, LogoMark,
+  IconMoonStar, IconHeart, IconHome, IconLedger, IconShield,
   IconWallet, IconMedal, IconPen, IconSpark, IconPlay, IconRoute, IconFileCheck, IconBuilding, IconCalc, IconBox, IconDepot, IconCart,
 } from "./Icons";
 
@@ -53,7 +52,6 @@ const isOn = (path: string, it: Item) => (it.href === "/" ? path === "/" : (it.m
 
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const lang = useLang();
   const [theme, setTheme] = useState<"light" | "dark">("light");
   useEffect(() => {
     const t = (localStorage.getItem("whitedon-theme") as "light" | "dark") || "light";

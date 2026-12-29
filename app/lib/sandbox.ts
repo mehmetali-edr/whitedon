@@ -60,7 +60,7 @@ export function signWith<T extends Transaction | VersionedTransaction>(tx: T, k:
 export const SandboxWalletName = "WhiteDon Sandbox" as WalletName<"WhiteDon Sandbox">;
 const ICON =
   "data:image/svg+xml;base64," +
-  btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#e8b26a"/><path d="M9 21l7-11 7 11z" fill="#3b210f"/></svg>`);
+  btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#138453"/><path d="M9 21l7-11 7 11z" fill="#f3f8f5"/></svg>`);
 
 /** A wallet that signs with the sandbox role picked on /sandbox (devnet test keys from this browser). */
 export class SandboxWalletAdapter extends BaseMessageSignerWalletAdapter<"WhiteDon Sandbox"> {

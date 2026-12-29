@@ -29,9 +29,9 @@ export async function downloadReceipt(r: ReceiptInput) {
 export async function buildReceipt(r: ReceiptInput, origin: string) {
   const doc = new jsPDF({ unit: "mm", format: "a5" });
   const W = doc.internal.pageSize.getWidth();
-  doc.setFillColor(122, 52, 26);
+  doc.setFillColor(9, 102, 64);
   doc.rect(0, 0, W, 26, "F");
-  doc.setFillColor(233, 185, 73);
+  doc.setFillColor(40, 175, 114);
   doc.rect(0, 26, W, 1.2, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
@@ -47,9 +47,9 @@ export async function buildReceipt(r: ReceiptInput, origin: string) {
   const row = (label: string, value: string, mono = false) => {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
-    doc.setTextColor(120, 100, 90);
+    doc.setTextColor(98, 109, 105);
     doc.text(label.toUpperCase(), 12, y);
-    doc.setTextColor(30, 20, 16);
+    doc.setTextColor(23, 29, 28);
     doc.setFont(mono ? "courier" : "helvetica", "normal");
     doc.setFontSize(mono ? 8 : 10.5);
     const lines = doc.splitTextToSize(value, W - 24);
@@ -72,13 +72,13 @@ export async function buildReceipt(r: ReceiptInput, origin: string) {
   doc.addImage(qr, "PNG", 12, qy, 34, 34);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
-  doc.setTextColor(30, 20, 16);
+  doc.setTextColor(23, 29, 28);
   doc.text(doc.splitTextToSize("Scan to see where this money went, step by step, with every Solana transaction.", W - 62), 50, qy + 6);
   if (ref) {
-    doc.setTextColor(122, 52, 26);
+    doc.setTextColor(9, 102, 64);
     doc.textWithLink("Open in the Solana explorer", 50, qy + 20, { url: r.tx ? explorer("tx", r.tx) : explorer("address", r.receipt!) });
   }
-  doc.setTextColor(120, 100, 90);
+  doc.setTextColor(98, 109, 105);
   doc.setFontSize(7.5);
   const foot = "Not a tax receipt. This is a Solana DEVNET demo: no real money moved. The receipt account above is the proof of the gift; anyone can verify it on the public ledger.";
   doc.text(doc.splitTextToSize(foot, W - 24), 12, doc.internal.pageSize.getHeight() - 14);

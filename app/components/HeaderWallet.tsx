@@ -30,6 +30,8 @@ export default function HeaderWallet() {
   const [copied, setCopied] = useState(false);
   const [bal, setBal] = useState<{ sol: number; usd: number; usdc: number } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const address = publicKey?.toBase58() ?? null;
 
@@ -46,7 +48,7 @@ export default function HeaderWallet() {
       live = false;
       clearInterval(t);
     };
-  }, [open, publicKey, connection]);
+  }, [open, publicKey, connection, tick]);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {
@@ -70,9 +72,12 @@ export default function HeaderWallet() {
 
   async function faucet() {
     setMsg(null);
+    setBusy(true);
     const r = await fetch("/api/faucet", { method: "POST", body: JSON.stringify({ wallet: address }) });
     const j = await r.json().catch(() => ({}));
-    setMsg(r.ok ? "500 test dollars on the way ✓" : j.error ?? "Faucet failed.");
+    setBusy(false);
+    setMsg(r.ok ? "500 test dollars added ✓" : j.error ?? "Faucet failed.");
+    setTick((t) => t + 1);
   }
 
   const short = address.slice(0, 4) + "…" + address.slice(-4);
@@ -96,12 +101,12 @@ export default function HeaderWallet() {
             {copied ? "Copied ✓" : "Copy address"}
           </button>
           <a role="menuitem" className="wm-item" href={USDC_FAUCET} target="_blank" rel="noreferrer">Get devnet USDC (Circle faucet) ↗</a>
-          <button role="menuitem" className="wm-item" onClick={faucet}>Get tUSD test dollars + SOL</button>
+          <button role="menuitem" className="wm-item" onClick={faucet} disabled={busy}>{busy ? "Sending…" : "Get 500 test dollars"}</button>
           <a role="menuitem" className="wm-item" href={explorer("address", address)} target="_blank" rel="noreferrer">View on the explorer ↗</a>
           <a role="menuitem" className="wm-item" href="/impact">My donations</a>
           <SessionItems />
           {msg && <div className="note" style={{ padding: "0 10px" }}>{msg}</div>}
-          <div className="wm-warn note" style={{ fontSize: 11.5, padding: "0 10px" }}>If a transaction fails, check that your wallet is set to devnet (Phantom: Settings → Developer settings → Testnet mode).</div>
+          <div className="wm-warn">If a transaction fails, check that your wallet is set to devnet (Phantom: Settings → Developer settings → Testnet mode).</div>
           <button data-wallet-switch role="menuitem" className="wm-item" onClick={() => { setOpen(false); switchWallet(); }}>Switch wallet</button>
           <button role="menuitem" className="wm-item" onClick={() => { setOpen(false); disconnect().catch(() => {}); }}>Disconnect</button>
         </div>
