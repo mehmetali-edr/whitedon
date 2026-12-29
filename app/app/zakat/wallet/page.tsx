@@ -33,6 +33,7 @@ import { periodReminder } from "@/lib/backup";
 import type { Review } from "@/lib/zakatReport";
 import QuietToggle from "@/components/QuietToggle";
 import { markQuiet } from "@/lib/quiet";
+import CardPayButton from "@/components/CardPayButton";
 
 /** Mirrors the program's rule: zakat only reaches these categories (disaster relief, scholarships). */
 const ELIGIBLE = [0, 5];
@@ -366,6 +367,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
               </button>
             ) : null}
             <Link href="/zakat/calculator"><IconCalc /> Calculate zakat</Link>
+            {!publicKey && <CardPayButton purpose="zakat" from="wallet" label="No wallet? Pay by card or Aani" note="Test, no real money" buttonClass="zw-card" />}
           </div>
         </div>
         <img width="460" height="300" alt="" src="/giving/wallet.svg" />
@@ -583,6 +585,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(centsToUsd(plan.total), 2)} in one signature`}
               </button>
               <div className="note">Devnet: you pay in test dollars, which have no real value.</div>
+              <CardPayButton purpose="zakat" from="wallet" usdCents={plan.totalZakat > 0 ? plan.totalZakat : null} label="Pay this zakat by card or Aani instead" note="No wallet needed · test, no real money · a card or Aani payment is not recorded in this zakat period" />
               {complete && usdcShort && <div className="note">This plan needs devnet USDC. Get free test USDC at faucet.circle.com (Solana Devnet); WhiteDon never swaps tUSD for USDC.</div>}
               {complete && short > 0 && (
                 <div className="row between wrap" style={{ gap: 8 }}>

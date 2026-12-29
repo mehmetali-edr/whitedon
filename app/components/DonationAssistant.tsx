@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { metaById } from "@/lib/catalog";
@@ -28,6 +29,8 @@ function trReason(s: string, lang: Lang) {
 }
 
 export default function DonationAssistant() {
+  // not over the card payment and tracking pages, where it covered text on phones
+  const onPayPage = usePathname()?.startsWith("/pay-card") ?? false;
   const [open, setOpen] = useState(false);
   const lang = useLang();
   const t = T[lang];
@@ -106,6 +109,7 @@ export default function DonationAssistant() {
 
   const title = (id: number) => (lang === "tr" && TITLE_TR[id]) || metaById(id)?.title || `#${id}`;
 
+  if (onPayPage) return null;
   return (
     <>
       <button className={`assist-fab ${open ? "is-open" : ""}`} onClick={() => setOpen(!open)} aria-label={t.title}>

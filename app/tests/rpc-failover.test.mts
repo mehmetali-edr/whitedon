@@ -172,3 +172,58 @@ test("public reads surface persistent throttling after the bounded retries", asy
   await assert.rejects(read(fx, "getProgramAccounts"), /429/);
   assert.equal(calls, 2);
 });
+
+test("a throttled read gives up once its total wait would pass maxWaitMs, instead of 3 long Retry-After pauses", async () => {
+  let t = 0, calls = 0;
+  const waits: number[] = [];
+  const fx = failoverFetch({
+    primary: F, publicPrimary: true, maxWaitMs: 12_000, now: () => t,
+    sleep: async (ms) => { waits.push(ms); t += ms; },
+    fetchImpl: async () => { calls++; return new Response("", { status: 429, headers: { "Retry-After": "10" } }); },
+  });
+  await assert.rejects(read(fx, "getProgramAccounts"), /429/);
+  assert.deepEqual(waits, [10_000], "one 10 s pause fits in 12 s, a second one does not");
+  assert.equal(calls, 2);
+});
+
+test("a read pausing after a 429 gives its slot to the next read", async () => {
+  let first = true;
+  const order: string[] = [];
+  let release!: () => void;
+  const paused = new Promise<void>((r) => (release = r));
+  const fx = failoverFetch({
+    primary: F, publicPrimary: true, fallbackConcurrency: 1, retryDelaysMs: [1],
+    sleep: async () => { order.push("A sleeps"); await paused; },
+    fetchImpl: async (_u, init) => {
+      const m = methodsOf(init?.body)[0];
+      if (m === "getProgramAccounts" && first) { first = false; return new Response("", { status: 429 }); }
+      order.push(m + " served");
+      if (m === "getAccountInfo") release();
+      return ok(m);
+    },
+  });
+  const a = read(fx, "getProgramAccounts");
+  await new Promise((r) => setTimeout(r, 0));
+  const b = read(fx, "getAccountInfo");
+  assert.equal((await b).result, "getAccountInfo");
+  assert.equal((await a).result, "getProgramAccounts");
+  assert.deepEqual(order, ["A sleeps", "getAccountInfo served", "getProgramAccounts served"]);
+});
+
+test("a read waiting in line stops when its caller aborts, and when its time in line runs out", async () => {
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  const fx = failoverFetch({
+    primary: F, publicPrimary: true, fallbackConcurrency: 1, maxWaitMs: 30,
+    fetchImpl: async () => { await gate; return ok(1); },
+  });
+  const busy = read(fx);
+  const ctrl = new AbortController();
+  const aborted = fx.fetch(F, { method: "POST", body: body("getAccountInfo"), signal: ctrl.signal });
+  ctrl.abort(new Error("caller left"));
+  await assert.rejects(aborted, /caller left/);
+  await assert.rejects(read(fx), /busy/);
+  open();
+  assert.equal((await busy).result, 1);
+  assert.equal((await read(fx)).result, 1, "the slots are all given back");
+});

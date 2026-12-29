@@ -11,7 +11,7 @@ export default function CalculatorPage() {
           <p>Enter your assets and debts, then choose a nisab method to estimate your zakat. No wallet required.</p>
           <a href="#z-result">Jump to your estimate ↓</a>
         </div>
-        <img src="/giving/zakat.svg" width="560" height="340" alt="" />
+        <img src="/giving/zakat.svg" width="560" height="340" alt="" loading="lazy" decoding="async" />
       </header>
       <ZakatCalculator />
     </div>

@@ -1,0 +1,24 @@
+/* Card and Aani test payment screens in the giving design: the redesign's tokens (giving.css), scoped
+   to /pay-card so nothing else changes. */
+.pay-screen { padding-block: 28px 64px; display: grid; gap: 18px; }
+.pay-screen h1 { font-family: var(--giving-font); font-weight: 800; letter-spacing: -.045em; line-height: 1.05; font-size: clamp(30px, 6vw, 46px) !important; color: var(--giving-ink); }
+.pay-screen h2, .pay-screen h3 { font-family: var(--giving-font); font-weight: 800; letter-spacing: -.03em; color: var(--giving-ink); }
+.pay-screen .section-title.page-hero { margin: 0; padding: 0; background: none; border: 0; }
+.pay-screen .muted, .pay-screen .note { color: var(--giving-quiet); }
+.pay-screen .card { border-radius: 22px; border: 1px solid var(--giving-rule); background: var(--giving-paper); box-shadow: var(--giving-shadow); max-width: 720px !important; width: 100%; }
+.pay-screen .card.pad { padding: clamp(18px, 4vw, 28px); }
+.pay-screen .btn { border-radius: 40px; padding: 14px 24px; font-weight: 700; border: 0; background: var(--giving-green); color: var(--giving-paper); box-shadow: none; }
+.pay-screen .btn:hover:not(:disabled) { background: var(--giving-strong); }
+.pay-screen .btn:is(.ghost, .outline) { background: transparent; color: var(--giving-ink); border: 1px solid var(--giving-rule); }
+.pay-screen .btn:is(.ghost, .outline):hover:not(:disabled) { background: var(--giving-soft); }
+.pay-screen .btn.sm { padding: 9px 16px; font-size: 14px; }
+.pay-screen .btn:disabled { opacity: .5; }
+.pay-screen .chip { border-radius: 30px; }
+.pay-screen .chip.warn { background: #fff4d6; color: #7a5200; border-color: transparent; }
+[data-theme="dark"] .pay-screen .chip.warn { background: #3a2f12; color: #ffd98a; }
+.pay-screen .verdict { border-radius: 16px; background: var(--giving-soft); border: 1px solid var(--giving-rule); color: var(--giving-ink); padding: 14px 16px; }
+.pay-screen .input { border-radius: 12px; border: 1px solid var(--giving-rule); background: var(--giving-paper); color: var(--giving-ink); padding: 12px 14px; }
+.pay-screen table { border-collapse: collapse; }
+.pay-screen td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--giving-rule); vertical-align: top; }
+.pay-screen details summary { color: var(--giving-green); font-weight: 700; }
+@media (max-width: 520px) { .pay-screen .btn { padding: 13px 18px; } .pay-screen td { font-size: 13px; } }

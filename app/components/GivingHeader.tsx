@@ -1,10 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CAMPAIGNS, CATEGORIES, SHOWCASE_IDS } from "@/lib/catalog";
 import { IconMoon, IconMoonStar, IconSearch, IconSun, LogoMark } from "./Icons";
+
+// the wallet adapter lives in the browser only; the placeholder keeps the bar from shifting
+const HeaderBarWallet = dynamic(() => import("./HeaderBarWallet"), {
+  ssr: false,
+  loading: () => <span className="giving-wallet-pill" aria-hidden style={{ visibility: "hidden" }}><span className="gw-label">Connect</span></span>,
+});
 
 type Links = { href: string; label: string }[];
 
@@ -107,6 +114,7 @@ export default function GivingHeader({
             <IconMoonStar />
             Zakat
           </Link>
+          <HeaderBarWallet openMenu={() => menu.current?.showModal()} />
           <button
             type="button"
             className="giving-icon"

@@ -15,8 +15,11 @@ import { zakatEligible } from "@/lib/zakat";
 import CampaignShelf from "@/components/CampaignShelf";
 import { IconCalc, IconShield } from "@/components/Icons";
 import ReceiptPath from "@/components/ReceiptPath";
+import CardPayButton from "@/components/CardPayButton";
 
 const SHOW = SHOWCASE_IDS.map((id) => metaById(id)) as CampaignMeta[];
+
+const HERO_RECEIPTS = (<><h1>Trust, <em>with receipts.</em></h1><p>See who your zakat reached, and the proof.</p></>);
 
 export default function Home() {
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -49,12 +52,7 @@ export default function Home() {
       <section className="giving-hero">
         <img fetchPriority="high" src="/giving/relief.webp" alt="" width={2172} height={724} />
         <div className="giving-width">
-          <h1>
-            Bring warmth to
-            <br />
-            families in need
-          </h1>
-          <p>Help families rebuild after an earthquake with food, blankets and shelter.</p>
+          {HERO_RECEIPTS}
           <div className="giving-ctas">
             <Link href="/zakat/wallet" className="giving-primary">
               Give your zakat
@@ -63,6 +61,7 @@ export default function Home() {
               <IconCalc />
               Calculate zakat
             </Link>
+            <CardPayButton purpose="zakat" from="home" buttonClass="giving-calculator" note="Test, no real money" />
           </div>
         </div>
       </section>

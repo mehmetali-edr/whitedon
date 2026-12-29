@@ -2,6 +2,7 @@
 // Keys live in ../.keys (gitignored). They are devnet demo keys only.
 import "server-only";
 import { store, update } from "./store";
+import { partition } from "./accountPartition";
 import { charityMetas, refreshCharityMetas } from "./charityStore";
 import { isCharityId } from "./openRules";
 import { logServerTx } from "./serverAudit";
@@ -182,30 +183,17 @@ async function fetchState(): Promise<ChainState> {
   // All account types belong to this program. Partition one confirmed snapshot
   // locally instead of bursting through the RPC's getProgramAccounts quota.
   const raw = await conn.getProgramAccounts(p.programId);
-  const all = (name: string) => {
-    const prefix: Buffer = p.coder.accounts.accountDiscriminator(name);
-    return raw.flatMap(({ pubkey, account }) => {
-      if (!account.data.subarray(0, prefix.length).equals(prefix)) return [];
-      // Donation receipts from before v2 are one byte shorter (no kind).
-      const data = name === "donation" ? Buffer.concat([account.data, Buffer.alloc(1)]) : account.data;
-      try {
-        return [{ publicKey: pubkey, account: p.coder.accounts.decode(name, data) }];
-      } catch (e) {
-        if (name === "donation") return [];
-        throw e;
-      }
-    });
-  };
+  const part = partition(raw, p.coder.accounts, (m) => console.warn("[state]", m));
+  const all = part.all as (name: string) => { publicKey: PublicKey; account: any }[];
   const [cs, ds, is, bs, es, fs, rs, ps, ru, ind, sup, wit, del] = [
     "campaign", "donation", "invoice", "badge", "campaignExt", "fastPayment",
     "refund", "proposal", "rules", "independent", "supplier", "witness", "delivery",
   ].map(all);
   const config = configPda();
-  const cfg = all("config").find((row) => row.publicKey.equals(config))?.account ?? null;
-  const optional = (name: string) => p.account[name] ? all(name) : [];
+  const cfg = part.one("config", (k) => k.equals(config));
+  const optional = (name: string) => part.optional(name, !!p.account[name]) as { publicKey: PublicKey; account: any }[];
   const tags = optional("asnafTag"), recs = optional("receipt"), apps = optional("approval");
-  let ledgers0;
-  try { ledgers0 = optional("zakatLedger"); } catch { ledgers0 = null; }
+  const ledgers0 = part.ledgers("zakatLedger", !!p.account.zakatLedger);
   // a failed ledger read is "unknown", never "nothing spent from zakat" (lib/fundAccounting)
   const ledgersRead = ledgers0 !== null;
   const ledgers = ledgers0 ?? [];

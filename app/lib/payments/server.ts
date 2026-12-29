@@ -1,0 +1,153 @@
+// Guest card payments (test): quotes, payments and their verification. Server only.
+// Every record sits under the work's own key prefix (lib/workStore), apart from live data.
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { store, update } from "../store";
+import { WORK_PREFIX, demoTtl } from "../workStore";
+import { metaBySlug } from "../catalog";
+import { zakatEligible } from "../zakat";
+import { AANI_FEE_NOTE, methodProblem, simNext, simState, type SimOutcome } from "./model";
+import { EXAMPLE_FEE_NOTE, MAX_FILS, MIN_FILS, aedToFils, applyOrder, exampleFee, filsText, type PayEvent, type PaymentRecord, type Purpose, type Step, type Terms } from "./model";
+import { demoControlsOn, paymentsOn } from "./prefill";
+import { isOwner } from "./owner";
+import { provider, providerFor, readSim, updateSim } from "./providers";
+
+/** Payment pages are off in production unless GUEST_PAYMENTS=on; on in previews and locally unless =off. */
+export const paymentsEnabled = () => paymentsOn({ GUEST_PAYMENTS: process.env.GUEST_PAYMENTS, VERCEL_ENV: process.env.VERCEL_ENV });
+/** The demo controls (refund, chargeback, later steps) for simulated payments: see demoControlsOn. */
+export const testControls = () => demoControlsOn({ GUEST_DEMO_CONTROLS: process.env.GUEST_DEMO_CONTROLS, VERCEL_ENV: process.env.VERCEL_ENV });
+
+/** The one sample campaign this test takes card payments for. */
+export const CARD_CAMPAIGNS = ["engineering-scholarships"];
+
+const id = (n = 18) => randomBytes(n).toString("base64url");
+const recKey = (pid: string) => WORK_PREFIX + "pay:" + pid;
+const quoteKey = (q: string) => WORK_PREFIX + "pay-quote:" + q;
+const orderKey = (ref: string) => WORK_PREFIX + "pay-order:" + ref;
+const QUOTE_SECONDS = 30 * 60;
+type Quote = { terms: Terms; expiresAt: number; used?: string };
+
+export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown, method: unknown = "card"): Terms {
+  if (method !== "card" && method !== "aani") throw new Error("Choose card or Aani.");
+  const meta = typeof slug === "string" && CARD_CAMPAIGNS.includes(slug) ? metaBySlug(slug) : undefined;
+  if (!meta) throw new Error("This test takes card payments for the sample scholarship campaign only.");
+  if (purpose !== "zakat" && purpose !== "sadaqah") throw new Error("Choose zakat or sadaqah.");
+  if (purpose === "zakat" && !zakatEligible(meta.category)) throw new Error("This campaign does not take zakat.");
+  const fils = aedToFils(amountAed);
+  if (fils === null) throw new Error("Enter an amount in dirhams, with at most two decimals.");
+  if (fils < MIN_FILS || fils > MAX_FILS) throw new Error(`The amount must be between ${filsText(MIN_FILS)} and ${filsText(MAX_FILS)}.`);
+  const problem = methodProblem(method, fils);
+  if (problem) throw new Error(problem);
+  return { campaign: meta.id, slug: meta.slug, title: meta.title, recipient: meta.org, purpose: purpose as Purpose, method, amountFils: fils, currency: "AED", ...(method === "aani" ? { feeFils: 0, feeNote: AANI_FEE_NOTE } : { feeFils: exampleFee(fils), feeNote: EXAMPLE_FEE_NOTE }) };
+}
+
+/** Step 1: the server fixes the terms. The person confirms these, and only these. */
+export async function quote(slug: unknown, purpose: unknown, amountAed: unknown, method: unknown = "card", now = Math.floor(Date.now() / 1000)) {
+  const terms = termsFor(slug, purpose, amountAed, method);
+  const q = id(16);
+  await store.set<Quote>(quoteKey(q), { terms, expiresAt: now + QUOTE_SECONDS }, demoTtl(quoteKey(q)));
+  return { quoteId: q, terms, expiresAt: now + QUOTE_SECONDS };
+}
+
+/** Step 2: the confirmed quote becomes one payment and one provider order. A quote is used once. */
+/** Tap could not make the order: the quote is kept, so the person may choose the simulated card for it. */
+export class ProviderDown extends Error {}
+
+export async function createPayment(quoteId: unknown, origin: string, ownerHash?: string, now = Math.floor(Date.now() / 1000), useSimulated = false) {
+  if (typeof quoteId !== "string" || !/^[A-Za-z0-9_-]{20,30}$/.test(quoteId)) throw new Error("Confirm the payment again.");
+  const pid = id();
+  let terms: Terms | null = null;
+  await update<Quote | null>(quoteKey(quoteId), null, (q) => {
+    if (!q || q.used || now >= q.expiresAt) return q;
+    terms = q.terms;
+    q.used = pid;
+    return q;
+  }, demoTtl(quoteKey(quoteId)));
+  if (!terms) throw new Error("This confirmation has expired or was already used. Confirm the payment again.");
+  const t: Terms = terms;
+  // the simulated card only when the person asks for it, never on its own
+  const p = useSimulated ? providerFor("simulated") : provider(t.method ?? "card");
+  let order: Awaited<ReturnType<typeof p.createOrder>>;
+  try {
+    order = await p.createOrder(t, pid, `${origin}/pay-card/return?ref=${pid}`, `${origin}/pay-card/return?ref=${pid}&cancelled=1`);
+  } catch (e) {
+    if (p.name !== "tap") throw e;
+    // no Tap order was opened for this quote: release it for a second choice
+    await update<Quote | null>(quoteKey(quoteId), null, (q) => { if (q && q.used === pid) delete q.used; return q; }, demoTtl(quoteKey(quoteId)));
+    throw new ProviderDown((e as Error).message);
+  }
+  const rec: PaymentRecord = { id: pid, provider: p.name, providerOrder: order.reference, outlet: p.outlet, ...(order.merchantOrder ? { merchantOrder: order.merchantOrder } : {}), terms: t, ...(ownerHash ? { ownerHash } : {}), state: "pending", refundedFils: 0, events: [{ at: now, source: "create", state: "pending", note: `order ${order.reference} created for ${filsText(t.amountFils)}` }], createdAt: now, updatedAt: now };
+  await store.set(recKey(pid), rec, demoTtl(recKey(pid)));
+  await store.set(orderKey(order.reference), pid, demoTtl(orderKey(order.reference)));
+  return { id: pid, payUrl: order.payUrl };
+}
+
+export const readPayment = (pid: string) => (/^[A-Za-z0-9_-]{24}$/.test(pid) ? store.get<PaymentRecord>(recKey(pid)) : Promise.resolve(null));
+export const paymentByOrder = (ref: string) => store.get<string>(orderKey(ref));
+
+const receiptNo = () => "TEST-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + randomBytes(4).toString("hex").toUpperCase();
+
+/**
+ * Return page, webhook and poll all land here: the order is read from the provider (never from the
+ * request), checked against the stored terms and applied under the record's lock.
+ */
+export async function verify(pid: string, source: PayEvent["source"]): Promise<PaymentRecord | null> {
+  const cur = await readPayment(pid);
+  if (!cur?.providerOrder) return cur;
+  const order = await providerFor(cur.provider).getOrder(cur.providerOrder);
+  const now = Math.floor(Date.now() / 1000);
+  // the record and its order index are kept alive together: both expire 90 days after the last change
+  const out = await update<PaymentRecord | null>(recKey(pid), null, (r) => (r ? applyOrder(r, order, source, now, receiptNo) : r), demoTtl(recKey(pid)));
+  if (out?.providerOrder) await store.set(orderKey(out.providerOrder), pid, demoTtl(orderKey(out.providerOrder)));
+  return out;
+}
+
+// ---------------------------------------------------------------- simulated page and test controls
+export async function simulatedPay(ref: string, outcome: SimOutcome, owner: string | null) {
+  const o = await readSim(ref);
+  if (!o) throw new Error("No such simulated order.");
+  const r = await readPayment(o.merchantRef);
+  if (!r || !isOwner(r, owner)) throw new Error("Only the browser that started this test payment can answer it.");
+  const now = Math.floor(Date.now() / 1000);
+  await updateSim(ref, (x) => { x.state = simNext(x, outcome, now); });
+  return outcome === "cancel" && o.method !== "aani" ? o.cancelUrl : o.returnUrl;
+}
+
+/** What the simulated page shows: the method, the amount and how long the request waits. Nothing else. */
+export async function simView(ref: string) {
+  const o = await readSim(ref);
+  if (!o) return null;
+  const now = Math.floor(Date.now() / 1000);
+  return { method: o.method ?? "card", state: simState(o, now), amountFils: o.amountFils, expiresAt: o.expiresAt ?? null, now, returnUrl: o.returnUrl };
+}
+
+export async function testControl(pid: string, action: "refund" | "refund_all" | "chargeback" | "settle" | "allocate" | "deliver", fils: number | undefined, owner: string | null) {
+  if (!testControls()) throw new Error("Test controls are off here.");
+  const r = await readPayment(pid);
+  if (!r || (r.provider !== "simulated" && r.provider !== "tap") || !r.providerOrder) throw new Error("Test controls work on test payments only.");
+  if (!isOwner(r, owner)) throw new Error("Only the browser that made this test payment can use its test controls.");
+  const ref = r.providerOrder;
+  const now = Math.floor(Date.now() / 1000);
+  if (action === "refund" || action === "refund_all" || action === "chargeback") {
+    if (r.provider !== "simulated") throw new Error("Demo refunds and chargebacks work on simulated payments only; a Tap test payment is not refunded from here.");
+    await updateSim(ref, (o) => {
+      if (o.state !== "CAPTURED" && o.state !== "PURCHASED") throw new Error("Only a completed payment can be refunded or charged back.");
+      if (action === "chargeback") o.chargeback = true;
+      else o.refundedFils = action === "refund_all" ? o.amountFils : Math.min(o.amountFils, o.refundedFils + Math.max(1, Math.floor(fils ?? 0)));
+    });
+    return verify(pid, "demo");
+  }
+  const step: Step = { at: now, source: "test control (preview)", evidence: action === "settle" ? "simulated settlement report" : action === "allocate" ? `simulated allocation note from ${r.terms.recipient}` : "simulated delivery record" };
+  // keep every key of this payment alive together, so none is left behind when the others expire
+  await store.set(orderKey(ref), pid, demoTtl(orderKey(ref)));
+  if (r.provider === "simulated") await updateSim(ref, () => {});
+  return update<PaymentRecord | null>(recKey(pid), null, (x) => {
+    if (!x || x.state !== "succeeded" && x.state !== "refunded_partial") throw new Error("The payment has to be completed first.");
+    if (action === "settle") x.settled ??= step;
+    if (action === "allocate") { if (!x.settled) throw new Error("Settle it first."); x.allocated ??= step; }
+    if (action === "deliver") { if (!x.allocated) throw new Error("Allocate it first."); x.delivered ??= step; }
+    x.events.push({ at: now, source: "demo", state: x.state, note: `${action}: ${step.evidence}` });
+    x.updatedAt = now;
+    return x;
+  }, demoTtl(recKey(pid)));
+}

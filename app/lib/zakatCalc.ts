@@ -8,8 +8,25 @@
 
 import type { PriceState } from "./metalPricing";
 
-export type Manual = { goldG: number; silverG: number; cash: number; invest: number; business: number; owed: number; debts: number };
-export const EMPTY_MANUAL: Manual = { goldG: 0, silverG: 0, cash: 0, invest: 0, business: 0, owed: 0, debts: 0 };
+/** goldG is pure (24-karat) gold, as it always was; gold22G, gold21G and gold18G are grams of that karat.
+ *  Saved lists from before karats keep their meaning: their gold counts as pure. */
+export type Manual = { goldG: number; gold22G: number; gold21G: number; gold18G: number; silverG: number; cash: number; invest: number; business: number; owed: number; debts: number };
+export const EMPTY_MANUAL: Manual = { goldG: 0, gold22G: 0, gold21G: 0, gold18G: 0, silverG: 0, cash: 0, invest: 0, business: 0, owed: 0, debts: 0 };
+export const KARATS = [24, 22, 21, 18] as const;
+export type Karat = (typeof KARATS)[number];
+export const karatKey = (k: Karat): keyof Manual => (k === 24 ? "goldG" : k === 22 ? "gold22G" : k === 21 ? "gold21G" : "gold18G");
+/** Pure gold in a weight of the given karat, in whole milligrams: grams × karat / 24. */
+export function pureMg(grams: number, karat: Karat): number {
+  const mg = Math.round(Math.max(0, Number(grams) || 0) * 1000);
+  return Math.round((mg * karat) / 24);
+}
+/** All the person's gold as pure grams (to the milligram). */
+export const pureGoldG = (m: Manual) => KARATS.reduce((t, k) => t + pureMg(m[karatKey(k)] ?? 0, k), 0) / 1000;
+const goldNote = (m: Manual) => {
+  const parts = KARATS.filter((k) => (m[karatKey(k)] ?? 0) > 0).map((k) => `${m[karatKey(k)]} g ${k}k`);
+  const pure = pureGoldG(m);
+  return parts.length === 1 && parts[0].endsWith(" 24k") ? `${pure} g` : `${parts.join(" + ") || "0 g"} = ${pure} g pure`;
+};
 export type Basis = "gold" | "goldTr" | "silver";
 export const GOLD_NISAB_G = 85;
 export const GOLD_TR_NISAB_G = 80.18;
@@ -62,7 +79,7 @@ export type Calc = { rows: Row[]; assets: number; debts: number; net: number; ni
 export function calcZakat(i: CalcInput): Calc {
   const m = i.manual;
   const rows: Row[] = [
-    { key: "gold", label: "Gold", cents: Math.round(Math.max(0, m.goldG) * i.goldUsdPerG * 100), note: `${m.goldG} g` },
+    { key: "gold", label: "Gold", cents: Math.round(pureGoldG(m) * i.goldUsdPerG * 100), note: goldNote(m) },
     { key: "silver", label: "Silver", cents: Math.round(Math.max(0, m.silverG) * i.silverUsdPerG * 100), note: `${m.silverG} g` },
     { key: "cash", label: "Cash and bank", cents: cents(m.cash) },
     { key: "invest", label: "Investments and crypto outside the wallets above", cents: cents(m.invest) },
@@ -84,7 +101,7 @@ export function calcZakat(i: CalcInput): Calc {
   for (const k of ["gold", "silver"] as const) {
     if (usableOf[k]) continue;
     const r = rows.find((x) => x.key === k)!;
-    if ((k === "gold" ? m.goldG : m.silverG) > 0) {
+    if ((k === "gold" ? pureGoldG(m) : m.silverG) > 0) {
       review.push({ ...r, cents: 0, note: `${r.note}: needs review, no live ${k} price` });
       missing.push(k);
     }
