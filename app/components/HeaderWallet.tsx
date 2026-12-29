@@ -102,7 +102,7 @@ export default function HeaderWallet() {
           <SessionItems />
           {msg && <div className="note" style={{ padding: "0 10px" }}>{msg}</div>}
           <div className="wm-warn note" style={{ fontSize: 11.5, padding: "0 10px" }}>If a transaction fails, check that your wallet is set to devnet (Phantom: Settings → Developer settings → Testnet mode).</div>
-          <button role="menuitem" className="wm-item" onClick={() => { setOpen(false); switchWallet(); }}>Switch wallet</button>
+          <button data-wallet-switch role="menuitem" className="wm-item" onClick={() => { setOpen(false); switchWallet(); }}>Switch wallet</button>
           <button role="menuitem" className="wm-item" onClick={() => { setOpen(false); disconnect().catch(() => {}); }}>Disconnect</button>
         </div>
       )}

@@ -109,7 +109,7 @@ export default function DonationAssistant() {
   return (
     <>
       <button className={`assist-fab ${open ? "is-open" : ""}`} onClick={() => setOpen(!open)} aria-label={t.title}>
-        {open ? "×" : <><span className="pulse" style={{ background: "#fff" }} /> {t.fab}</>}
+        {open ? "×" : <><span className="pulse" style={{ background: "#fff" }} /> <svg className="giving-chat" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20.8 11.6a8.8 8.8 0 0 1-9 8.6c-1.4 0-2.6-.2-3.8-.7L3 21l1.4-4.6A8.4 8.4 0 0 1 3 11.6a8.9 8.9 0 0 1 17.8 0Z"/><path d="M8 10h8m-8 4h5"/></svg><span className="fab-label">{t.fab}</span></>}
       </button>
       {open && (
         // translate="no": this panel translates itself, so the browser must not rewrite it too.

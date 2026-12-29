@@ -54,7 +54,7 @@ export default function DisasterAlerts() {
       </div>
       <div className="note">Real events, for information. When one hits where a real campaign runs, the Auditor freezes the prices from before it to catch price jumps.</div>
       {f.matches.filter((m, i, a) => a.findIndex((x) => x.event.id === m.event.id) === i).slice(0, 3).map((m) => <EventCard key={m.event.id + m.campaign} m={m} />)}
-      <button className="linkish note" style={{ justifySelf: "start" }} onClick={() => setAll(!all)}>{all ? "Hide" : "Show"} the latest {Math.min(8, f.events.length)} events worldwide</button>
+      <button className="linkish note" style={{ justifySelf: "start" }} onClick={() => setAll(!all)}>{all ? "Hide" : "Show"} {Math.min(8, f.events.length)} latest events</button>
       {all && f.events.slice(0, 8).map((e) => (
         <div className="li" key={e.id}>
           <div>

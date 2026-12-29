@@ -150,10 +150,11 @@ function Calc({ person }: { person: string }) {
   return (
     <>
       <div className="note" style={{ margin: "0 0 12px" }}>
-        <b>An estimate, not a fatwa.</b> No wallet needed. Your list is saved only in this browser. Rules differ between schools (gold or silver nisab, jewellery, debts); ask a qualified scholar about your situation.
+        This is an estimate. Ask a qualified scholar about nisab, jewellery and debts.
       </div>
-      <ZakatWallets onChange={setWallets} person={person} />
-      <div className="c-grid">
+      <div className="c-grid z-layout">
+        <div className="z-fields">
+        <ZakatWallets onChange={setWallets} person={person} />
         <section id="assets" className="card pad grid" style={{ gap: 14, scrollMarginTop: 90 }}>
           <div className="row between">
             <h2 style={{ fontSize: 19 }}>2. Cash, gold and other assets</h2>
@@ -170,15 +171,15 @@ function Calc({ person }: { person: string }) {
             <span>Debts that are due now ($)</span>
             <input className="input" style={{ maxWidth: 160 }} type="number" min={0} step={100} value={v.debts} onChange={(e) => setV({ ...v, debts: Math.max(0, Number(e.target.value)) })} />
           </label>
-          <div className="note">{onChain ? `Your connected wallet is included: ${$(onChain)} test dollars on Solana devnet.` : "Connect a wallet (top right) to add its test dollars on Solana automatically."}</div>
+          <div className="note">{onChain ? `Your connected wallet is included: ${$(onChain)} test dollars on Solana devnet.` : "Connect a wallet from the menu to add its test dollars on Solana automatically."}</div>
           <div className="row wrap" style={{ gap: 8 }}>
             <button className="btn ghost sm" onClick={() => setV(EMPTY)}>Clear my list</button>
             <button className="btn ghost sm" onClick={() => setV({ goldG: 40, silverG: 0, cash: 9000, invest: 2500, business: 0, owed: 0, debts: 1000 })}>Try an example</button>
           </div>
 
-          <h2 style={{ fontSize: 19, marginTop: 6 }}>3. Nisab</h2>
+          <h2 id="nisab" style={{ fontSize: 19, marginTop: 6 }}>3. Nisab</h2>
           <div className="row wrap" style={{ gap: 8 }}>
-            {NISAB_METHODS.map((m) => <button key={m.basis} className={"btn sm " + (chosen && basis === m.basis ? "" : "ghost")} onClick={() => setBasis(m.basis)} title={m.source}>{m.label}</button>)}
+            {NISAB_METHODS.map((m) => <button key={m.basis} aria-pressed={chosen && basis === m.basis} className={"btn sm " + (chosen && basis === m.basis ? "" : "ghost")} onClick={() => setBasis(m.basis)} title={m.source}>{m.label}</button>)}
           </div>
           <details>
             <summary className="note">Compare the methods</summary>
@@ -199,26 +200,27 @@ function Calc({ person }: { person: string }) {
           </table>
           </details>
           <PriceStatus prices={prices} />
-          {c.nisabReview && <div className="verdict hold">Needs review: there is no usable {methodOf(basis).metal} price right now, so there is no nisab to compare with and no result.</div>}
+          {chosen && c.nisabReview && <div className="verdict hold">Needs review: there is no usable {methodOf(basis).metal} price right now, so there is no nisab to compare with and no result.</div>}
           {!c.nisabReview && c.missing.length > 0 && <div className="verdict hold">Needs review: {c.missing.join(" and ")} you own has no usable price, so it is not counted and the result is not final.</div>}
         </section>
 
-        <aside className="grid" style={{ gap: 16, alignContent: "start" }}>
+        </div>
+        <aside id="z-result" className="grid" style={{ gap: 16, alignContent: "start" }}>
           <section className="card pad grid" style={{ gap: 12 }}>
             <div className="row between">
-              <h2 style={{ fontSize: 19 }}>4. Result</h2>
+              <h2 style={{ fontSize: 19 }}>4. Your estimate</h2>
               <select className="input" style={{ maxWidth: 110 }} value={fx.currency} onChange={(e) => fx.choose(e.target.value as Currency)} aria-label="Show amounts in">
                 {CURRENCIES.map((x) => <option key={x}>{x}</option>)}
               </select>
             </div>
             {fx.currency !== "USD" && <div className="note">{fx.snap ? `Shown in dollars and ${fx.currency}: ${rateLine(fx.snap)}. Payments are made in (test) dollars.` : `No ${fx.currency} rate could be read, so amounts stay in dollars.`}</div>}
             <div className="grid" style={{ gap: 10 }}>
-              <div className="card pad stat" style={{ boxShadow: "none" }}><b>{$(net)}</b><span>net wealth</span></div>
-              <div className="card pad stat" style={{ boxShadow: "none" }}><b>{c.nisabReview ? "–" : $(nisab)}</b><span>nisab ({chosen ? methodOf(basis).label : "choose a method"})</span></div>
+              <div className="z-value"><b>{$(net)}</b><span>Net wealth</span></div>
+              <div className="z-value"><b>{!chosen ? "Not selected" : c.nisabReview ? "Unavailable" : $(nisab)}</b><span>Nisab{chosen && " (" + methodOf(basis).label + ")"}</span></div>
             </div>
-            <div className="card pad" style={{ boxShadow: "none", background: "color-mix(in srgb, var(--brand) 8%, var(--surface))" }}>
+            <div className="z-due" aria-live="polite">
               {!chosen ? (
-                <div className="note"><b>Choose a nisab method in step 3</b> (yours or your scholar&apos;s choice).</div>
+                <div className="note"><a href="#nisab">Choose your nisab method</a> to see your estimate.</div>
               ) : (
                 <>
                   <div style={{ fontSize: 30, fontWeight: 800, color: above ? "var(--brand)" : "var(--muted)" }}>{c.status === "unknown" ? "–" : (c.status === "at-least" ? "≥ " : "") + $(due)}</div>
@@ -229,8 +231,8 @@ function Calc({ person }: { person: string }) {
               {testPart > 0 && <div className="note" style={{ marginTop: 6 }}>Includes {$(testPart)} of test money on Solana devnet, counted for the demo only.</div>}
             </div>
             <div className="grid" style={{ gap: 6 }}>
-              <span className="note"><b>Next:</b> {c.status === "due" ? "pay it with your wallet, or try the payment first with test money." : c.status === "below" ? "nothing is due. You can still try the payment with test money." : "wait for a live price, or enter the price yourself above. You can still try the payment with test money."}</span>
-              <Link className="btn" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "0")}>Pay my zakat →</Link>
+              {chosen && <span className="note"><b>Next:</b> {blocked ? "review shared wallets in step 1." : c.status === "due" ? "pay it with your wallet, or try the payment first with test money." : c.status === "below" ? "nothing is due. You can still try the payment with test money." : "wait for a live price, or enter the price yourself above. You can still try the payment with test money."}</span>}
+              <Link className="btn" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "0")}>{chosen && c.status === "due" && !blocked ? "Pay my zakat" : "Open zakat wallet"}</Link>
               <Link className="btn ghost sm" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "1")}>Try it with test money (demo)</Link>
             </div>
             <details>
@@ -240,7 +242,7 @@ function Calc({ person }: { person: string }) {
                 {rows.filter((r) => r.value > 0).map((r) => (
                   <tr key={r.label}><td>{r.label}{r.note && <span className="muted"> · {r.note}</span>}</td><td style={{ textAlign: "right" }}>{$(r.value)}</td></tr>
                 ))}
-                {c.review.map((r) => <tr key={r.key}><td>{r.label} <span className="chip warn">needs review</span><span className="muted"> · {r.note}</span></td><td style={{ textAlign: "right" }}>–</td></tr>)}
+                {c.review.map((r) => <tr key={r.key}><td>{r.label} <span className="chip warn">needs review</span><span className="muted"> · {r.note}</span></td><td style={{ textAlign: "right" }}>Pending</td></tr>)}
                 {v.debts > 0 && <tr><td>Debts due now</td><td style={{ textAlign: "right" }}>−{$(v.debts)}</td></tr>}
                 <tr><td><b>Net wealth</b></td><td style={{ textAlign: "right" }}><b>{$(net)}</b></td></tr>
               </tbody>

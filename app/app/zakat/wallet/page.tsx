@@ -4,6 +4,7 @@
 // for eligible campaigns) across campaigns, plus optional sadaqah, with the yearly receipt memo in
 // the same transaction.
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { IconCalc, IconWallet } from "@/components/Icons";
 import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
@@ -75,21 +76,11 @@ function ZakatWallet() {
     personHash(people.salt, person).then(setHash);
   }, [people, person]);
   return (
-    <>
-      <div className="row wrap" role="tablist" style={{ gap: 8, marginBottom: 12, alignItems: "center" }}>
-        <span className="seg"><button role="tab" aria-selected={!demoMode} onClick={() => setDemoMode(false)}>My zakat</button><button role="tab" aria-selected={demoMode} onClick={() => setDemoMode(true)}>Practice with test money</button></span>
-        <span className="note">{demoMode ? "Demo: a separate practice year in test money. Your real records are not touched." : "Not ready to pay for real? Try the whole cycle in demo first."}</span>
-      </div>
-      {!demoMode && (
-        <details style={{ marginBottom: 12 }} open={person !== ME}>
-          <summary className="note">More options: paying zakat for someone else (family)?</summary>
-          <PeopleBar />
-        </details>
-      )}
+    <div className="z-calc zw">
       {people && hash !== null && (demoMode
         ? <PersonWallet key={"demo:" + wk} person={ME} personHash="demo" name="Me (demo)" demoTrack onDemo={setDemoMode} />
         : <PersonWallet key={person + ":" + wk} person={person} personHash={hash} name={personName(people, person)} onDemo={setDemoMode} />)}
-    </>
+    </div>
   );
 }
 
@@ -340,7 +331,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   const paidAll = !!v?.hawl && complete && paidPeriod > 0 && remaining <= 0;
   // one line that always says what to do now, with the one button that does it
   type Next = { text: string; button?: string; act?: () => void; href?: string };
-  const next: Next = !publicKey ? { text: "Connect your wallet.", button: "Connect wallet", act: () => setVisible(true) }
+  const next: Next = !publicKey ? { text: demoTrack ? "Connect a wallet to practice a full zakat year with test money. Your personal records stay separate." : "Connect your Solana wallet to track your zakat year, pay eligible campaigns and keep your receipts.", button: "Connect wallet", act: () => setVisible(true) }
     : !sess.active ? { text: "Sign in with your wallet (free, no transaction). Your zakat records stay private.", button: busy === "signin" ? "Waiting for your wallet…" : "Sign in", act: signIn }
     : !chosen ? { text: "Choose a nisab method in step 2.", button: "Go to step 2", act: () => go("nisab") }
     : !v?.hawl && calc?.status === "unknown" ? { text: resultText("unknown") + " Enter the price yourself in step 2, or wait for a live price." }
@@ -355,7 +346,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
     : { text: "Paid for this period. Your statement is ready.", button: "Open my statement", href: "/zakat/statement" };
   const steps = [
     { label: "Wallet", done: !!publicKey && sess.active },
-    { label: "Nisab", done: chosen && (!!v?.hawl || balance >= nisab) },
+    { label: "Nisab", done: chosen && (!!v?.hawl || (nisab > 0 && balance >= nisab)) },
     { label: "Hawl", done: complete },
     { label: "Pay", done: paidAll },
     { label: "Statement", done: false },
@@ -363,35 +354,49 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
 
   return (
     <>
-      <div className="section-title page-hero">
+      <section className="zw-cover">
         <div>
-          <h1 style={{ fontSize: 30 }}>{demoTrack ? "Pay my zakat · demo" : "Pay my zakat"}</h1>
-          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 720 }}>Five steps. The box below always says what to do next.</p>
+          <h1>{demoTrack ? "Practice wallet" : "Your zakat wallet"}</h1>
+          {publicKey && <small>{w.slice(0, 5)}…{w.slice(-5)}{forOther && " · " + name}</small>}
+          <p role="status">{next.text}</p>
+          <div className="zw-actions">
+            {next.href ? <Link className="zw-action" href={next.href}>{next.button}</Link> : next.button && next.act ? (
+              <button className="zw-action" disabled={busy !== null} onClick={next.act}>
+                {!publicKey && <IconWallet />}{next.button}
+              </button>
+            ) : null}
+            <Link href="/zakat/calculator"><IconCalc /> Calculate zakat</Link>
+          </div>
         </div>
-        <Link className="btn white" href="/zakat/calculator">Calculator</Link>
+        <img width="460" height="300" alt="" src="/giving/wallet.svg" />
+      </section>
+      <div className="zw-mode">
+        <div className="seg" role="group" aria-label="Zakat mode">
+          <button aria-pressed={!demoTrack} onClick={() => onDemo?.(false)}>My zakat</button>
+          <button aria-pressed={demoTrack} onClick={() => onDemo?.(true)}>Practice with test money</button>
+        </div>
+        {demoTrack ? <span className="note">Practice records stay separate from your personal zakat.</span> :
+          <details open={forOther}>
+            <summary>{forOther ? "Paying for " + name : "Paying for someone else?"}</summary>
+            <PeopleBar />
+          </details>}
       </div>
-      <div className="row wrap" style={{ gap: 6, marginBottom: 10 }} aria-label="Steps">
-        {steps.map((s, i) => <span key={s.label} className={"chip" + (s.done ? " ok" : "")}>{s.done ? "✓" : i + 1} {s.label}</span>)}
-      </div>
-      <div className="verdict fair row between wrap" role="status" style={{ gap: 10, marginBottom: 14, fontSize: 16 }}>
-        <span><b>Next:</b> {next.text}</span>
-        {next.href ? <Link className="btn" href={next.href}>{next.button}</Link> : next.button && next.act ? <button className="btn" disabled={busy !== null && busy !== "signin"} onClick={next.act}>{next.button}</button> : null}
-      </div>
+      <ol className="zw-steps" aria-label="Zakat progress">
+        {steps.map((s, i) => <li key={s.label} className={s.done ? "done" : ""} aria-current={steps.findIndex(step => !step.done) === i ? "step" : undefined}>
+          <span>{s.done ? "✓" : i + 1}</span>{s.label}
+        </li>)}
+      </ol>
       {v?.hawl?.demo && <div className="testnet-banner"><Glyph name="forward" size={13} /> Demo fast mode: a lunar year (hawl) lasts {v.hawlSecs} seconds here so you can try the whole cycle. A real period runs a lunar year (354 days).</div>}
       {msg && <div className={`verdict ${msg.ok ? "fair" : "hold"}`} style={{ marginBottom: 14 }}>{msg.text} {msg.sig && <a className="x" href={explorer("tx", msg.sig)} target="_blank" rel="noreferrer">View tx ↗</a>}</div>}
       {!demoTrack && <ZakatWallets onChange={setWallets} person={person} />}
 
-      {!publicKey ? (
-        <div className="card pad note">Connect your wallet to start (the calculator works without one).</div>
-      ) : !sess.active ? (
-        <div className="card pad row between wrap"><span>Your zakat records are private: sign in with this wallet to see them (free).</span><button className="btn ghost" disabled={busy !== null} onClick={signIn}>{busy === "signin" ? "Waiting for your wallet…" : "Sign in with this wallet"}</button></div>
-      ) : (
-        <div className="c-grid" style={{ marginTop: 0 }}>
+      {publicKey && sess.active && (
+        <div className="c-grid">
           <div className="grid" style={{ gap: 16 }}>
             <section id="nisab" className="card pad grid" style={{ gap: 10, scrollMarginTop: 90 }}>
               <h2 style={{ fontSize: 19 }}>2. Nisab</h2>
               <div className="row wrap" style={{ gap: 8 }}>
-                {NISAB_METHODS.map((m) => <button key={m.basis} className={"btn sm " + (chosen && basis === m.basis ? "" : "ghost")} onClick={() => setBasis(m.basis)} title={m.source}>{m.label}</button>)}
+                {NISAB_METHODS.map((m) => <button key={m.basis} aria-pressed={chosen && basis === m.basis} className={"btn sm " + (chosen && basis === m.basis ? "" : "ghost")} onClick={() => setBasis(m.basis)} title={m.source}>{m.label}</button>)}
               </div>
               {!chosen && <div className="verdict hold">Choose a nisab method: it is your choice (or your scholar&apos;s); WhiteDon does not make it.</div>}
               <details>
@@ -415,8 +420,8 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
               {!!calc?.review.length && <div className="note">Needs review, not counted: {calc.review.map((r) => r.label + (r.note ? ` (${r.note})` : "")).join("; ")}.</div>}
               <div className="kpis">
                 <div><span className="note">Net wealth</span><b>{usd(balance, 2)}</b></div>
-                <div><span className="note">Nisab ({chosen ? `${methodOf(basis).label}: ${methodOf(basis).source}` : "choose a method"})</span><b>{calc?.nisabReview ? "–" : usd(nisab, 2)}</b></div>
-                <div><span className="note">{fixed ? "This period's estimate (kept from the first payment)" : "2.5% estimate"}</span><b style={{ color: periodDue ? "var(--brand)" : undefined }}>{!fixed && calc?.status === "unknown" ? "–" : (!fixed && calc?.status === "at-least" ? "≥ " : "") + usd(periodDue, 2)}</b>{fixed && Math.abs(fixed - due) >= 0.01 && <span className="note">today&apos;s figure: {usd(due, 2)}</span>}</div>
+                <div><span className="note">Nisab ({chosen ? `${methodOf(basis).label}: ${methodOf(basis).source}` : "choose a method"})</span><b>{!chosen || calc?.nisabReview ? "–" : usd(nisab, 2)}</b></div>
+                <div><span className="note">{fixed ? "This period's estimate (kept from the first payment)" : "2.5% estimate"}</span><b style={{ color: periodDue ? "var(--brand)" : undefined }}>{!fixed && (!chosen || calc?.status === "unknown") ? "–" : (!fixed && calc?.status === "at-least" ? "≥ " : "") + usd(periodDue, 2)}</b>{fixed && Math.abs(fixed - due) >= 0.01 && <span className="note">today&apos;s figure: {usd(due, 2)}</span>}</div>
               </div>
               {v?.hawl && (
                 <div className="kpis">

@@ -2,6 +2,7 @@
 // Zakat hub: where zakat can go (the campaigns the program accepts it for), the eight asnaf,
 // and the way into the calculator and the zakat wallet. /faith (other traditions) still works
 // but is no longer linked from the menu.
+import { IconCalc, IconMoonStar } from "@/components/Icons";
 import Link from "next/link";
 import { CAMPAIGNS, CATEGORIES, SHOWCASE_IDS } from "@/lib/catalog";
 import { useChain } from "@/lib/useChain";
@@ -15,30 +16,31 @@ export default function Zakat() {
   const served = new Set<AsnafKey>(zakat.flatMap((m) => asnafOf(m)));
   const sadaqahCats = [...new Set(CAMPAIGNS.filter((m) => !zakatEligible(m.category)).map((m) => m.category))];
   return (
-    <>
-      <div className="section-title page-hero">
+    <div className="z-hub">
+      <section className="z-banner">
         <div>
-          <h1 style={{ fontSize: 30 }}>Zakat, with receipts</h1>
-          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
-            Your zakat is recorded on Solana with its own label, and the WhiteDon program lets it reach only causes that serve a class of zakat recipients. You can see who it reached and the proof.
-          </p>
+          <h1>Give your zakat<br />with confidence</h1>
+          <p>Calculate your zakat, choose an eligible cause and follow your gift through WhiteDon’s public ledger.</p>
+          <div className="giving-ctas">
+            <Link className="giving-primary" href="/zakat/calculator"><IconCalc /> Calculate zakat</Link>
+            <Link className="giving-calculator" href="/zakat/wallet"><IconMoonStar /> Give zakat</Link>
+          </div>
         </div>
-        <div className="row wrap" style={{ gap: 8 }}>
-          <Link className="btn white" href="/zakat/calculator">Calculate my zakat</Link>
-          <Link className="btn white" href="/zakat/calculator#wallets">+ Add my wallets</Link>
-          <Link className="btn" href="/zakat/wallet">Zakat wallet →</Link>
+        <img src="/giving/zakat-giving.webp" fetchPriority="high" width="1280" height="853" alt="" />
+      </section>
+      <div className="z-heading">
+        <div>
+          <h2>Where your zakat can go</h2>
+          <p>Sample campaigns with test money</p>
         </div>
+        <a href="#asnaf">Who qualifies for zakat? ↓</a>
+      </div>
+      <p className="note">{ELIGIBILITY_NOTE}</p>
+      <div className="z-campaigns">
+        {zakat.map((m) => <CampaignCard goalOnlyWhenMissing key={m.id} meta={m} c={state?.campaigns.find((c) => c.id === m.id)} />)}
       </div>
 
-      <div className="fund-head" style={{ marginTop: 0 }}>
-        <h3>Where your zakat can go</h3>
-        <p className="note">Each campaign names its asnaf. A gift tagged as zakat to any other campaign is refused by the program. {ELIGIBILITY_NOTE}</p>
-      </div>
-      <div className="cards">
-        {zakat.map((m) => <CampaignCard key={m.id} meta={m} c={state?.campaigns.find((c) => c.id === m.id)} />)}
-      </div>
-
-      <section className="card pad" id="asnaf" style={{ marginTop: 24, display: "grid", gap: 12 }}>
+      <section className="z-list" id="asnaf" style={{ marginTop: 24, display: "grid", gap: 12 }}>
         <h2 style={{ fontSize: 20 }}>The eight asnaf</h2>
         <p className="note" style={{ margin: 0 }}>The Qur&apos;an (9:60) names eight classes of people who may receive zakat. WhiteDon&apos;s campaigns serve the marked ones today.</p>
         <div className="asnaf-grid">
@@ -52,13 +54,17 @@ export default function Zakat() {
         </div>
       </section>
 
-      <section className="card pad" style={{ marginTop: 16, display: "grid", gap: 8 }}>
-        <h2 style={{ fontSize: 18 }}>Sadaqah only</h2>
+      <details className="z-list" style={{ marginTop: 16, display: "grid", gap: 8 }}>
+        <summary style={{ cursor: "pointer", fontWeight: 700, marginBottom: 14 }}>Which causes are sadaqah only?</summary>
         <ul className="note" style={{ margin: 0, paddingLeft: 18 }}>
           {sadaqahCats.map((c) => <li key={c}><b>{CATEGORIES[c].label}:</b> {SADAQAH_WHY[c] ?? "not a zakat class"}.</li>)}
         </ul>
-        <p className="note" style={{ margin: 0 }}>{ELIGIBILITY_NOTE} Please follow the guidance of your own scholar.</p>
-      </section>
-    </>
+
+      </details>
+      <div className="z-links">
+        <Link href="/zakat/calculator#wallets">Add my wallets</Link>
+        <Link href="/zakat/statement">Zakat statement</Link>
+      </div>
+    </div>
   );
 }

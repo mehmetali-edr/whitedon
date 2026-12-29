@@ -138,7 +138,7 @@ export default function ZakatWallets({ onChange, step = 1, person = ME }: { onCh
       <div className="row between wrap" style={{ gap: 12, alignItems: "flex-end" }}>
         <div>
           <h2 style={{ fontSize: 21 }}>{step}. Add your wallets</h2>
-          <div className="note" style={{ maxWidth: 560 }}>Your money may sit in several wallets. Paste a Solana address (Phantom, Solflare…) or an EVM one (MetaMask, Trust…: Ethereum, BNB Chain, Base, Polygon, Arbitrum). Read-only: nothing is signed, and the list stays in this browser.</div>
+          <div className="note" style={{ maxWidth: 560 }}>Paste a Solana or EVM address to include its balances. This is read-only. No signature is needed, and the list stays in your browser.</div>
         </div>
         <div className="wallets-total">
           <span className="note">Real money in your wallets</span>

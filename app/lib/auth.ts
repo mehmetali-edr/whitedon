@@ -19,7 +19,16 @@ const NONCE_MINUTES = 10;
 let secret: Buffer | null = null;
 /** SESSION_SECRET when set; otherwise derived from the (already secret) org key, so no new env var is needed. */
 function key() {
-  if (!secret) secret = process.env.SESSION_SECRET ? Buffer.from(process.env.SESSION_SECRET) : createHash("sha256").update("whitedon-session:").update(loadKey("org").secretKey).digest();
+  if (secret) return secret;
+  if (process.env.SESSION_SECRET) {
+    secret = Buffer.from(process.env.SESSION_SECRET);
+  } else {
+    try {
+      secret = createHash("sha256").update("whitedon-session:").update(loadKey("org").secretKey).digest();
+    } catch {
+      throw new Error("Wallet sign-in is unavailable. The server administrator must configure SESSION_SECRET.");
+    }
+  }
   return secret;
 }
 const mac = (s: string) => createHmac("sha256", key()).update(s).digest("base64url");

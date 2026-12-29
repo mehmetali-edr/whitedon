@@ -82,7 +82,7 @@ export default function PeopleBar() {
           <button className="linkish note" onClick={() => { if (!confirm(`Remove ${personName(p, active)} and their saved lists from this browser?`)) return; for (const k of Object.keys(localStorage)) if (k.startsWith("whitedon-") && k.endsWith(":" + active)) localStorage.removeItem(k); save(removePerson(p, active)); }}>Remove {personName(p, active)}</button>
         </div>
       ) : (
-        <div className="note">Paying zakat for a parent or grandparent too? Add them: each person gets a separate calculation, and their names stay in this browser.</div>
+        <div className="note">Each person has a separate calculation. Names stay on this device.</div>
       )}
     </section>
   );

@@ -176,31 +176,36 @@ export function saveRegistry(all: CampaignMeta[]) {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/** Donation receipts from before v2 are one byte shorter (no `kind`); pad them. */
-async function allDonations(p: any) {
-  const disc = p.coder.accounts.memcmp("donation");
-  const raw = await conn.getProgramAccounts(p.programId, { filters: [{ memcmp: { offset: 0, bytes: disc.bytes } }] });
-  return raw.flatMap(({ pubkey, account }) => {
-    try {
-      return [{ publicKey: pubkey, account: p.coder.accounts.decode("donation", Buffer.concat([account.data, Buffer.alloc(1)])) }];
-    } catch {
-      return [];
-    }
-  });
-}
-
 const n0 = (x: { toNumber(): number }) => x.toNumber();
 async function fetchState(): Promise<ChainState> {
   const p = reader();
-  const [cs, ds, is, bs, es, fs, rs, ps, ru, ind, sup, wit, del, cfg] = await Promise.all([
-    p.account.campaign.all(), allDonations(p), p.account.invoice.all(), p.account.badge.all(),
-    p.account.campaignExt.all(), p.account.fastPayment.all(), p.account.refund.all(), p.account.proposal.all(),
-    p.account.rules.all(), p.account.independent.all(), p.account.supplier.all(), p.account.witness.all(), p.account.delivery.all(),
-    p.account.config.fetchNullable(configPda()).catch(() => null),
-  ]);
-  // v8 (zakat tags and recipient receipts): absent on programs before v8
-  const v8 = (name: string) => (p.account[name] ? p.account[name].all().catch(() => []) : Promise.resolve([]));
-  const [tags, recs, ledgers0, apps] = await Promise.all([v8("asnafTag"), v8("receipt"), p.account.zakatLedger ? p.account.zakatLedger.all().catch(() => null) : Promise.resolve([]), v8("approval")]);
+  // All account types belong to this program. Partition one confirmed snapshot
+  // locally instead of bursting through the RPC's getProgramAccounts quota.
+  const raw = await conn.getProgramAccounts(p.programId);
+  const all = (name: string) => {
+    const prefix: Buffer = p.coder.accounts.accountDiscriminator(name);
+    return raw.flatMap(({ pubkey, account }) => {
+      if (!account.data.subarray(0, prefix.length).equals(prefix)) return [];
+      // Donation receipts from before v2 are one byte shorter (no kind).
+      const data = name === "donation" ? Buffer.concat([account.data, Buffer.alloc(1)]) : account.data;
+      try {
+        return [{ publicKey: pubkey, account: p.coder.accounts.decode(name, data) }];
+      } catch (e) {
+        if (name === "donation") return [];
+        throw e;
+      }
+    });
+  };
+  const [cs, ds, is, bs, es, fs, rs, ps, ru, ind, sup, wit, del] = [
+    "campaign", "donation", "invoice", "badge", "campaignExt", "fastPayment",
+    "refund", "proposal", "rules", "independent", "supplier", "witness", "delivery",
+  ].map(all);
+  const config = configPda();
+  const cfg = all("config").find((row) => row.publicKey.equals(config))?.account ?? null;
+  const optional = (name: string) => p.account[name] ? all(name) : [];
+  const tags = optional("asnafTag"), recs = optional("receipt"), apps = optional("approval");
+  let ledgers0;
+  try { ledgers0 = optional("zakatLedger"); } catch { ledgers0 = null; }
   // a failed ledger read is "unknown", never "nothing spent from zakat" (lib/fundAccounting)
   const ledgersRead = ledgers0 !== null;
   const ledgers = ledgers0 ?? [];

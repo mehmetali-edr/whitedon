@@ -60,6 +60,7 @@ export function getProgram(provider: AnchorProvider): any {
 export const rpcFailover = failoverFetch({
   primary: RPC,
   fallback: cfg.rpc,
+  publicPrimary: RPC === cfg.rpc,
   log: (m) => console.warn("[rpc]", m),
 });
 

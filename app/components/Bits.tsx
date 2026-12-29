@@ -34,7 +34,7 @@ export function FundTag({ meta, inline }: { meta: CampaignMeta; inline?: boolean
   );
 }
 
-export function CampaignCard({ meta, c }: { meta: CampaignMeta; c?: CampaignView }) {
+export function CampaignCard({ meta, c, goalOnlyWhenMissing }: { meta: CampaignMeta; c?: CampaignView; goalOnlyWhenMissing?: boolean }) {
   const view = c ?? { raised: 0, goal: meta.goalUsd, spent: 0 };
   return (
     <Link href={`/campaign/${meta.slug}`} className="card ccard">
@@ -51,7 +51,7 @@ export function CampaignCard({ meta, c }: { meta: CampaignMeta; c?: CampaignView
         <div className="note">{meta.location} · {meta.org}</div>
         <FundTag meta={meta} />
         <div style={{ marginTop: "auto" }}>
-          <Progress c={view} />
+          {!c && goalOnlyWhenMissing ? <span className="note">Goal <b>{usd(meta.goalUsd)}</b></span> : <Progress c={view} />}
         </div>
       </div>
     </Link>
