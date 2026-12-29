@@ -9,8 +9,10 @@ import type { ProviderOrder } from "./model";
 
 export const TAP_OUTLET = "tap-test";
 export const TAP_TEST_CARDS = [
-  { brand: "Visa", number: "4508 7500 1574 1019", expiry: "01/39", cvv: "100", note: "approved (3-D Secure test step)" },
-  { brand: "Mastercard", number: "5123 4500 0000 0008", expiry: "01/39", cvv: "100", note: "approved (3-D Secure test step)" },
+  // Tap lists both as approved with 01/39 and CVV 100. Tried 2026-12-29: the Visa passed 3-D Secure, then
+  // Tap's shared test account declined it with code 515 ("Declined, Tap"). The Mastercard is not tried yet.
+  { brand: "Mastercard", number: "5123 4500 0000 0008", expiry: "01/39", cvv: "100", note: "should be approved (3-D Secure test step); not yet tried here" },
+  { brand: "Visa", number: "4508 7500 1574 1019", expiry: "01/39", cvv: "100", note: "should be approved, but Tap's shared test account declined it in our try (Tap code 515)" },
   { brand: "Visa", number: "4012 0000 3333 0026", expiry: "05/22", cvv: "100", note: "declined" },
 ] as const;
 
@@ -25,6 +27,24 @@ export function tapKeyProblem(key: string | undefined): string | null {
 /** Fils → Tap's amount (major units, 2 decimals for AED). */
 export const filsToTap = (fils: number) => Math.round(fils) / 100;
 export const tapToFils = (amount: unknown) => (typeof amount === "number" && Number.isFinite(amount) ? Math.round(amount * 100) : NaN);
+
+/**
+ * Tap's response code in plain words. Labels follow Tap's charge response code table; Tap gives no
+ * further detail for them (515 is only "Declined, Tap": a decline by Tap itself, not by the bank).
+ */
+const TAP_REASONS: Record<string, string> = {
+  "301": "left on the payment page", "302": "cancelled on the payment page", "304": "the payment page expired",
+  "401": "the payment failed", "501": "declined", "502": "the security code (CVV) was wrong", "503": "3-D Secure was not passed",
+  "504": "the card is not set up for 3-D Secure", "505": "insufficient funds", "506": "this kind of payment is not supported",
+  "507": "declined by the card's bank", "508": "the card's bank did not answer", "509": "declined by the card's bank", "510": "the card's bank asked for a referral",
+  "511": "the card's bank had an error", "512": "the card was not authenticated", "513": "the acquiring bank had an error", "514": "declined by the card's bank risk check",
+  "515": "declined by Tap itself, not by the card's bank", "516": "authentication failed", "701": "the payment was restricted", "801": "timed out", "901": "unknown result",
+};
+export function tapReason(code: unknown): string | undefined {
+  const c = typeof code === "string" ? code : typeof code === "number" ? String(code) : "";
+  if (!c || c === "000" || c === "100") return undefined;
+  return TAP_REASONS[c] ? `${TAP_REASONS[c]} (Tap code ${c})` : `Tap code ${c}`;
+}
 
 /** Tap's charge status in the provider words the payment model already understands. */
 export function tapState(status: unknown): string {
@@ -42,6 +62,7 @@ export type TapCharge = {
   id?: unknown; status?: unknown; live_mode?: unknown; amount?: unknown; currency?: unknown;
   reference?: { order?: unknown; transaction?: unknown; gateway?: unknown; payment?: unknown };
   transaction?: { url?: unknown; created?: unknown };
+  response?: { code?: unknown; message?: unknown };
 };
 
 /**
@@ -58,6 +79,7 @@ export function tapOrder(c: TapCharge): ProviderOrder {
     state: tapState(c.status),
     refundedFils: 0,
     merchantOrder: typeof c.reference?.order === "string" ? c.reference.order : "",
+    ...(tapReason(c.response?.code) ? { reason: tapReason(c.response?.code) } : {}),
   };
 }
 

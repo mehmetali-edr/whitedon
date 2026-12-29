@@ -41,6 +41,8 @@ export type ProviderOrder = {
   chargeback?: boolean;
   /** Our own order reference as the provider echoes it back (Tap), when the provider keeps one. */
   merchantOrder?: string;
+  /** The provider's own reason for a failure, in plain words, when it gives one. */
+  reason?: string;
 };
 
 export type PayEvent = { at: number; source: "create" | "return" | "webhook" | "poll" | "demo"; state: PayState; note: string };
@@ -57,6 +59,8 @@ export type PaymentRecord = {
   state: PayState;
   refundedFils: number;
   review?: string;
+  /** The provider's reason for the last failure or cancellation, in plain words. */
+  reason?: string;
   /** Set once, the first time the provider shows the money taken. */
   receiptNo?: string;
   /** Hash of the creating browser's owner token (lib/payments/owner.ts). */
@@ -140,8 +144,9 @@ export function applyOrder(r: PaymentRecord, o: ProviderOrder, source: PayEvent[
     refundedFils: Math.max(r.refundedFils, o.refundedFils),
     receiptNo: r.receiptNo ?? (taken ? receiptNo() : undefined),
     paidAt: r.paidAt ?? (taken ? now : undefined),
+    ...(o.reason && !taken ? { reason: o.reason } : {}),
     updatedAt: now,
-    events: [...r.events, { at: now, source, state: next, note: `provider state ${o.state}${o.refundedFils ? `, ${filsText(o.refundedFils)} refunded` : ""}` }],
+    events: [...r.events, { at: now, source, state: next, note: `provider state ${o.state}${o.reason ? ` (${o.reason})` : ""}${o.refundedFils ? `, ${filsText(o.refundedFils)} refunded` : ""}` }],
   };
 }
 

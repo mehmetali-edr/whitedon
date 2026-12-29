@@ -7,7 +7,7 @@ import { SharePanel } from "@/components/ShareTrack";
 import { filsText, methodName, type Method, type PayEvent, type PayState, type Step, type Terms } from "@/lib/payments/model";
 
 type View = {
-  id: string; provider: "ngenius" | "simulated" | "tap"; method: Method; resumeUrl: string | null; state: PayState; review?: string; receiptNo?: string; paidAt?: number; terms: Terms;
+  id: string; provider: "ngenius" | "simulated" | "tap"; method: Method; resumeUrl: string | null; state: PayState; review?: string; reason?: string; receiptNo?: string; paidAt?: number; terms: Terms;
   amounts: { gross: number; refunded: number; kept: number; fee: number; net: number };
   steps: { key: string; title: string; done: Step | null; waiting: string }[];
   events: PayEvent[]; createdAt: number; testControls: boolean; refundControls?: boolean; checkError?: string;
@@ -58,7 +58,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   if (!v) return <div className="card pad note" style={{ maxWidth: 560, margin: "40px auto" }}>Checking the payment with the provider…</div>;
   const a = v.amounts;
   const paidOk = v.state === "succeeded" || v.state === "refunded_partial";
-  const nx = nextFor({ state: v.state, method: v.method, kept: a.kept, testControls: v.testControls, resumable: !!v.resumeUrl, settled: !!v.steps[1].done, allocated: !!v.steps[2].done, delivered: !!v.steps[3].done });
+  const nx = nextFor({ state: v.state, method: v.method, kept: a.kept, reason: v.reason, testControls: v.testControls, resumable: !!v.resumeUrl, settled: !!v.steps[1].done, allocated: !!v.steps[2].done, delivered: !!v.steps[3].done });
   const act = nx.action;
   // a payment that ended without money reaching the charity: no step is still waiting
   const closed = ["failed", "cancelled", "refunded", "chargeback", "needs_review"].includes(v.state);

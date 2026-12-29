@@ -28,5 +28,5 @@ function view(r: NonNullable<Awaited<ReturnType<typeof readPayment>>>, owner: st
   const mine = isOwner(r, owner);
   // a waiting simulated payment can be picked up again where it was: the same order, never a second one
   const resumeUrl = mine && r.provider === "simulated" && r.state === "pending" && r.providerOrder ? `/pay-card/simulated/${r.providerOrder}` : null;
-  return { id: r.id, provider: r.provider, method: methodOf(r.terms), resumeUrl, state: r.state, review: r.review, receiptNo: r.receiptNo, paidAt: r.paidAt, terms: r.terms, amounts: amounts(r), steps: steps(r), events: r.events, createdAt: r.createdAt, testControls: testControls() && (r.provider === "simulated" || r.provider === "tap") && mine, refundControls: r.provider === "simulated", mine };
+  return { id: r.id, provider: r.provider, method: methodOf(r.terms), resumeUrl, state: r.state, review: r.review, reason: r.reason, receiptNo: r.receiptNo, paidAt: r.paidAt, terms: r.terms, amounts: amounts(r), steps: steps(r), events: r.events, createdAt: r.createdAt, testControls: testControls() && (r.provider === "simulated" || r.provider === "tap") && mine, refundControls: r.provider === "simulated", mine };
 }

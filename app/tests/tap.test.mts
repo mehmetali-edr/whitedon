@@ -68,3 +68,13 @@ test("webhook hashstring: HMAC-SHA256 with the secret key over Tap's documented 
   assert.equal(tapHashOk({ ...c, status: "DECLINED" }, good, key), false, "a changed body no longer matches");
   assert.equal(tapHashOk(c, null, key), false);
 });
+
+test("Tap's own reason reaches the record (from a real test charge: Visa 1019, 01/39, 3-D Secure authenticated, DECLINED 515)", () => {
+  const real = charge({ status: "DECLINED", response: { code: "515", message: "Declined, Tap" } });
+  const r = applyOrder(rec(), tapOrder(real), "webhook", 10, no);
+  assert.equal(r.state, "failed");
+  assert.equal(r.reason, "declined by Tap itself, not by the card's bank (Tap code 515)");
+  assert.match(r.events.at(-1)!.note, /Tap code 515/);
+  assert.equal(tapOrder(charge({ response: { code: "000", message: "Captured" } })).reason, undefined);
+  assert.equal(tapOrder(charge({ status: "DECLINED", response: { code: "599" } })).reason, "Tap code 599");
+});

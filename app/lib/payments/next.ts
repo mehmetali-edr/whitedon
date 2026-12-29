@@ -7,7 +7,7 @@ export type Next = { tone: "fair" | "hold" | "warn"; text: string; action: NextA
 const RETRY: NextAction = { kind: "retry", label: "Start a new test payment" };
 
 export function nextFor(p: {
-  state: PayState; method: Method; kept: number; testControls: boolean; resumable: boolean;
+  state: PayState; method: Method; kept: number; reason?: string; testControls: boolean; resumable: boolean;
   settled: boolean; allocated: boolean; delivered: boolean;
 }): Next {
   const aani = p.method === "aani";
@@ -18,9 +18,9 @@ export function nextFor(p: {
     case "unknown":
       return { tone: "warn", text: "The provider has not given a clear answer yet. This page keeps checking; nothing is charged twice.", action: { kind: "recheck", label: "Check again" } };
     case "failed":
-      return { tone: "hold", text: `${aani ? "Declined in the bank app" : "The card was declined"}. Nothing was taken.`, action: RETRY };
+      return { tone: "hold", text: `${aani ? "Declined in the bank app" : "The card was declined"}${p.reason ? `: ${p.reason}` : ""}. Nothing was taken.`, action: RETRY };
     case "cancelled":
-      return { tone: "hold", text: `${aani ? "No answer came in time, or the request was cancelled" : "The payment was cancelled on the payment page"}. Nothing was taken.`, action: RETRY };
+      return { tone: "hold", text: `${aani ? "No answer came in time, or the request was cancelled" : "The payment was cancelled on the payment page"}${p.reason ? ` (${p.reason})` : ""}. Nothing was taken.`, action: RETRY };
     case "refunded":
       return { tone: "hold", text: "Refunded in full. Nothing from this payment reaches the charity.", action: RETRY };
     case "chargeback":
