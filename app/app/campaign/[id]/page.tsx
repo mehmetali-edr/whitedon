@@ -54,8 +54,8 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
     <>
       <section className="c-head">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={meta.photo} alt="" />
-        <div className="grid" style={{ gap: 12 }}>
+        <img src={meta.photo} alt="" width={619} height={410} fetchPriority="high" />
+        <div className="c-text">
           <div className="row wrap">
             {isPublicId(meta.id) && <span className="chip">Sample campaign</span>}
             {isCharityId(meta.id) && state?.registry?.independents.find((i) => i.wallet === c?.rules?.independent)?.sandbox && <span className="chip warn">Test campaign</span>}
@@ -66,7 +66,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
           <h1>{meta.title}</h1>
           <div className="c-meta">{CATEGORIES[meta.category].label} · {meta.location} · organised by {meta.org}</div>
           <div><FundTag meta={meta} inline /></div>
-          <OrgBadge name={meta.org} light />
+          <OrgBadge name={meta.org} />
         </div>
       </section>
 

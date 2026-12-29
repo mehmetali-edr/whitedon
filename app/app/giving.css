@@ -359,3 +359,23 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 
 /* A delivery whose photo fingerprint is shared with another delivery in the same sample */
 .photo-repeat { margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--giving-strong); overflow-wrap: anywhere; }
+
+/* Campaign cover: text panel on the left, the photo whole on the right at no more than its own
+   619 px width (the sample photos are 619x410). No zoom, no dark overlay, no text on the photo. */
+.c-head { display: grid; grid-template-columns: minmax(0, 1fr) min(619px, 46%); align-items: center; background: var(--giving-soft); color: var(--giving-ink); border: 1px solid var(--giving-rule); border-radius: 24px; overflow: hidden; }
+.c-head .c-text { grid-area: 1 / 1; display: grid; gap: 12px; align-content: center; padding: clamp(22px, 3vw, 48px); min-width: 0; }
+.c-head img { grid-area: 1 / 2; display: block; justify-self: end; width: 100%; max-width: 619px; height: auto; max-height: 520px; object-fit: cover; object-position: center 25%; }
+.c-head h1 { margin: 0; font-size: clamp(28px, 2.9vw, 46px); line-height: 1.08; overflow-wrap: anywhere; }
+.c-head .c-meta { color: var(--giving-quiet); font-size: 14px; }
+.c-head .chip:not(.urgent, .warn, .ok, .bad), .c-head .fund-tag.sadaqah { background: var(--surface); }
+@media (max-width: 899px) {
+  .c-head { grid-template-columns: minmax(0, 1fr); }
+  .c-head img { grid-area: 1 / 1; justify-self: center; }
+  .c-head .c-text { grid-area: 2 / 1; padding: 20px 18px 22px; }
+}
+
+/* Card photos never wider than the 619 px sample photos: the /start preview card stays at that width. */
+.start-preview.ccard { max-width: 619px; }
+/* The home hero photo is 2172 px wide: on wider screens it stays at that width on the right, under the fade. */
+@media (min-width: 2173px) { .giving-hero img { width: 2172px; left: auto; } }
+@media (min-width: 660px) and (max-width: 899px) { .c-head img { margin-top: 18px; border-radius: 16px; } }

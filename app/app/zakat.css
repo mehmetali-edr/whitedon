@@ -25,9 +25,9 @@
 .z-heading a:hover,.z-links a:hover,.z-calc .z-banner a:hover { text-decoration: underline; }
 .z-heading p { margin: 6px 0 0; color: var(--muted); }
 .z-hub h2 { font-size: clamp(24px,2.3vw,34px) !important; letter-spacing: -.035em; }
-.z-campaigns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 26px; }
+.z-campaigns { display: grid; grid-template-columns: repeat(2,minmax(0,619px)); justify-content: center; gap: 26px; }
 .z-hub .ccard { background: none; border: 0; box-shadow: none; border-radius: 0; }
-.z-hub .ccard .ph { aspect-ratio: 2 / 1; border-radius: 18px; overflow: hidden; }
+.z-hub .ccard .ph { border-radius: 18px; overflow: hidden; }
 .z-hub .ccard .ph .chip:not(.urgent) { color: var(--z-chip); }
 .z-hub .ccard .body { padding: 16px 0 4px; gap: 6px; }
 .z-hub .ccard h3 { font-size: 21px; }
@@ -78,7 +78,8 @@
 @media(max-width: 720px) {
   .giving-site:has(.z-hub,.z-calc) .section-tabs { gap: 4px; padding-block: 10px; }
   .giving-site:has(.z-hub,.z-calc) .section-tabs a { font-size: 13px; padding: 8px; }
-  .z-banner,.z-calc .z-banner,.z-campaigns { grid-template-columns: minmax(0,1fr); }
+  .z-banner,.z-calc .z-banner { grid-template-columns: minmax(0,1fr); }
+  .z-campaigns { grid-template-columns: minmax(0,619px); justify-content: center; }
   .z-banner > div,.z-calc .z-banner > div { padding: 24px 18px 0; }
   .z-banner h1 { font-size: clamp(29px,8.8vw,40px); }
   .z-banner p,.z-calc .z-banner p { font-size: 16px; margin: 12px 0 18px; }

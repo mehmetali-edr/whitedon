@@ -67,9 +67,6 @@
 .t tbody tr { transition: background 0.2s; }
 .t tbody tr:hover { background: color-mix(in srgb, var(--brand) 6%, transparent); }
 .t th { text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
-.c-head { min-height: 380px; box-shadow: 0 30px 60px rgba(26, 45, 38, 0.22); }
-.c-head img { animation: kenburns 26s ease-in-out infinite alternate; }
-.c-head h1 { font-size: clamp(30px, 3.4vw, 48px); letter-spacing: -0.035em; }
 .c-grid { grid-template-columns: minmax(0, 1fr) clamp(340px, 26vw, 420px); }
 .verdict { border: 1px solid transparent; }
 .verdict.hold { border-color: color-mix(in srgb, var(--bad) 30%, transparent); }

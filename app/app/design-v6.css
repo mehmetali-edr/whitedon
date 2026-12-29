@@ -77,7 +77,6 @@
 .page-hero .muted, .page-hero p { color: #bfe9d4 !important; }
 .page-hero .btn:not(.ghost) { background: linear-gradient(135deg, #8ae8bc, #60daa6); color: #171d1c; }
 [data-theme="dark"] .page-hero { background: radial-gradient(70% 120% at 85% 0%, rgba(40, 175, 114, 0.35), transparent 60%), linear-gradient(120deg, #101c19 0%, #101c19 50%, #1d0d16 100%); }
-.c-head::after { background: linear-gradient(0deg, rgba(16, 28, 25, 0.92), rgba(16, 28, 25, 0.25) 70%); }
 
 /* cards and accents */
 .eyebrow { color: var(--brand); letter-spacing: 0.16em; }

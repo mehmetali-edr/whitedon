@@ -202,7 +202,7 @@ export default function Start() {
               ))}
             </div>
           </div>
-          <aside className="card ccard" style={{ position: "sticky", top: 90 }}>
+          <aside className="card ccard start-preview" style={{ position: "sticky", top: 90 }}>
             <div className="ph">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={CAMPAIGNS.find((m) => m.category === draft.category)?.photo ?? CATEGORY_PHOTO[draft.category]} alt="" />

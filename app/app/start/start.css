@@ -1,7 +1,7 @@
 /* Hallmark · redesign · WhiteDon · campaign builder */
 .start-page { padding-top: clamp(28px, 4vw, 64px); }
-.start-intro { display: grid; grid-template-columns: minmax(0,1fr) 46%; gap: 6%; align-items: center; }
-.start-photo { width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 24px; }
+.start-intro { display: grid; grid-template-columns: minmax(0,1fr) min(46%,619px); gap: 6%; align-items: center; }
+.start-photo { justify-self: end; width: 100%; max-width: 619px; height: auto; aspect-ratio: 619 / 410; object-fit: cover; border-radius: 24px; }
 .start-copy h1 { font: 800 clamp(38px, 4vw, 60px)/1.12 var(--giving-font); letter-spacing: -.047em; }
 .start-copy > p { margin: 16px 0 28px; font-size: clamp(17px, 1.4vw, 20px); line-height: 1.5; }
 .start-copy label { display: block; font-size: 17px; font-weight: 700; margin-bottom: 10px; }
@@ -39,7 +39,7 @@
 .start-line { display: grid; grid-template-columns: minmax(0,2fr) minmax(74px,1fr) minmax(76px,1fr); gap: 8px; margin-top: 10px; }
 @media(max-width: 940px) {
   .start-intro { grid-template-columns: minmax(0,1fr) 42%; gap: 4%; }
-  .start-photo { height: auto; aspect-ratio: 1; }
+  .start-photo { height: auto; }
 }
 @media(max-width: 760px) {
   .start-intro,.start-steps { grid-template-columns: minmax(0,1fr); gap: 26px; }
@@ -48,7 +48,7 @@
   .start-examples span { width: 100%; }
   .start-examples button { font-size: 13px; padding-inline: 10px; }
   .start-submit { justify-content: center; width: 100%; min-height: 50px; }
-  .start-photo { aspect-ratio: 1.65; border-radius: 16px; }
+  .start-photo { justify-self: center; border-radius: 16px; }
   .start-steps { margin-top: 24px; padding: 26px 0; }
   .start-steps h2 { margin: 0 0 6px; }
   .start-steps > div { padding-left: 40px; position: relative; }
