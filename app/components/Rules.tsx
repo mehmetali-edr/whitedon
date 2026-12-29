@@ -11,6 +11,7 @@ import { cleanName, explorer, short, type CampaignView, type InvoiceView, type R
 import { RegChip } from "./Registry";
 import { PhotoProof } from "./Fingerprint";
 import { Glyph } from "./Glyph";
+import { repeatNote } from "@/lib/photoRepeat";
 
 export function RulesBadge({ c, light }: { c: CampaignView; light?: boolean }) {
   if (!c.rules)
@@ -96,7 +97,7 @@ export function PayeeLabel({ payee, reg }: { payee: string; reg?: Registry }) {
 }
 
 /** Delivery confirmations of a paid invoice by registered witnesses. */
-export function Deliveries({ inv, reg }: { inv: InvoiceView; reg?: Registry }) {
+export function Deliveries({ inv, reg, photos }: { inv: InvoiceView; reg?: Registry; photos?: Map<string, number> }) {
   if (!inv.deliveries?.length) return null;
   return (
     <div className="note" style={{ marginTop: 4 }}>
@@ -107,6 +108,7 @@ export function Deliveries({ inv, reg }: { inv: InvoiceView; reg?: Registry }) {
             <span className="chip ok"><Glyph name="box" size={13} /> {w?.sandbox ? "Confirmed by a test witness" : "Independently confirmed"}</span> {d.count} {d.condition === "ok" ? "received in good condition" : d.condition} by{" "}
             {w ? `${cleanName(w.title)}, ${w.institution}` : short(d.witness)} · photo sha256 <span className="mono">{d.photo.slice(0, 12)}…</span> ·{" "}
             <a className="x" href={explorer("address", d.pda)} target="_blank" rel="noreferrer">on chain ↗</a>
+            {repeatNote(photos, d.photo) && <span className="chip warn" style={{ marginLeft: 6 }}>{repeatNote(photos, d.photo)}</span>}
             <PhotoProof sha256={d.photo} />
           </div>
         );

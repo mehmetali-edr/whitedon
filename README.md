@@ -70,7 +70,7 @@ Details and all 25 instructions: [docs/PROGRAM.md](docs/PROGRAM.md).
 The first version was built for the Dev3pack Global Hackathon in November 2026. Since then:
 
 - Registries, a required independent signer and delivery witnesses.
-- Refunds, deadlines and signer replacement.
+- Refunds, deadlines and signer replacement. General gifts are refundable. Unused zakat stays held; releasing it is not built yet.
 - Signers use their own wallets. In the first version the server held their keys.
 - A verified organization opens its own campaign and posts its own invoices.
 - Program v7: holds are permanent, and test entries stay out of real campaigns.

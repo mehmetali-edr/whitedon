@@ -204,7 +204,7 @@ function Signers() {
               <h2 style={{ fontSize: 19 }}>Signer changes and closing</h2>
               <span className="chip">{openProposals.length} open</span>
             </div>
-            <div className="note">Replace a signer who left (or add a multisig such as a Squads vault in their place), or close a campaign so donors can take back what is left. Each change needs {govC ? govC.threshold : 2} signers, on chain.</div>
+            <div className="note">Replace a signer who left (or add a multisig such as a Squads vault in their place), or close a campaign so donors can take back what is left of their general gifts (unused zakat stays held; releasing it is not built yet). Each change needs {govC ? govC.threshold : 2} signers, on chain.</div>
             {openProposals.map((p) => {
               const c = state!.campaigns.find((x) => x.id === p.campaign)!;
               const mine = p.approvals.includes(seats.get(p.campaign)!);

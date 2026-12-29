@@ -29,6 +29,7 @@ import ZakatWallets, { NO_WALLETS, type WalletSum } from "@/components/ZakatWall
 import { ASSETS_KEY, NISAB_METHODS, calcZakat, cents, methodOf, readSaved, remainingOf, usdOf, type Basis, type Saved } from "@/lib/zakatCalc";
 import PeopleBar, { usePeople } from "@/components/People";
 import { ME, WAKALAH_NOTE, personHash, personKey, personName } from "@/lib/people";
+import { ZAKAT_REFUND_NOTE } from "@/lib/zakatLabel";
 import { periodReminder } from "@/lib/backup";
 import type { Review } from "@/lib/zakatReport";
 import QuietToggle from "@/components/QuietToggle";
@@ -564,7 +565,8 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
               </details>
               <label className={"niyyah " + (niyyah ? "on" : "")}>
                 <span className="row" style={{ gap: 8 }}><input type="checkbox" checked={niyyah} onChange={(e) => setNiyyah(e.target.checked)} /> <b>{forOther ? `Niyyah: I intend this payment as ${name}'s zakat` : "Niyyah: I intend this payment as my zakat"}</b></span>
-                <span className="note">Zakat needs the intention. WhiteDon passes it to the campaigns as your agent (wakalah); the receipt records that you confirmed it.</span>
+                <span className="note">Zakat needs the intention. In a real campaign the licensed charity is your agent (wakalah). WhiteDon only records what happens; the receipt records that you confirmed it.</span>
+                <span className="note">{ZAKAT_REFUND_NOTE}</span>
               </label>
               {forOther && (
                 <label className={"niyyah " + (onBehalf ? "on" : "")}>

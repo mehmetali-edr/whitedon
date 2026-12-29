@@ -1,5 +1,5 @@
 "use client";
-// Every transaction a WhiteDon server key signed, newest first, each with its Solana signature.
+// Transactions WhiteDon server keys signed, newest first, each with its Solana signature.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { explorer, short } from "@/lib/chain";
@@ -17,10 +17,16 @@ export default function AuditLogPage() {
         <div>
           <h1 style={{ fontSize: 30 }}>What WhiteDon&apos;s server signed</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 760 }}>
-            The server holds a few devnet keys: the demo charity, the AI Auditor, demo signers and suppliers for the guided demo, and the sandbox test registrar.
-            Every transaction one of them signs is listed here with its signature, so you can check each one on Solana. On campaigns with the{" "}
-            <Link className="x" href="/registry">new rules</Link> none of them can approve a payout or verify a supplier: the independent signer and the verification
-            desk sign in their own wallets.
+            The server holds a few devnet keys: the demo charity, the AI Auditor, the demo signers and suppliers, and the sandbox test registrar.
+            Transactions they sign through the server&apos;s send path are listed here with their signatures, so you can check each one on Solana. A few
+            one-time registrations are sent another way and are not listed, and the list keeps the newest 400.
+          </p>
+          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 760 }}>
+            <b>In demo mode the server plays every role</b>, the independent signer included: those keys are marked &quot;demo&quot; below and
+            act only on test campaigns. In the role sandbox your browser holds the role keys, and the server&apos;s sandbox test registrar verifies
+            them for test campaigns. On real campaigns with the <Link className="x" href="/registry">new rules</Link>, none of the server&apos;s keys can
+            approve a payout or verify a supplier: the independent signer and the verification desk (<span className="mono">3N3b…91tR</span>, not
+            held by the server) sign in their own wallets.
           </p>
         </div>
       </div>

@@ -14,7 +14,7 @@ export default function ShareTrack({ path, title, quiet, receipt, giver }: { pat
   // a quiet gift offers no share prompt; its giver can still make a private link on purpose
   if (quiet && !(giver && receipt)) return null;
   if (!origin) return null;
-  return quiet ? <PrivateLinks receipt={receipt!} title={title} origin={origin} /> : <SharePanel url={`${origin}/track/${path}`} title={title} quiet={!own} sees={`the campaign, this gift and its amount, the invoices it helped pay and who received the goods. ${own ? "Your" : "The giver\u2019s"} wallet shows in short form, as on the public page. Nothing about anyone\u2019s wealth or other gifts.`} />;
+  return quiet ? <PrivateLinks receipt={receipt!} title={title} origin={origin} /> : <SharePanel url={`${origin}/track/${path}`} title={title} quiet={!own} sees={`the campaign, this gift and its amount, the invoices it helped pay and who confirmed the delivery. ${own ? "Your" : "The giver\u2019s"} wallet shows in short form, as on the public page. Nothing about anyone\u2019s wealth or other gifts.`} />;
 }
 
 export function SharePanel({ url, title, quiet, sees, until }: { url: string; title: string; quiet: boolean; sees: string; until?: number }) {

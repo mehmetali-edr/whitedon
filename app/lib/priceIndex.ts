@@ -10,17 +10,8 @@ import type { Order } from "./orderTypes";
 import { unitOf } from "./orderTypes";
 import { indexFor, normItem, normUnit, priceCheck, DISASTERS, type PricePoint } from "./priceRules";
 import { store } from "./store";
-import { isPublicId } from "./publicTotals";
-import { ARCHIVE } from "./catalog";
 
-import { isTestCampaign } from "./ownCampaign";
-
-/** Invoices of the sample campaigns (showcase, archive) and of test campaigns are demo data, kept apart from real purchases. */
-function isDemoCampaign(id: number, state: Partial<Pick<ChainState, "campaigns" | "registry">> | null) {
-  if (isPublicId(id) || ARCHIVE.some((m) => m.id === id)) return true;
-  const c = state?.campaigns?.find((x) => x.id === id);
-  return !!c && isTestCampaign(c, state?.registry);
-}
+import { isDemoCampaign } from "./priceReal";
 
 const SEED = (seed.points as Omit<PricePoint, "source">[]).map((p) => ({ ...p, source: "seed" as const }));
 

@@ -26,8 +26,8 @@ export const TRADITIONS: Tradition[] = [
     rate: 0.025,
     symbol: "☪",
     about: {
-      en: "2.5% of wealth held above the nisab for a lunar year, given to eligible recipients. WhiteDon enforces eligible causes on chain.",
-      tr: "Nisap üzerindeki ve üzerinden bir kameri yıl geçen varlığın %2,5'i, hak sahiplerine verilir. WhiteDon uygun alanları zincirde zorunlu tutar.",
+      en: "2.5% of wealth held above the nisab for a lunar year, given to eligible recipients. WhiteDon records each campaign's zakat category on chain; the sample campaigns are not reviewed.",
+      tr: "Nisap üzerindeki ve üzerinden bir kameri yıl geçen varlığın %2,5'i, hak sahiplerine verilir. WhiteDon her kampanyanın zekât kategorisini zincire kaydeder; örnek kampanyalar incelenmemiştir.",
     },
     suggested: [0, 5],
   },

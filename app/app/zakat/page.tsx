@@ -20,7 +20,7 @@ export default function Zakat() {
       <section className="z-banner">
         <div>
           <h1>Give your zakat<br />with confidence</h1>
-          <p>Calculate your zakat, choose an eligible cause and follow your gift through WhiteDon’s public ledger.</p>
+          <p>Calculate your zakat, choose a cause in the zakat category and follow your gift through WhiteDon’s public ledger.</p>
           <div className="giving-ctas">
             <Link className="giving-primary" href="/zakat/calculator"><IconCalc /> Calculate zakat</Link>
             <Link className="giving-calculator" href="/zakat/wallet"><IconMoonStar /> Give zakat</Link>

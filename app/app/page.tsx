@@ -19,11 +19,12 @@ import CardPayButton from "@/components/CardPayButton";
 
 const SHOW = SHOWCASE_IDS.map((id) => metaById(id)) as CampaignMeta[];
 
-const HERO_RECEIPTS = (<><h1>Trust, <em>with receipts.</em></h1><p>See who your zakat reached, and the proof.</p></>);
+const HERO_RECEIPTS = (<><h1>Trust, <em>with receipts.</em></h1><p>See what your zakat paid for, and the proof.</p></>);
 
 export default function Home() {
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const [pathOpen, setPathOpen] = useState(false);
+  // the delivery proof is the point of the page: open from the start
+  const [pathOpen, setPathOpen] = useState(true);
   const { state, error } = useChain();
   const { publicKey } = useWallet();
   const byId = useMemo(() => new Map(state?.campaigns.map((c) => [c.id, c]) ?? []), [state]);
@@ -106,7 +107,7 @@ export default function Home() {
             )}
           </Link>
         </section>
-        <details className="giving-updates" onToggle={(e) => setPathOpen(e.currentTarget.open)}>
+        <details className="giving-updates" open onToggle={(e) => setPathOpen(e.currentTarget.open)}>
           <summary>Delivery proof</summary>
           {pathOpen && <ReceiptPath state={state} />}
         </details>

@@ -81,7 +81,7 @@ export default function ForCharities() {
         </div>
         <div className="card pad row between wrap" style={{ gap: 8 }}>
           <span><b>Audit add-on (planned)</b> · an independent accountant would review a campaign&apos;s invoices and sign the report on chain. No accountant has joined yet. Pilot price: from $250 per campaign, to be tested.</span>
-          <span className="note">Network fees on Solana are fractions of a cent and are covered by the platform.</span>
+          <span className="note">Donors pay a very small Solana network fee.</span>
         </div>
       </section>
 

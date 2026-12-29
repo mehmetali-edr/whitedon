@@ -262,7 +262,10 @@ async function fetchState(): Promise<ChainState> {
       ...(rulesBy.has(publicKey.toBase58()) ? { rules: rulesBy.get(publicKey.toBase58()) } : {}),
     };
   });
+  // rows of a campaign that was left out (unreadable, lib/accountPartition) are left out with it
+  const known = ({ account: a }: any) => idByPda.has(a.campaign.toBase58());
   const donations: DonationView[] = ds
+    .filter(known)
     .map(({ publicKey, account: a }: any) => ({
       pda: publicKey.toBase58(),
       campaign: idByPda.get(a.campaign.toBase58()) ?? 0,
@@ -276,6 +279,7 @@ async function fetchState(): Promise<ChainState> {
     }))
     .sort((x: DonationView, y: DonationView) => y.time - x.time);
   const invoices: InvoiceView[] = is
+    .filter(known)
     .map(({ publicKey, account: a }: any) => {
       const bits: number[] = [];
       for (let i = 0; i < 8; i++) if (a.approvals & (1 << i)) bits.push(i);
@@ -303,7 +307,7 @@ async function fetchState(): Promise<ChainState> {
       };
     })
     .sort((x: InvoiceView, y: InvoiceView) => y.time - x.time);
-  const proposals: ProposalView[] = ps.map(({ publicKey, account: a }: any) => {
+  const proposals: ProposalView[] = ps.filter(known).map(({ publicKey, account: a }: any) => {
     const bits: number[] = [];
     for (let i = 0; i < 8; i++) if (a.approvals & (1 << i)) bits.push(i);
     return { pda: publicKey.toBase58(), campaign: idByPda.get(a.campaign.toBase58()) ?? 0, nonce: n(a.nonce), kind: a.kind === 1 ? "close" : "rotate", old: a.old.toBase58(), new: a.new.toBase58(), approvals: bits, done: a.done, time: n(a.createdAt) };

@@ -1,4 +1,4 @@
-// Audit log of everything a server-held key signs. Every transaction the server sends goes through
+// Audit log of what server-held keys sign. Transactions the server sends through
 // sendTx, which records here what was signed, by which key, and the Solana signature. The log is
 // public (GET /api/audit-log), so anyone can compare it with the chain.
 import "server-only";

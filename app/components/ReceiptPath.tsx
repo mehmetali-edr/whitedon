@@ -10,6 +10,7 @@ import { ASNAF, ELIGIBILITY_NOTE, asnafLong, asnafOf } from "@/lib/zakat";
 import { deliveryPhoto, invoiceFile, SAMPLE_PHOTO } from "@/lib/samples";
 import { FingerprintCheck } from "./Fingerprint";
 import { Glyph, type GlyphName } from "./Glyph";
+import { photoCounts, repeatNote } from "@/lib/photoRepeat";
 
 type Step = { icon: GlyphName; label: string; main: string; sub: string; href?: string; file?: { href: string; label: string; hash: string; photo?: boolean } };
 
@@ -40,9 +41,10 @@ export function pickReceipt(state: ChainState | null, campaign = LEAD_ID, quiet?
     { icon: "heart", label: zakat ? "Zakat given" : "Given", main: gift ? `${usd(gift.amount)} ${zakat ? "zakat" : "gift"}` : "A gift", sub: gift ? (zakat ? `niyyah recorded on Solana as zakat · test dollars from ${short(gift.donor)}` : `test dollars from ${short(gift.donor)}; a zakat gift is tagged as zakat and takes this same path`) : "held in the campaign vault", href: gift && explorer("address", gift.pda) },
     { icon: "receipt", label: "Invoice", main: `${usd(inv.amount)} to ${supplier ? cleanName(supplier.legalName) : short(inv.payee)}`, sub: `${inv.description} · file fingerprint ${inv.hash.slice(0, 10)}…${tagged ? ` · tagged for zakat: ${tagged.name}` : ""}`, href: explorer("address", inv.pda), file: pdf ? { href: pdf, label: "Open the invoice", hash: inv.hash } : undefined },
     { icon: "pen", label: "Approved by", main: ind ? cleanName(ind.name) : short(camp.rules.independent), sub: ind ? `${ind.title} · ${short(ind.wallet)}` : "independent signer", href: ind && explorer("address", ind.pda) },
-    { icon: "box", label: "Reached", main: wit ? cleanName(wit.title) : short(del.witness), sub: `${del.count} ${COND[del.condition]} · photo fingerprint ${del.photo.slice(0, 10)}…${got ? ` · the recipient confirmed it ${got.byCode ? "with a one-time code" : "with their wallet"}${got.asnaf ? ` (${ASNAF[got.asnaf - 1]?.name})` : ""}` : ""}`, href: explorer("address", del.pda), file: photo ? { href: photo, label: "Open the photo", hash: del.photo, photo: true } : undefined },
+    { icon: "box", label: "Reached", main: `${del.count} ${del.count === 1 ? "parcel" : "parcels"}`, sub: `Confirmed by ${wit ? cleanName(wit.title) : short(del.witness)} · ${COND[del.condition]} · photo fingerprint ${del.photo.slice(0, 10)}…${got ? ` · the recipient confirmed it ${got.byCode ? "with a one-time code" : "with their wallet"}${got.asnaf ? ` (${ASNAF[got.asnaf - 1]?.name})` : ""}` : ""}`, href: explorer("address", del.pda), file: photo ? { href: photo, label: "Open the photo", hash: del.photo, photo: true } : undefined },
   ];
-  return { camp, paid: inv.amount, testRole: !!ind?.sandbox, steps, zakat, asnaf, track: gift ? `/track/${gift.pda}` : "/track" };
+  const photoNote = repeatNote(photoCounts(state.invoices.filter((i) => i.campaign === campaign)), del.photo);
+  return { camp, paid: inv.amount, testRole: !!ind?.sandbox, steps, zakat, asnaf, photoNote, track: gift ? `/track/${gift.pda}` : "/track" };
 }
 
 /** Why the gift and the invoice differ: gifts are pooled. Every number comes from the campaign on chain. */
@@ -92,7 +94,7 @@ export default function ReceiptPath({ state }: { state: ChainState | null }) {
                 <span className="rp-file">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {s.file.photo && <a href={s.file.href} target="_blank" rel="noreferrer"><img src={s.file.href} alt={SAMPLE_PHOTO.caption} loading="lazy" /></a>}
-                  {s.file.photo && <span className="note">Sample photo</span>}
+                  {s.file.photo && <span className="note">{r.photoNote ?? "Sample photo"}</span>}
                   <a className="x note" href={s.file.href} target="_blank" rel="noreferrer">{s.file.label}</a>
                   <FingerprintCheck href={s.file.href} onChain={s.file.hash} />
                 </span>

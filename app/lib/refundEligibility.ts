@@ -18,7 +18,7 @@ import { U, unitsOf, zakatSpentUnits } from "./fundAccounting";
 export type RefundStatus = "eligible" | "already_refunded" | "held_for_review" | "not_eligible" | "campaign_active" | "unknown";
 export type Refund = { status: RefundStatus; amount: number | null; reason: string };
 
-export const HELD_TEXT = "Unused zakat is held for review.";
+export const HELD_TEXT = "Unused zakat stays held; releasing it is not built yet.";
 
 type C = Pick<CampaignView, "id" | "raised" | "spent" | "zakatRaised" | "zakatSpent" | "zakatLedger" | "donationCount" | "ext">;
 type D = Pick<DonationView, "amount" | "index" | "kindId" | "refund">;
