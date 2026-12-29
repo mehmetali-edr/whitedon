@@ -143,3 +143,23 @@ The N-Genius calls are in `lib/payments/providers.ts` (token, create order, read
 - **A scholar:** a review of how zakat is taken by card (fees, refunds, timing, which campaigns qualify). WhiteDon makes no religious ruling.
 - **Data:** the key prefix moves to a live namespace, a retention policy is set, and a privacy notice is written for guest payments.
 - **The official receipt:** the charity issues it. WhiteDon's record stays a payment record.
+
+## Tap (test mode) and porting to the new interface
+
+**What is connected.** With `TAP_SECRET_KEY` set to a Tap **test** secret key (`sk_test_…`), card payments go to Tap's own hosted test page; a `sk_live_` key is refused in code and the card falls back to the simulation. N-Genius, when its keys are set, still wins; Aani stays simulated. `/api/payments/status` says which one is in use (`provider`, `providerNote`). The key is passed only to a preview deployment (`vercel deploy -e TAP_SECRET_KEY=…`), never in git, never `NEXT_PUBLIC_`, never in project settings.
+
+**What goes to Tap.** The amount and AED, a placeholder customer (Test Donor, test.donor@example.com), an opaque order reference (`wd-…`), and the return and webhook addresses on our host. No name, email, phone, payment id, tracking token or tracking link.
+
+**How it is trusted.** Tap returns to `/pay-card/return?tap_id=chg_…`. `/api/payments/by-order` turns the charge id into our payment only for the browser that started it (owner cookie). The server then reads the charge from Tap and accepts it only when the charge id, our order reference, the exact amount in fils, AED, `live_mode: false` and `CAPTURED` all match; anything else goes to review with no receipt. Tap's webhook (`/api/payments/webhook?provider=tap`) is checked with the documented `hashstring` (HMAC-SHA256 with the secret key) and then only triggers the same read. Return, webhook and refresh land on one record. Tap's statuses map as: INITIATED → pending; CAPTURED → paid; DECLINED, FAILED, RESTRICTED → failed; CANCELLED, ABANDONED, VOID, TIMEDOUT → cancelled; UNKNOWN → stays pending and is checked again. Refunds of Tap payments are not wired: the demo refund and chargeback controls show on simulated payments only. The fee stays the marked example (Tap returns no fee on the charge).
+
+**Screens a new design must keep, with the code behind them** (logic lives in `lib/payments/*` and the API; pages only render):
+
+| Screen | Must show | Behind it |
+|---|---|---|
+| Pay by card button (home, calculator, wallet, campaign, sadaqah) | only when payments are on; "test, no real money" | `components/CardPayButton.tsx` (`useCardPayments`, `useCardProvider`), `/api/payments/status` |
+| `/pay-card` choose and review | Card / Aani; amount in AED with the USD source; the fee marked as an example; which provider is in use; with Tap, `components/TapTestCard.tsx` next to the button | `lib/payments/prefill.ts`, `/api/payments/quote`, `/api/payments/create` |
+| Tap's page | (Tap's own; we show nothing there) | `lib/payments/tap.ts` |
+| `/pay-card/return` | "Checking the payment…", then a clear message if it cannot be found | `/api/payments/by-order`, `/api/payments/[id]` |
+| `/pay-card/[id]` tracking | state (Paid / Pending / Failed / Cancelled / Needs review / Unknown), the 4 steps, the money table, the Next line with one action, test controls for the owner only, the step-by-step history | `/api/payments/[id]`, `/api/payments/[id]/test`, `lib/payments/next.ts` |
+
+**Texts that must stay:** the **Test** label on every payment screen; "No real money"; "Test payment on Tap's test page. No real money. Use a test card, never your own card"; "Not a Solana donation: it is not in the campaign's vault or its totals on Solana…"; "This is not the charity's official receipt"; the example-fee note; no Tap logo and no claim of partnership or approval.
