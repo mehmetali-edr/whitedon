@@ -12,12 +12,14 @@
   "dependencies": {
     "@anchor-lang/core": "^1.2.2",
     "@anthropic-ai/sdk": "^1.14.0",
+    "@astryxdesign/core": "^0.7.24",
     "@noble/curves": "^2.5.1",
     "@solana/spl-token": "^0.4.15",
     "@solana/wallet-adapter-base": "^0.9.28",
     "@solana/wallet-adapter-react": "^0.15.40",
     "@solana/wallet-adapter-react-ui": "^0.9.40",
     "@solana/web3.js": "^1.99.0",
+    "@stylexjs/stylex": "^0.19.0",
     "bs58": "^6.0.0",
     "jspdf": "^3.0.4",
     "next": "16.4.6",
@@ -33,6 +35,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "tsx": "^4.23.16",
-    "typescript": "^5"
+    "typescript": "^5",
+    "@astryxdesign/cli": "^0.7.24"
   }
 }

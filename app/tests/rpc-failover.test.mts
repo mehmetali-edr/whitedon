@@ -147,3 +147,28 @@ test("recentlyDown stays true after the cooldown, so the server keeps serving it
   t = 700_000;
   assert.equal(fx.recentlyDown(600_000), false);
 });
+
+test("public-only reads wait for Retry-After and do not retry writes", async () => {
+  const waits: number[] = [];
+  let calls = 0;
+  const fx = failoverFetch({
+    primary: F, fallback: F, publicPrimary: true,
+    sleep: async ms => { waits.push(ms); },
+    fetchImpl: async () => ++calls === 2 ? ok(77) : new Response("", {status: 429, headers: {"Retry-After": "10"}}),
+  });
+  assert.equal((await read(fx, "getProgramAccounts")).result, 77);
+  const r = await fx.fetch(F, {method: "POST", body: body("sendTransaction")});
+  assert.equal(r.status, 429);
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [10000]);
+});
+
+test("public reads surface persistent throttling after the bounded retries", async () => {
+  let calls = 0;
+  const fx = failoverFetch({
+    primary: F, publicPrimary: true, retryDelaysMs: [1], sleep: async () => {},
+    fetchImpl: async () => { calls++; return new Response("", {status: 429}); },
+  });
+  await assert.rejects(read(fx, "getProgramAccounts"), /429/);
+  assert.equal(calls, 2);
+});

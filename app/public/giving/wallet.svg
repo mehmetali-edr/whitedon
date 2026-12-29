@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 300">
+<defs>
+ <linearGradient id="leather" x2=".8" y2="1"><stop stop-color="#6de0ac"/><stop offset=".45" stop-color="#34b984"/><stop offset="1" stop-color="#0b795a"/></linearGradient>
+ <linearGradient id="gold" x2=".5" y2="1"><stop stop-color="#ffe9aa"/><stop offset=".5" stop-color="#f9c663"/><stop offset="1" stop-color="#bb7022"/></linearGradient>
+ <linearGradient id="edge"><stop stop-color="#0b543e"/><stop offset="1" stop-color="#13825c"/></linearGradient>
+ <filter id="shade" x="-50%" y="-50%" width="200%" height="210%"><feDropShadow dx="2" dy="10" stdDeviation="9" flood-color="#00261b" flood-opacity=".45"/></filter>
+ <path id="star" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" fill="#ffecb3"/>
+ <g id="coin"><circle r="38" fill="#ba762e" cy="4"/><circle r="38" fill="url(#gold)" stroke="#ffe3a1" stroke-width="2"/><circle r="30" stroke="#cd8a3e" stroke-width="2" fill="none"/><path d="M-5-19A20 20 0 1 0 19 6A17 17 0 0 1-5-19" fill="#fff3be"/><use href="#star" transform="translate(8 -9) scale(.56)"/></g>
+</defs>
+<g fill="none" stroke="#a7ebc7" opacity=".23"><circle cx="249" cy="156" r="147"/><circle cx="249" cy="156" r="170"/><circle cx="249" cy="156" r="196"/></g>
+<use href="#star" x="68" y="115"/><use href="#star" transform="translate(351 36) scale(.7)"/><use href="#star" x="399" y="173"/>
+<g transform="rotate(-8 236 167)" filter="url(#shade)">
+<path d="M119 114Q119 91 141 89L321 65Q345 63 345 85V222H119Z" fill="url(#edge)" stroke="#68d3a7" stroke-width="3"/>
+<g transform="rotate(-9 212 123)"><rect x="146" y="61" width="174" height="112" rx="12" fill="#ffd98a"/><rect x="146" y="74" width="174" height="19" fill="#bb7c36"/></g>
+<rect x="156" y="89" width="170" height="112" rx="10" fill="#fffae1"/>
+<rect x="117" y="106" width="232" height="150" rx="21" fill="#05573d"/>
+<rect x="117" y="102" width="232" height="148" rx="20" fill="url(#leather)" stroke="#6fd4a4" stroke-width="2"/>
+<rect x="126" y="111" width="214" height="130" rx="14" fill="none" stroke="#b8f4ce" stroke-dasharray="4 4"/>
+<path d="M316 154h41v55h-41a27.5 27.5 0 0 1 0-55" fill="#096848"/>
+<path d="M316 150h35q8 0 8 9v37q0 8-8 8h-35a27 27 0 0 1 0-54" fill="url(#edge)" stroke="#66d19b"/>
+<circle cx="317" cy="177" r="11" fill="url(#gold)" stroke="#fee9ab"/>
+<path fill="#fff5d7" d="M180 144a34 34 0 1 0 39 45a30 30 0 0 1-39-45"/><use href="#star" x="201" y="162"/>
+</g>
+<g filter="url(#shade)"><use href="#coin" transform="translate(275 56) rotate(13) scale(.91)"/><use href="#coin" transform="translate(103 242) rotate(-16) scale(.79)"/><use href="#coin" transform="translate(382 101) rotate(27) scale(.55)"/></g>
+</svg>

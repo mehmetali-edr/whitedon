@@ -124,7 +124,7 @@ const SAMPLES: Omit<CampaignMeta, "id">[] = [
 ];
 
 /** Campaigns the site offers: the showcase, plus any opened on /start (added at run time). */
-export const CAMPAIGNS: CampaignMeta[] = SAMPLES.map((m, i) => ({ ...m, id: SHOWCASE_IDS[i] }));
+export const CAMPAIGNS: CampaignMeta[] = SAMPLES.map((m, i) => ({ ...m, photo: "/giving/" + m.slug + ".webp", id: SHOWCASE_IDS[i] }));
 
 /** The first version's campaigns (old rules). Their on-chain titles stay as they were written; they
  *  are listed on /archive only and take no new gifts. `now` is the campaign that replaced them. */

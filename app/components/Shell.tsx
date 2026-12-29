@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import GivingHeader from "./GivingHeader";
 import { DEMO_NOTE } from "./DemoPill";
 import DonationAssistant from "./DonationAssistant";
 import { Aurora, Manifesto } from "./Motion";
@@ -73,6 +74,27 @@ export default function Shell({ children }: { children: ReactNode }) {
     if (inPro) setProOpen(true);
   }, [inPro]);
   const section = SECTIONS.find((s) => s.tabs.some((t) => under(path, t.href)) || (s.tabs[0].href === "/zakat" && path === "/faith"));
+
+  if (!inPro || path === "/start") return (
+    <div className="giving-site">
+      <GivingHeader main={MAIN} pro={PRO} wallet={<HeaderWallet />} dark={theme === "dark"} toggle={toggle} />
+      {section && <nav className="section-tabs giving-width" aria-label="Section">
+        {section.tabs.map(t => (
+          <Link key={t.href} href={t.href} className={(t.href === "/zakat" ? path === "/zakat" : under(path, t.href)) ? "on" : ""}>
+            <t.icon size={16} /> {t.label}
+          </Link>
+        ))}
+      </nav>}
+      <main key={path} className={path === "/" ? "giving-home" : "page giving-width"}>{children}</main>
+      <footer className="giving-footer giving-width">
+        <span>WhiteDon. {DEMO_NOTE}</span>
+        <Link href="/about">About</Link>
+        <Link href="/for-charities">For charities</Link>
+        <Link href="/archive">Archive</Link>
+      </footer>
+      <DonationAssistant />
+    </div>
+  );
 
   return (
     <div className="shell">

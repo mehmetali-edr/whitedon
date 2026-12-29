@@ -7,14 +7,16 @@ import { useSession } from "@/lib/useSession";
 import { draftProblem, signerProblem } from "@/lib/openRules";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { Transaction } from "@solana/web3.js";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { CATEGORIES, CATEGORY_PHOTO, type CampaignMeta } from "@/lib/catalog";
+import { CATEGORIES, CAMPAIGNS, CATEGORY_PHOTO, type CampaignMeta } from "@/lib/catalog";
 import { cleanName, confirmTx, short, usd } from "@/lib/chain";
 import { refreshChain, useChain } from "@/lib/useChain";
 import { programError } from "@/lib/errors";
 import { TxLink } from "@/components/Bits";
 import { useLang } from "@/lib/lang";
+import { IconSpark, IconShield, IconPen, IconFileCheck } from "@/components/Icons";
+import "./start.css";
 import { CatGlyph } from "@/components/Glyph";
 
 type Draft = {
@@ -36,6 +38,7 @@ const EXAMPLES = {
 };
 
 export default function Start() {
+  const review = useRef<HTMLDivElement>(null);
   const lang = useLang();
   const { connection } = useConnection();
   const wallet = useWallet();
@@ -67,6 +70,10 @@ export default function Start() {
     setOpened(null);
     try {
       setDraft(await call({ action: "draft", text: t, lang }));
+      requestAnimationFrame(() => {
+        review.current?.focus({ preventScroll: true });
+        review.current?.scrollIntoView({ block: "start" });
+      });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -110,37 +117,50 @@ export default function Start() {
   };
 
   return (
-    <>
-      <div className="section-title page-hero">
-        <div>
-          <h1 style={{ fontSize: 30 }}>Start a campaign from one sentence</h1>
-          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
-            Describe the need. The agent drafts the title, cause, goal and a priced budget. You review every field and choose three signers. A verified organization then opens it on Solana devnet from its own wallet.
-          </p>
-        </div>
-      </div>
-
-      <div className="verdict wait" style={{ marginBottom: 14 }}>
-        <b>Anyone can write a draft; a verified organization opens it.</b> Your wallet signs as the charity, and your three signers use their own wallets. WhiteDon cannot sign for any of you. New campaigns run on the new rules, hold Circle&apos;s test USDC on devnet, and do not count in the home page totals.
-      </div>
-      <div className="card pad grid" style={{ gap: 12 }}>
-        <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={lang === "tr" ? "ör. Fernoska'da bu gece sel oldu, 80 aileye çadır ve sıcak yemek lazım" : "e.g. Flash floods hit Fernoska tonight, 80 families need tents and hot meals"} />
-        <div className="row wrap between">
-          <div className="filter">
-            {EXAMPLES[lang].map((e) => <button key={e} onClick={() => makeDraft(e)} disabled={busy !== null}>{e.slice(0, 42)}…</button>)}
+    <div className="start-page">
+      <section className="start-intro">
+        <form className="start-copy" onSubmit={(event) => {
+          event.preventDefault();
+          if (busy || unsaved) return;
+          if (!text.trim()) { document.getElementById("start-story")?.focus(); return; }
+          void makeDraft();
+        }}>
+          <h1>Start a fundraiser</h1>
+          <p>Describe the need. We’ll draft your campaign and budget.</p>
+          <label htmlFor="start-story">What are you raising funds for?</label>
+          <textarea id="start-story" required rows={4} value={text} disabled={busy !== null || !!unsaved}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={lang === "tr" ? "Örneğin, selden etkilenen 80 aileye çadır ve sıcak yemek lazım." : "For example, 80 families need tents and hot meals after a flood."} />
+          <div className="start-examples">
+            <span>{lang === "tr" ? "Örnekler" : "Try an example"}</span>
+            {EXAMPLES[lang].map((e, i) => (
+              <button type="button" key={e} title={e} disabled={busy !== null || !!unsaved}
+                onClick={() => { setText(e); document.getElementById("start-story")?.focus(); }}>
+                {(lang === "tr" ? ["Sel yardımı", "Kütüphane", "Fidan"] : ["Flood relief", "School library", "Plant trees"])[i]}
+              </button>
+            ))}
           </div>
-          <button className="btn" disabled={!text.trim() || busy !== null} onClick={() => makeDraft()}>
-            {busy === "draft" ? "Drafting…" : "Draft campaign"}
+          <button className="giving-primary start-submit" type="submit" disabled={busy !== null || !!unsaved}>
+            <IconSpark />{busy === "draft" ? "Drafting…" : draft ? "Redraft campaign" : "Draft campaign"}
           </button>
-        </div>
-      </div>
+          {err && !draft && <p role="alert" className="verdict hold">{err}</p>}
+        </form>
+        <img className="start-photo" src="/giving/earthquake-relief.webp" alt="" width="619" height="410" />
+      </section>
 
-      {err && !draft && <div className="verdict hold" style={{ marginTop: 16 }}>{err}</div>}
+      {!draft && (
+        <section className="start-steps" aria-label="How fundraising works">
+          <div><IconPen /><h2>Write a draft</h2><p>Anyone can draft without a wallet.</p></div>
+          <div><IconFileCheck /><h2>Review the details</h2><p>Edit the budget. Choose three signers, including one independent signer.</p></div>
+          <div><IconShield /><h2>Open the campaign</h2><p>A <Link href="/org#apply">verified organization</Link> signs with its own wallet.</p></div>
+        </section>
+      )}
+      <p className="start-disclosure">Test USDC on Solana devnet. Excluded from homepage totals. WhiteDon cannot sign for you.</p>
 
       {draft && (
-        <div className="c-grid">
+        <div className="c-grid start-review" ref={review} tabIndex={-1} aria-label="Review the draft">
           <div className="card pad grid" style={{ gap: 14 }}>
-            <div className="row between"><h2 style={{ fontSize: 19 }}>Review the draft</h2><span className="chip">{draft.mode === "claude" ? "Drafted by Claude" : draft.mode === "gemini" ? "Drafted by Gemini" : "Drafted by rules"}</span></div>
+            <div className="row between wrap"><h2 style={{ fontSize: 19 }}>Review the draft</h2><span className="chip">{draft.mode === "claude" ? "Drafted by Claude" : draft.mode === "gemini" ? "Drafted by Gemini" : "Drafted by rules"}</span></div>
             <label className="grid" style={{ gap: 6 }}><span className="note">Title</span><input className="input" maxLength={64} value={draft.title} onChange={(e) => set({ title: e.target.value })} /></label>
             <div className="row wrap">
               <label className="grid" style={{ gap: 6, flex: 1 }}><span className="note">Cause</span>
@@ -155,11 +175,12 @@ export default function Start() {
             <label className="row"><input type="checkbox" checked={draft.urgent} onChange={(e) => set({ urgent: e.target.checked })} /> Urgent</label>
             <div>
               <span className="note">Budget lines (the AI Auditor will check future invoices against these prices)</span>
+              <div className="start-line note"><b>Item</b><b>Quantity</b><b>Unit ($)</b></div>
               {draft.lines.map((l, i) => (
-                <div className="row" key={i} style={{ marginTop: 8 }}>
-                  <input className="input" style={{ flex: 3 }} value={l.item} onChange={(e) => setLine(i, { item: e.target.value })} />
-                  <input className="input" style={{ flex: 1 }} type="number" value={l.qty} onChange={(e) => setLine(i, { qty: Math.max(1, Number(e.target.value)) })} />
-                  <input className="input" style={{ flex: 1 }} type="number" step={0.01} value={l.unit} onChange={(e) => setLine(i, { unit: Math.max(0.01, Number(e.target.value)) })} />
+                <div className="start-line" key={i}>
+                  <input className="input" aria-label={"Item " + (i+1)} value={l.item} onChange={(e) => setLine(i, { item: e.target.value })} />
+                  <input className="input" aria-label={"Quantity " + (i+1)} type="number" value={l.qty} onChange={(e) => setLine(i, { qty: Math.max(1, Number(e.target.value)) })} />
+                  <input className="input" aria-label={"Unit price " + (i+1)} type="number" step={0.01} value={l.unit} onChange={(e) => setLine(i, { unit: Math.max(0.01, Number(e.target.value)) })} />
                 </div>
               ))}
             </div>
@@ -184,7 +205,7 @@ export default function Start() {
           <aside className="card ccard" style={{ position: "sticky", top: 90 }}>
             <div className="ph">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={CATEGORY_PHOTO[draft.category]} alt="" />
+              <img src={CAMPAIGNS.find((m) => m.category === draft.category)?.photo ?? CATEGORY_PHOTO[draft.category]} alt="" />
               <div className="chips">
                 {draft.urgent && <span className="chip urgent">Urgent</span>}
                 <span className="chip"><CatGlyph k={CATEGORIES[draft.category].key} /> {CATEGORIES[draft.category].label}</span>
@@ -194,7 +215,7 @@ export default function Start() {
               <h3>{draft.title}</h3>
               <div className="note">{draft.location} · {org ?? "your verified organization"}</div>
               <div className="row between"><span className="note">Goal</span><b>{usd(draft.goalUsd)}</b></div>
-              <div className="note">New rules: 2 of 3 signers, the independent one always. AI Auditor attached.</div>
+              <div className="note">Two signers must approve each payout, including the independent signer. Each uses their own wallet.</div>
               {err && <div className="verdict hold">{err}</div>}
               {opened ? (
                 <div className="verdict fair">
@@ -233,6 +254,6 @@ export default function Start() {
           </aside>
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -67,6 +67,8 @@ export function failoverFetch(o: {
   log?: (msg: string) => void;
   /** Requests in flight to the fallback at once (the public RPC limits heavy calls). */
   fallbackConcurrency?: number;
+  /** Apply the same queue to reads when the public RPC is the only endpoint. */
+  publicPrimary?: boolean;
   /** Waits before retrying a fallback answer of HTTP 429, in ms. */
   retryDelaysMs?: number[];
   sleep?: (ms: number) => Promise<void>;
@@ -84,15 +86,25 @@ export function failoverFetch(o: {
   let active = 0;
   const waiting: (() => void)[] = [];
 
-  /** The fallback, a few requests at a time, retried after a pause when it answers 429. */
-  async function viaFallback(url: string, init?: RequestInit): Promise<Response> {
+  /** Limit concurrent public RPC calls and honor Retry-After on throttled reads. */
+  async function queuedRequest(url: string, init?: RequestInit, write = false): Promise<Response> {
     if (active >= limit) await new Promise<void>((r) => waiting.push(r));
     active++;
     try {
       for (let i = 0; ; i++) {
         const r = await f(url, init);
-        if (r.status !== 429 || i >= delays.length || init?.signal?.aborted) return r;
-        await sleep(delays[i]);
+        if (r.status !== 429 || init?.signal?.aborted) return r;
+        if (write) {
+          if (i >= delays.length) return r;
+          await sleep(delays[i]);
+          continue;
+        }
+        const delay = Math.max(delays[i] ?? 0, Number(r.headers.get("retry-after")) * 1000 || 0);
+        if (i >= delays.length || delay > 15000) {
+          throw new Error("Solana RPC rate limit (429). Please try again later.");
+        }
+        await sleep(delay);
+        init?.signal?.throwIfAborted();
       }
     } finally {
       active--;
@@ -134,16 +146,21 @@ export function failoverFetch(o: {
     degraded: () => !!fallback && now() < downUntil,
     recentlyDown: (ms) => !!fallback && now() - lastDown < ms,
     fetch: (async (_input: string | URL | Request, init?: RequestInit) => {
-      if (!fallback) return f(o.primary, init);
       const methods = methodsOf(init?.body);
       const write = !methods.length || methods.some((m) => WRITES.has(m));
-      if (!write && now() < downUntil) return viaFallback(fallback, init);
+      if (!fallback) {
+        if (o.publicPrimary && methods.length && methods.every((m) => m.startsWith("get"))) {
+          return queuedRequest(o.primary, init);
+        }
+        return f(o.primary, init);
+      }
+      if (!write && now() < downUntil) return queuedRequest(fallback, init);
       const r = await tryPrimary(init);
       if ("res" in r) return r.res;
       // a write that may have reached the primary (timeout, dropped connection) is not sent again
       if (write && r.timedOut) throw new Error(`Solana RPC did not answer (${r.down}). Check the transaction before trying again.`);
       markDown(r.down);
-      return viaFallback(fallback, init);
+      return queuedRequest(fallback, init, write);
     }) as typeof fetch,
   };
 }

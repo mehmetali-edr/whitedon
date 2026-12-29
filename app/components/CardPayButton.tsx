@@ -25,8 +25,10 @@ export function useCardProvider() {
   return p;
 }
 
-export default function CardPayButton({ purpose, from, usdCents, slug, label = "Pay by card or Aani", variant = "ghost", note = "No wallet needed · test, no real money" }: {
+export default function CardPayButton({ purpose, from, usdCents, slug, label = "Pay by card or Aani", variant = "ghost", note = "No wallet needed · test, no real money", buttonClass }: {
   purpose: Purpose; from: Prefill["from"]; usdCents?: number | null; slug?: string; label?: string; variant?: "primary" | "ghost" | "outline"; note?: string;
+  /** A page's own button or link class (the giving design); the button then takes no look of its own. */
+  buttonClass?: string;
 }) {
   const on = useCardPayments(slug);
   const router = useRouter();
@@ -37,7 +39,7 @@ export default function CardPayButton({ purpose, from, usdCents, slug, label = "
   };
   return (
     <span className="grid" style={{ gap: 4, justifyItems: "start" }}>
-      <button type="button" className={variant === "primary" ? "btn" : `btn ${variant}`} onClick={go}>
+      <button type="button" className={buttonClass ?? (variant === "primary" ? "btn" : `btn ${variant}`)} style={buttonClass ? { border: 0, background: buttonClass.includes("primary") || buttonClass.includes("action") ? undefined : "none", font: "inherit", fontWeight: 700, color: "inherit", cursor: "pointer", padding: buttonClass.includes("primary") || buttonClass.includes("action") ? undefined : 0 } : undefined} onClick={go}>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h3" /></svg>
         {label}
       </button>
