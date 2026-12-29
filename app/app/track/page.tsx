@@ -31,7 +31,7 @@ export default function TrackSearch() {
           </p>
         </div>
       </div>
-      <div className="grid" style={{ gap: 18, maxWidth: 720 }}>
+      <div className="grid wide-pair" style={{ gap: 18, maxWidth: 720 }}>
         <div className="card pad grid" style={{ gap: 10 }}>
           <input className="input mono" placeholder="Transaction signature or receipt address" value={ref} onChange={(e) => setRef(e.target.value)} onKeyDown={(e) => e.key === "Enter" && OK.test(v) && router.push("/track/" + v)} />
           <button className="btn" style={{ justifySelf: "start" }} disabled={!OK.test(v)} onClick={() => router.push("/track/" + v)}>Show the timeline</button>
