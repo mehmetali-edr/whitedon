@@ -55,7 +55,7 @@ html,body { overflow-x: clip; }
 .giving-site :is(button,a,summary,input):focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
 .giving-site :is(button,summary) { cursor: pointer; }
 .giving-head { position: relative; z-index: 40; background: var(--surface); border-bottom: 1px solid var(--line); }
-.giving-nav { display: grid; grid-template-columns: minmax(0,1fr) minmax(250px,34%) minmax(0,1fr); height: 86px; align-items: center; }
+.giving-nav { display: grid; grid-template-columns: minmax(max-content,1fr) minmax(0,34%) minmax(max-content,1fr); column-gap: 24px; height: 86px; align-items: center; }
 .giving-logo { display: inline-flex; align-items: center; gap: 8px; justify-self: start; font-size: 28px; letter-spacing: -.055em; font-weight: 800; }
 .giving-logo .logo-mark { --logo-l: var(--giving-strong); --logo-r: var(--giving-mark); --logo-hl: var(--giving-strong); --logo-hr: var(--giving-mark); }
 .giving-actions,.giving-tools,.giving-ctas,.shelf-actions,.shelf-heading,.shelf-tabs,.giving-zakat,.giving-audit { display: flex; align-items: center; gap: 20px; }
@@ -182,7 +182,7 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 }
 @media(max-width: 1100px) {
   :root { --giving-gutter: 4%; --giving-gap: 16px; }
-  .giving-nav { grid-template-columns: auto minmax(0,1fr) auto; gap: 32px; }
+  .giving-nav { grid-template-columns: max-content minmax(0,1fr) max-content; gap: 24px; }
   .giving-search { max-width: 380px; width: 100%; justify-self: center; }
   .giving-hero img { object-position: 61% center; }
   .giving-hero::after { background: linear-gradient(90deg,var(--bg),color-mix(in srgb,var(--bg) 75%,transparent) 37%,var(--giving-clear) 68%); }
@@ -206,7 +206,7 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
   .giving-actions { gap: 12px; }
   .mobile-search { display: grid; }
   .giving-search { display: none; }
-  .giving-search.expanded { display: flex; position: absolute; z-index: 2; max-width: none; inset: 12px 58px auto 16px; width: auto; }
+  .giving-search.expanded { display: flex; position: absolute; z-index: 2; max-width: none; inset: 12px 58px auto 16px; width: auto; justify-self: stretch; }
   .giving-hero { padding: 0 0 28px; display: flex; flex-direction: column; min-height: 0; }
   .giving-hero img { position: relative; height: clamp(232px,61vw,300px); object-position: 84% 40%; }
   .giving-hero::after { height: clamp(232px,61vw,300px); background: linear-gradient(0deg,var(--bg),var(--giving-clear) 34%); }
@@ -245,7 +245,12 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 .giving-wallet-pill .gw-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--giving-mark); }
 .giving-wallet-pill .mono { font-size: 13px; }
 @media(max-width: 720px) { .giving-wallet-pill { height: 36px; padding: 0 10px; } }
-@media(max-width: 420px) { .giving-wallet-pill .gw-label { display: none; } .giving-wallet-pill { padding: 0 8px; gap: 3px; } }
+@media(max-width: 520px) { .giving-wallet-pill .gw-label { display: none; } .giving-wallet-pill { padding: 0 8px; gap: 3px; } }
+/* Small phones: the header keeps logo, search, Zakat, wallet and menu on one line without spilling off screen */
+@media(max-width: 720px) { .giving-actions { gap: 6px; } }
+@media(max-width: 440px) { .giving-logo { font-size: 21px; gap: 6px; } .giving-logo svg { width: 27px; } }
+@media(max-width: 400px) { .giving-zakat { padding-inline: 6px; } .giving-zakat .gz-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+@media(max-width: 360px) { :root { --giving-gutter: 14px; } .giving-actions { gap: 2px; } .giving-logo { font-size: 19px; } .giving-logo svg { width: 24px; } }
 
 /* Campaign rail (components/RailCarousel.tsx): the scroll-snap carousel's own layout */
 .rail-carousel { position: relative; display: flex; align-items: center; min-width: 0; max-width: 100%; }
@@ -320,3 +325,7 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 .giving-walletcard .giving-primary:disabled { opacity: .65; cursor: progress; }
 .giving-walletcard .gw-actions [role=status] { color: var(--giving-quiet); font-size: 14px; }
 .giving-walletcard .gw-hint { margin: 0; color: var(--giving-quiet); font-size: 13px; line-height: 1.5; }
+
+/* Headings that used the old serif at weight 400 now match the new 800-weight headings */
+.giving-site :is(.section-title h2, .page-hero h1, .cine h1, .cine-h2, .c-head h1, .demo-head h1, .demo-body h2, .zd-panel h2, .faith-text h2, .bcard h3) { font-weight: 800; letter-spacing: -.035em; }
+.giving-site :is(.faith-tab b, .msig-rule b) { font-weight: 750; letter-spacing: -.02em; }

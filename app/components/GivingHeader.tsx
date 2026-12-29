@@ -112,7 +112,7 @@ export default function GivingHeader({
           </Link>
           <Link className="giving-zakat" href="/zakat">
             <IconMoonStar />
-            Zakat
+            <span className="gz-label">Zakat</span>
           </Link>
           <HeaderBarWallet openMenu={() => menu.current?.showModal()} />
           <button
