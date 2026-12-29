@@ -136,8 +136,8 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; line-height: 1.15; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
 .ccard { overflow: hidden; display: flex; flex-direction: column; transition: transform 0.18s; }
 .ccard:hover { transform: translateY(-3px); }
-.ccard .ph { position: relative; aspect-ratio: 16 / 10; background: var(--surface-2); }
-.ccard .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ccard .ph { position: relative; aspect-ratio: 619 / 410; background: var(--surface-2); }
+.ccard .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
 .ccard .ph .chips { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; }
 .ccard .ph .chip { background: rgba(255, 255, 255, 0.92); color: #1a2d26; }
 .ccard .ph .chip.urgent { background: var(--bad); color: #fff; }
@@ -162,11 +162,6 @@ a.x { color: var(--brand); font-weight: 600; }
 .scroll-x { overflow-x: auto; }
 
 /* ---------- campaign ---------- */
-.c-head { position: relative; border-radius: 26px; overflow: hidden; min-height: 320px; color: #fff; display: flex; align-items: end; padding: 32px; }
-.c-head img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.c-head::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(16, 28, 25, 0.9), rgba(16, 28, 25, 0.1) 70%); }
-.c-head > *:not(img) { position: relative; z-index: 1; }
-.c-head h1 { font-size: clamp(26px, 3.4vw, 40px); }
 .c-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; margin-top: 20px; align-items: start; }
 .amounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .amounts button { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 12px; padding: 10px 0; font-weight: 700; }

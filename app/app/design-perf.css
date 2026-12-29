@@ -23,7 +23,7 @@
 [data-theme="dark"] .aurora .b3 { background: radial-gradient(closest-side, rgba(29, 111, 184, 0.22), transparent 70%); }
 
 /* animate only transform/opacity, and tell the browser up front */
-.hero .kenburns, .c-head img, .ticker-run, .act-track, .page-hero::before, .manifesto::before { will-change: transform; }
+.hero .kenburns, .ticker-run, .act-track, .page-hero::before, .manifesto::before { will-change: transform; }
 .chip.urgent { animation-duration: 3s; }
 .inv .verdict.hold { animation: none; }
 .act i { animation: none; }

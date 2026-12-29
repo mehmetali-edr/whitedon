@@ -328,8 +328,6 @@ a.wm-item { display: block; text-decoration: none; }
 .need:last-child { border-bottom: 0; }
 
 /* campaign hero: a meta line instead of a row of pills */
-.c-meta { color: #bfe9d4; font-size: 14px; }
-.c-head .fund-tag.inline { background: rgba(255, 255, 255, 0.92); color: #203a30; }
 
 /* one segmented switch instead of two big buttons */
 .seg { display: inline-flex; padding: 3px; border-radius: 99px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 4%, transparent); }
