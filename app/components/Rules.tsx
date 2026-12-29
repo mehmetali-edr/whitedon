@@ -108,7 +108,7 @@ export function Deliveries({ inv, reg, photos }: { inv: InvoiceView; reg?: Regis
             <span className="chip ok"><Glyph name="box" size={13} /> {w?.sandbox ? "Confirmed by a test witness" : "Independently confirmed"}</span> {d.count} {d.condition === "ok" ? "received in good condition" : d.condition} by{" "}
             {w ? `${cleanName(w.title)}, ${w.institution}` : short(d.witness)} · photo sha256 <span className="mono">{d.photo.slice(0, 12)}…</span> ·{" "}
             <a className="x" href={explorer("address", d.pda)} target="_blank" rel="noreferrer">on chain ↗</a>
-            {repeatNote(photos, d.photo) && <span className="chip warn" style={{ marginLeft: 6 }}>{repeatNote(photos, d.photo)}</span>}
+            {repeatNote(photos, d.photo) && <div className="photo-repeat">{repeatNote(photos, d.photo)}</div>}
             <PhotoProof sha256={d.photo} />
           </div>
         );

@@ -59,7 +59,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
           <div className="row wrap">
             {isPublicId(meta.id) && <span className="chip">Sample campaign</span>}
             {isCharityId(meta.id) && state?.registry?.independents.find((i) => i.wallet === c?.rules?.independent)?.sandbox && <span className="chip warn">Test campaign</span>}
-            {old && <span className="chip warn">Archive: old rules</span>}
+            {old && <span className="chip warn">{c?.rules ? "Archive: earlier sample" : "Archive: old rules"}</span>}
             {meta.urgent && <span className="chip urgent">Urgent</span>}
             {c && <RulesBadge c={c} />}
           </div>
@@ -72,7 +72,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
 
       <div className="c-grid">
         <div className="grid">
-          {old && <div className="verdict wait">This is a sample campaign from the first version of WhiteDon, on the old rules; WhiteDon&apos;s own test keys signed every step. It takes no new gifts. <Link className="x" href={`/campaign/${old.now}`}>See the campaign on the new rules →</Link></div>}
+          {old && <div className="verdict wait">{c?.rules ? <>This is an earlier sample of this campaign on the new rules. Its invoice was paid to the test food supplier, so it was rebuilt with a fitting test supplier. It takes no new gifts; gifts and receipts made here stay as they are. <Link className="x" href={`/campaign/${old.now}`}>See the current sample →</Link></> : <>This is a sample campaign from the first version of WhiteDon, on the old rules; WhiteDon&apos;s own test keys signed every step. It takes no new gifts. <Link className="x" href={`/campaign/${old.now}`}>See the campaign on the new rules →</Link></>}</div>}
           {live && <EventCard m={live} />}
           <div className="card pad grid" style={{ gap: 16 }}>
             <p style={{ margin: 0, fontSize: 16 }}>{meta.blurb}</p>

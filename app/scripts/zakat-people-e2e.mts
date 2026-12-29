@@ -80,7 +80,7 @@ const me = await (await fetch(BASE + "/api/zakat?wallet=" + wallet, { headers: {
 if (me.hawl?.startTx === sig) fail("Me shares Grandmother's hawl"); else ok("Me's hawl is separate");
 v = await api({ action: "demo-forward", wallet, person });
 if (!v.complete) fail("demo year did not complete");
-const splits = [{ campaign: 3_000_000_001, amount: 3, kind: "zakat" }, { campaign: 3_000_000_006, amount: 2, kind: "zakat" }];
+const splits = [{ campaign: 3_000_000_001, amount: 3, kind: "zakat" }, { campaign: 3_000_000_009, amount: 2, kind: "zakat" }];
 try {
   await api({ action: "prepare", kind: "pay", wallet, balance, nisab, niyyah: true, splits, person });
   fail("paying for someone else without their permission was accepted");
