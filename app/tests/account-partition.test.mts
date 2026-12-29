@@ -9,7 +9,7 @@ const coder: AccountCoder = {
   accountDiscriminator: (n) => Buffer.from([DISC[n]]),
   decode: (n, d) => {
     if (d[1] === 0xff) throw new Error(`cannot decode ${n}`);
-    if (n === "donation") { if (d.length < 3) throw new Error("too short"); // like borsh, trailing bytes are ignored return { amount: d[1], kind: d[2] }; }
+    if (n === "donation") { if (d.length < 3) throw new Error("too short"); /* like borsh, trailing bytes are ignored */ return { amount: d[1], kind: d[2] }; }
     return { v: d[1] };
   },
 };
