@@ -55,7 +55,7 @@ export default function Home() {
         <img fetchPriority="high" src="/giving/relief.webp" alt="" width={2172} height={724} />
         <div className="giving-width">
           {/* Headline: "Trust, with receipts." on the test link until Mali decides. The redesign's text is
-              HERO_REDESIGN below; to switch, render it instead of HERO_RECEIPTS. */}
+              HERO_REDESIGN above; to switch, render it instead of HERO_RECEIPTS. */}
           {HERO_RECEIPTS}
           <div className="giving-ctas">
             <Link href="/zakat/wallet" className="giving-primary">
