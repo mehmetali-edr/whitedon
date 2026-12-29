@@ -306,3 +306,17 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 .giving-site .pro-page :is(h1, h2, h3) { font-family: var(--giving-font); letter-spacing: -.03em; }
 .giving-site .pro-page h1 { font-weight: 800; }
 .giving-site .pro-page :is(h2, h3) { font-weight: 750; }
+
+/* Wallet card (home, connected): a light card in the new design */
+.giving-walletcard { display: grid; gap: 14px; margin-top: 20px; padding: 22px 24px; background: var(--giving-soft); color: var(--giving-ink); border: 1px solid var(--giving-rule); border-radius: 22px; }
+.giving-walletcard .gw-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.giving-walletcard h2 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+.giving-walletcard .mono { color: var(--giving-quiet); font-size: 13px; }
+.giving-walletcard .gw-balance { display: grid; gap: 2px; }
+.giving-walletcard .gw-balance span { color: var(--giving-quiet); font-size: 14px; }
+.giving-walletcard .gw-balance b { font-size: 32px; font-weight: 800; letter-spacing: -.03em; color: var(--giving-strong); }
+.giving-walletcard .gw-actions { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+.giving-walletcard .giving-primary { border: 0; padding: 12px 22px; font-size: 15px; }
+.giving-walletcard .giving-primary:disabled { opacity: .65; cursor: progress; }
+.giving-walletcard .gw-actions [role=status] { color: var(--giving-quiet); font-size: 14px; }
+.giving-walletcard .gw-hint { margin: 0; color: var(--giving-quiet); font-size: 13px; line-height: 1.5; }

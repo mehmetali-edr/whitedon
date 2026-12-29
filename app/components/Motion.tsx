@@ -9,16 +9,7 @@ import { isPublicId } from "@/lib/publicTotals";
 import { campaignName } from "./Bits";
 import { QUIET_NAME, hidden, useQuiet } from "@/lib/quiet";
 
-export function Aurora() {
-  return (
-    <div className="aurora" aria-hidden>
-      <span className="blob b1" />
-      <span className="blob b2" />
-      <span className="blob b3" />
-      <span className="grain" />
-    </div>
-  );
-}
+
 
 /** Closing piece at the bottom of the sidebar: the promise in one line + the money path. */
 export function Manifesto({ className = "manifesto" }: { className?: string } = {}) {
@@ -30,13 +21,13 @@ export function Manifesto({ className = "manifesto" }: { className?: string } = 
       <svg className="m-heart" viewBox="0 0 220 120" aria-hidden>
         <defs>
           <linearGradient id="mh-gold" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#f3c98a" stopOpacity="0" />
-            <stop offset="0.35" stopColor="#f3c98a" />
-            <stop offset="1" stopColor="#e8a560" />
+            <stop offset="0" stopColor="#8ae8bc" stopOpacity="0" />
+            <stop offset="0.35" stopColor="#8ae8bc" />
+            <stop offset="1" stopColor="#60daa6" />
           </linearGradient>
         </defs>
         <path className="m-heart-line" d="M0 104 C 50 100 84 98 112 92 C 120 90 126 84 124 76 C 98 60 84 44 92 30 C 100 16 118 18 126 32 C 134 18 152 16 160 30 C 168 44 154 60 128 76 C 126 84 132 90 140 92 C 170 98 196 96 220 80" fill="none" stroke="url(#mh-gold)" strokeWidth="2.2" strokeLinecap="round" />
-        <circle cx="126" cy="30" r="2.4" fill="#fff4dc" className="m-heart-spark" />
+        <circle cx="126" cy="30" r="2.4" fill="#f3f8f5" className="m-heart-spark" />
       </svg>
     </div>
   );
@@ -144,33 +135,4 @@ export function CountUp({ value, format = (n: number) => n.toLocaleString("en-US
 export const money = (n: number) => usd(Math.round(n));
 
 /** Endless strip of the latest on-chain events. */
-export function LiveTicker({ publicOnly = false }: { publicOnly?: boolean } = {}) {
-  const { state } = useChain();
-  const quiet = useQuiet();
-  if (!state) return <div className="ticker skeleton" />;
-  const shown = (id: number) => !publicOnly || isPublicId(id);
-  const items = [
-    ...state.donations.filter((d) => shown(d.campaign)).slice(0, 8).map((d) => ({ t: d.time, k: "in", text: `${hidden(quiet, d) ? "A" : usd(d.amount)} ${d.kindId > 0 ? (KIND_LABEL[d.kindId]?.en ?? "").toLowerCase() + " " : hidden(quiet, d) ? "gift " : ""}to ${campaignName(d.campaign)}`, who: hidden(quiet, d) ? QUIET_NAME : short(d.donor) })),
-    ...state.invoices.filter((i) => i.status !== "pending" && shown(i.campaign)).slice(0, 6).map((i) => ({
-      t: i.time,
-      k: i.status === "paid" ? "paid" : "veto",
-      text: i.status === "paid" ? `Paid ${usd(i.amount)} · ${i.description}` : `Vetoed ${usd(i.amount)} · ${i.description}`,
-      who: campaignName(i.campaign),
-    })),
-  ].sort((a, b) => b.t - a.t);
-  const row = items.map((it, n) => (
-    <span className={`tick ${it.k}`} key={n}>
-      <i />
-      {it.text}
-      <em>{it.who}</em>
-    </span>
-  ));
-  return (
-    <div className="ticker" aria-label="Latest on-chain activity">
-      <span className="ticker-label"><span className="pulse" /> Live on Solana</span>
-      <div className="ticker-track">
-        <div className="ticker-run">{row}{row}</div>
-      </div>
-    </div>
-  );
-}
+

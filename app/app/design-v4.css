@@ -4,12 +4,12 @@
    ===================================================================== */
 
 /* ---- decision stamp ---- */
-.stamp-overlay { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(15, 8, 40, 0.42); backdrop-filter: blur(3px); animation: fadeIn 0.25s ease both; cursor: pointer; }
+.stamp-overlay { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(16, 28, 25, 0.42); backdrop-filter: blur(3px); animation: fadeIn 0.25s ease both; cursor: pointer; }
 .stamp-card { display: grid; justify-items: center; gap: 10px; padding: 34px 46px 28px; border-radius: 26px; background: var(--surface); box-shadow: 0 40px 90px rgba(0, 0, 0, 0.35); text-align: center; animation: popIn 0.45s var(--ease) both; max-width: min(520px, 92vw); }
 .stamp { font-size: clamp(44px, 7vw, 72px); font-weight: 900; letter-spacing: 0.08em; padding: 6px 26px; border: 6px solid currentColor; border-radius: 14px; transform: rotate(-8deg); animation: stampIn 0.55s 0.12s cubic-bezier(0.2, 1.6, 0.4, 1) both; mix-blend-mode: multiply; }
 .stamp-overlay.veto .stamp { color: #e0445b; }
 .stamp-overlay.paid .stamp { color: #12a37a; }
-.stamp-overlay.approved .stamp { color: #6d3df5; font-size: clamp(34px, 5vw, 52px); }
+.stamp-overlay.approved .stamp { color: #096640; font-size: clamp(34px, 5vw, 52px); }
 [data-theme="dark"] .stamp { mix-blend-mode: normal; }
 .stamp-sub { font-size: 20px; font-weight: 800; margin-top: 8px; animation: rise 0.5s 0.45s var(--ease) both; }
 .stamp-line { color: var(--muted); font-size: 14px; animation: rise 0.5s 0.55s var(--ease) both; }

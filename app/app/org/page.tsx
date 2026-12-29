@@ -123,7 +123,7 @@ function OrgPanel() {
           <div style={{ marginTop: 6 }}><OrgBadge name={org} light /></div>
         </div>
         <div className="grid" style={{ gap: 8, justifyItems: "end" }}>
-          <select className="input" style={{ minWidth: 250, color: "#2a1a12", background: "#fffaf3" }} value={org} onChange={(e) => setName(e.target.value)} aria-label="Organization">
+          <select className="input" style={{ minWidth: 250 }} value={org} onChange={(e) => setName(e.target.value)} aria-label="Organization">
             {known.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
           <button className="btn white" onClick={exportCsv} disabled={!state}>Export CSV</button>

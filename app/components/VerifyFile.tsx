@@ -48,7 +48,7 @@ export default function VerifyFile({ compact = false }: { compact?: boolean }) {
       )}
       <label
         className="card pad"
-        style={{ boxShadow: "none", border: `1px dashed ${drag ? "var(--brand)" : "var(--line, #d9cbb8)"}`, textAlign: "center", cursor: "pointer" }}
+        style={{ boxShadow: "none", border: `1px dashed ${drag ? "var(--brand)" : "var(--line, #dfe5e2)"}`, textAlign: "center", cursor: "pointer" }}
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); check(e.dataTransfer.files?.[0]); }}

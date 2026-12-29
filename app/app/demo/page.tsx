@@ -128,7 +128,7 @@ export default function Demo() {
       <div className="demo-head">
         <div>
           <h1>Follow one zakat, <em>from calculation to receipt</em></h1>
-          <div style={{ color: "#f3e3cc", fontSize: 14, marginTop: 6, maxWidth: 720 }}>
+          <div style={{ color: "#bfe9d4", fontSize: 14, marginTop: 6, maxWidth: 720 }}>
             Every step is a real Solana devnet transaction under the new rules. The roles (a charity, three signers, a supplier, a delivery witness and
             you, the giver) are labelled test keys, the money is test dollars, and this demo campaign never appears in the public lists.
           </div>
