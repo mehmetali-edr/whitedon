@@ -301,3 +301,8 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 
 /* Section tabs on every page (ledger, my donations, charities and signers): the zakat pages' style */
 .giving-site .section-tabs a.on, .giving-site .section-tabs a:hover { background: var(--surface-2); color: var(--giving-strong); }
+
+/* Headings on charity, signer and demo pages: the new design's type */
+.giving-site .pro-page :is(h1, h2, h3) { font-family: var(--giving-font); letter-spacing: -.03em; }
+.giving-site .pro-page h1 { font-weight: 800; }
+.giving-site .pro-page :is(h2, h3) { font-weight: 750; }
