@@ -5,7 +5,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import type { Provider } from "./providers";
-import { TAP_OUTLET, filsToTap, tapKeyProblem, tapOrder, type TapCharge } from "./tapModel";
+import { TAP_EXPIRY_MINUTES, TAP_OUTLET, filsToTap, tapKeyProblem, tapOrder, type TapCharge } from "./tapModel";
 
 const BASE = "https://api.tap.company/v2";
 
@@ -52,6 +52,8 @@ export function tapProvider(key: string): Provider {
           post: { url: `${origin}/api/payments/webhook?provider=tap` },
           reference: { transaction: order, order, idempotent: order },
           description: "WhiteDon test payment (no real money)",
+          // a page left stuck closes the charge after 10 minutes (Tap: 5 to 60, default 30)
+          transaction: { expiry: { period: TAP_EXPIRY_MINUTES, type: "MINUTE" } },
         }),
       });
       const url = c.transaction?.url;

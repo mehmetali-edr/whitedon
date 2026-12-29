@@ -7,12 +7,15 @@ export type Next = { tone: "fair" | "hold" | "warn"; text: string; action: NextA
 const RETRY: NextAction = { kind: "retry", label: "Start a new test payment" };
 
 export function nextFor(p: {
-  state: PayState; method: Method; kept: number; reason?: string; testControls: boolean; resumable: boolean;
+  state: PayState; method: Method; kept: number; reason?: string;
+  /** The provider's page cannot be reopened from here and closes the order by itself (Tap: after 10 minutes). */
+  closesItself?: boolean; testControls: boolean; resumable: boolean;
   settled: boolean; allocated: boolean; delivered: boolean;
 }): Next {
   const aani = p.method === "aani";
   switch (p.state) {
     case "pending":
+      if (p.closesItself && !p.resumable) return { tone: "fair", text: "Waiting for the payment page. This page keeps checking. If the payment page is stuck, close it and start a new test payment: this one closes by itself within 10 minutes, and nothing is taken twice.", action: RETRY };
       return { tone: "fair", text: aani ? "Waiting for the approval in the bank app. This is the same request: nothing is charged twice." : "Waiting for the payment page. This is the same order: nothing is charged twice.",
         action: p.resumable ? { kind: "resume", label: aani ? "Open the request again" : "Open the payment page again" } : { kind: "recheck", label: "Check again" } };
     case "unknown":

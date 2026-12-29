@@ -27,6 +27,10 @@ test("dead ends get a way on: failed, cancelled, expired, refunded, chargeback, 
 test("waiting resumes the same order; unknown re-checks; neither opens a new payment", () => {
   assert.equal(nextFor({ ...base, state: "pending" }).action?.kind, "resume");
   assert.equal(nextFor({ ...base, state: "pending", resumable: false }).action?.kind, "recheck");
+  // Tap's page cannot be reopened: a stuck payment gets a way out, the old one closes by itself
+  const stuck = nextFor({ ...base, state: "pending", resumable: false, closesItself: true });
+  assert.equal(stuck.action?.kind, "retry");
+  assert.match(stuck.text, /closes by itself within 10 minutes, and nothing is taken twice/);
   assert.equal(nextFor({ ...base, state: "unknown" }).action?.kind, "recheck");
 });
 

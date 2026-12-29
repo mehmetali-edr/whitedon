@@ -8,6 +8,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { ProviderOrder } from "./model";
 
 export const TAP_OUTLET = "tap-test";
+export const TAP_EXPIRY_MINUTES = 10;
 export const TAP_TEST_CARDS = [
   // Tap lists both as approved with 01/39 and CVV 100. Tried 2026-12-29: the Visa passed 3-D Secure, then
   // Tap's shared test account declined it with code 515 ("Declined, Tap"). The Mastercard is not tried yet.

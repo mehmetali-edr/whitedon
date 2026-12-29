@@ -58,7 +58,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   if (!v) return <div className="card pad note" style={{ maxWidth: 560, margin: "40px auto" }}>Checking the payment with the provider…</div>;
   const a = v.amounts;
   const paidOk = v.state === "succeeded" || v.state === "refunded_partial";
-  const nx = nextFor({ state: v.state, method: v.method, kept: a.kept, reason: v.reason, testControls: v.testControls, resumable: !!v.resumeUrl, settled: !!v.steps[1].done, allocated: !!v.steps[2].done, delivered: !!v.steps[3].done });
+  const nx = nextFor({ state: v.state, method: v.method, kept: a.kept, reason: v.reason, closesItself: v.provider === "tap", testControls: v.testControls, resumable: !!v.resumeUrl, settled: !!v.steps[1].done, allocated: !!v.steps[2].done, delivered: !!v.steps[3].done });
   const act = nx.action;
   // a payment that ended without money reaching the charity: no step is still waiting
   const closed = ["failed", "cancelled", "refunded", "chargeback", "needs_review"].includes(v.state);
