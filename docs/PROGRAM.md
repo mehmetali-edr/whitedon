@@ -23,7 +23,7 @@ This is for campaigns on the current rules (`adopt_rules`). The site opens every
 - **One desk key.** One person holds the key that verifies independent signers, suppliers and witnesses.
 - **One upgrade key.** One key can replace the program, and so its rules.
 - **People can lie together.** A charity, a signer and a supplier who agree can still pass off a false invoice. The program checks who signed, not whether the goods were real.
-- **WhiteDon's server.** It holds the AI Auditor key, the sample charity's key and the sandbox registrar. Demo mode also signs with test signer keys on the server. The desk key is not used by the server. Transactions the server signs are listed in the [server log](https://whitedon.vercel.app/audit-log).
+- **WhiteDon's server.** It holds the AI Auditor key, the sample charity's key and a sandbox registrar that verifies test entries; the program lets those work only in test campaigns, which is what the samples are. On the samples the server also holds two of the three signer keys, but not the independent signer's, so it cannot complete a payout alone. Demo mode plays every role with test keys the server derives, the independent signer included, and only on test campaigns. The desk key is not on the server. Transactions the server signs are listed in the [server log](https://whitedon.vercel.app/audit-log).
 - **Records off chain.** Organization approvals, purchase orders and invoice details are kept in WhiteDon's database. Some of them have a fingerprint on Solana.
 - **No external security audit** has been done.
 
@@ -37,7 +37,7 @@ This is for campaigns on the current rules (`adopt_rules`). The site opens every
 
 ## On chain
 
-Program [`Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu`](https://explorer.solana.com/address/Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu?cluster=devnet) on devnet, written with Anchor in one file: [`programs/whitedon/src/lib.rs`](../programs/whitedon/src/lib.rs). It has 25 instructions:
+Program [`Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu`](https://explorer.solana.com/address/Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu?cluster=devnet) on devnet, written with Anchor in one file: [`programs/whitedon/src/lib.rs`](../programs/whitedon/src/lib.rs). It has 31 instructions:
 
 | Instruction | Who | What it does |
 | --- | --- | --- |
@@ -48,15 +48,21 @@ Program [`Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu`](https://explorer.solana
 | `submit_invoice` | charity | Posts an invoice, addressed by the fingerprint of its file |
 | `audit` | AI Auditor | Writes the risk score; can add a hold, never remove one |
 | `approve`, `veto` | signers | Approve, or stop the invoice for good |
+| `approve_signed` | signers | Approves and records who approved, so a replaced signer's approval does not count for the new one |
 | `execute` | anyone | Pays the supplier once every rule is met |
 | `fast_pay` | independent signer | Pays a small invoice before the audit, within the caps |
 | `confirm_delivery` | witness | Confirms that the goods of a paid invoice arrived |
+| `init_zakat_ledger` | anyone | Opens the ledger that counts the campaign's zakat spent |
+| `tag_asnaf` | charity | Tags a pending invoice with a recipient class (asnaf), only before any approval; zakat pays only tagged invoices |
+| `confirm_receipt` | recipient | Confirms receipt with the recipient's own wallet |
+| `issue_receipt_code` | witness | Stores the fingerprint of a one-time code for a recipient without a wallet |
+| `redeem_receipt_code` | anyone, for the recipient | Redeems the code; then the receipt counts as confirmed |
 | `init_ext` | anyone | Creates a campaign's settings account with the defaults |
 | `configure` | charity | Sets the deadline, audit timeout and fast path caps |
 | `propose`, `approve_proposal` | signers | Replace a signer or close the campaign, by threshold |
 | `close_campaign` | charity | Closes its own campaign |
 | `void_invoice` | anyone | Marks an open invoice of an ended campaign as void |
-| `claim_refund` | donor | Takes back a share after the campaign ends |
+| `claim_refund` | donor | Takes back a share of the unspent general gifts after the campaign ends; zakat stays held |
 | `apply_independent`, `apply_supplier`, `apply_witness` | applicant | Apply to a registry with your own wallet |
 | `verify_entry` | desk or sandbox registrar | Verifies, refuses or revokes an entry |
 | `init_config` | upgrade key | Sets the desk and the sandbox registrar, once |
