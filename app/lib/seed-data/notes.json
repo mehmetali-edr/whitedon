@@ -481,6 +481,43 @@
       "mode": "rules",
       "at": 1798391895321,
       "tx": "zEm6viRRtmT1ZdJgPCQLqnkS88yhHdGkDriqeLU1wFU4F3Ze7wpyDLGNqdqH99rTg4VJvx6TRMiNw6E43kVNCRZ"
+    },
+    "5QGGGAFZWLpFknce55rebUjjPfLjkZMbK6LWBGcDqN5w": {
+      "score": 15,
+      "hold": false,
+      "verdict": "No rule found a problem. The price was compared only with sample reference data, so the signers still check it. Normal signer threshold applies.",
+      "reasons": [
+        "Unit price $1.10 is inside the sample reference range for Pine / oak sapling ($0.60–$1.80). That range is demo data, not a market check.",
+        "Invoice would use 61% of everything raised."
+      ],
+      "mode": "rules",
+      "at": 1798573853448,
+      "tx": "5L3CfJEs4NMTuf5NWXHb8vdbUiFqArzzwXXfJMb3e5d1pjM4SbzBdNrQyZ8eT3fvMfviAfwdaBRyofZbEx13rgsi"
+    },
+    "CtaT65xgtRasXmEcdJ2eGg7Txoq89QS8CgHnMh5cFXdz": {
+      "score": 100,
+      "hold": true,
+      "verdict": "Price index: $150.00 per piece is 2292% above the platform's median ($6.27, 12 purchases, range $4.90–$10.55). Held until every signer has seen the comparison. Demo data only (seed and sample campaigns), so this is no evidence about the real price.",
+      "reasons": [
+        "Unit price $150.00 is 1150% above the fair range for Children's book ($4.00–$12.00).",
+        "Invoice would use 50% of everything raised.",
+        "Price index: $150.00 per piece is 2292% above the platform's median ($6.27, 12 purchases, range $4.90–$10.55). Held until every signer has seen the comparison. Demo data only (seed and sample campaigns), so this is no evidence about the real price."
+      ],
+      "mode": "rules",
+      "at": 1798573879122,
+      "tx": "sZUbGoZFxfFBU9EDBoUTUYF97XZNsK7UrYxaiFyE85rk6WnRgaaCEFwRhQpMPaSst7AYw57L9oNpyexyR6wzf6n"
+    },
+    "6xjiV9hjwBDgwhNp8zDG4LK7zXMZ3z9kzaq4mG1fRy4": {
+      "score": 30,
+      "hold": false,
+      "verdict": "No rule found a problem, but there is no price data to compare with. The signers check the price. Normal signer threshold applies.",
+      "reasons": [
+        "No reference price for \"Term tuition (1 student)\"; a human should check it.",
+        "Invoice would use 50% of everything raised."
+      ],
+      "mode": "rules",
+      "at": 1798574005686,
+      "tx": "5YzQXo59FmgKVkaQExyYJUmUEkw2LUAJ9Ea7BcwXfdLFuweKA4gP4w9hTZW27qBi9aGQRdUQ3ui9y66h4WPDb5Nf"
     }
   }
 }

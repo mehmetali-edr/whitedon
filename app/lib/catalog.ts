@@ -42,7 +42,9 @@ export type CampaignMeta = {
 /** The six showcase campaigns, opened on the new rules (v6). Ids from 3e9 keep them clear of the
  *  numbered campaigns (agent campaigns count on from those) and of the sandbox (1e9 to 2e9). */
 const SHOWCASE_BASE = 3_000_000_000;
-export const SHOWCASE_IDS = [1, 2, 3, 4, 5, 6].map((n) => SHOWCASE_BASE + n);
+// 5 and 6 (saplings, scholarships) were rebuilt as 7 and 9 with fitting test suppliers; the old ones are in ARCHIVE.
+// 8 is an unlisted misfire: its invoice name matched "book" prices and the Auditor held it, so 9 replaced it.
+export const SHOWCASE_IDS = [1, 2, 3, 4, 7, 9].map((n) => SHOWCASE_BASE + n);
 export const LEAD_ID = SHOWCASE_IDS[0];
 
 /** Every place, organization and story here is made up for the demo. */
@@ -132,6 +134,13 @@ const old = (id: number, now: number, slug: string, title: string, goalUsd: numb
   ...SAMPLES[now], id, slug: "archive-" + slug, title, goalUsd, urgent: false, location: "Old sample campaign", now: SAMPLES[now].slug,
   blurb: "Archive: a sample campaign from the first version of WhiteDon, on the old rules. It takes no new gifts.",
 });
+/** An earlier sample of a showcase campaign on the new rules, replaced because the test food supplier was paid for something else. */
+function rebuilt(id: number, now: number, slug: string, goalUsd: number, what: string): CampaignMeta & { now: string } {
+  return {
+    ...SAMPLES[now], id, slug: "archive-" + slug, goalUsd, urgent: false, location: "Earlier sample campaign", now: SAMPLES[now].slug,
+    blurb: `Archive: an earlier sample of this campaign. The test food supplier was paid for ${what}, so the sample was rebuilt with a fitting test supplier. It takes no new gifts; gifts and receipts made here stay as they are.`,
+  };
+}
 export const ARCHIVE = [
   old(1, 0, "earthquake-relief", "Earthquake emergency relief", 50000),
   old(2, 1, "village-library", "A library for 300 village kids", 12000),
@@ -141,6 +150,8 @@ export const ARCHIVE = [
   old(6, 5, "engineering-scholarships", "Scholarships for 40 engineering students", 24000),
   old(8, 0, "flood-relief-8", "Flood relief in Rize", 19800),
   old(18, 0, "winter-coats-18", "Winter coats for 200 children in Kars", 9000),
+  rebuilt(SHOWCASE_BASE + 5, 4, "wildfire-saplings-v6", 11000, "its saplings"),
+  rebuilt(SHOWCASE_BASE + 6, 5, "engineering-scholarships-v6", 6000, "its student costs"),
 ];
 export const archived = (id: number) => ARCHIVE.find((m) => m.id === id);
 

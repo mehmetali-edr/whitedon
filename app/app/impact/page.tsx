@@ -132,7 +132,7 @@ export default function Impact() {
                     <span>
                       {c.ext?.closed ? "This campaign was closed" : "This campaign passed its deadline"}.{" "}
                       {rf.status === "already_refunded" && d.refund ? <>You took back <b>{usd(d.refund.amount, 2)}</b> {ago(d.refund.at)}.</>
-                        : rf.status === "held_for_review" ? <><b>{rf.reason}</b> It is not refunded by formula; the charity decides with qualified advice.</>
+                        : rf.status === "held_for_review" ? <><b>{rf.reason}</b> General gifts are refundable; zakat is not refunded by formula.</>
                         : rf.status === "eligible" ? <>What is left of the general gifts goes back to their donors. Your share: <b>{usd(rf.amount ?? 0, 2)}</b>.</>
                         : rf.reason}
                     </span>

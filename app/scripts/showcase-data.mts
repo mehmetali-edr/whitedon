@@ -1,5 +1,7 @@
-// What the six showcase campaigns look like on the new rules (v6). Used by make-samples.mts (the
+// What the showcase campaigns look like on the new rules (v6). Used by make-samples.mts (the
 // invoice PDFs) and seed-showcase-v6.mts (the devnet transactions). Everything here is test data.
+// The saplings and scholarships samples (ids 3e9+7, 3e9+9) replace 3e9+5 and 3e9+6, which had paid
+// the test food supplier for saplings and a stipend; those two are now in the archive.
 import { SUPPLIERS } from "../lib/suppliers";
 import { SHOWCASE_IDS } from "../lib/catalog";
 
@@ -49,11 +51,11 @@ export const STORY: Record<number, Step[]> = {
   ],
   [trees]: [
     { gift: { usd: 100, donor: 5 } }, { gift: { usd: 80, donor: 0 } },
-    { invoice: { file: "sample-invoice-trees-saplings", no: "SAMPLE-5001", date, supplier: 1, qty: 100, item: "Pine / oak sapling", unit: 1.1, end: "paid" } },
+    { invoice: { file: "sample-invoice-trees-saplings-nursery", no: "SAMPLE-5101", date: "2026-12-29", supplier: 4, qty: 100, item: "Pine / oak sapling", unit: 1.1, end: "paid" } },
   ],
   [scholars]: [
     { gift: { usd: 200, donor: 2 } }, { gift: { usd: 100, donor: 4, zakat: true } },
-    { invoice: { file: "sample-invoice-scholarship-stipend", no: "SAMPLE-6001", date, supplier: 1, qty: 1, item: "Monthly student stipend", unit: 150, end: "paid", asnaf: 1 } },
+    { invoice: { file: "sample-invoice-scholarship-term-tuition", no: "SAMPLE-6102", date: "2026-12-29", supplier: 3, qty: 1, item: "Term tuition (1 student)", unit: 150, end: "paid", asnaf: 1 } },
   ],
 };
 export const describe = (i: Invoice) => `${i.qty} × ${i.item} @ $${i.unit}`;

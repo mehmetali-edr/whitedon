@@ -26,8 +26,11 @@ test("donations keep their own address (quiet gifts are matched by it), old ones
   assert.deepEqual(p.all("campaign").map((c) => c.publicKey), ["campaignPda"]);
 });
 
-test("a main type that cannot be read fails the read, as before", () => {
-  assert.throws(() => partition([acc("c", 2, 0xff)], coder).all("campaign"), /cannot decode campaign/);
+test("one campaign that cannot be read is left out with a warning; the others still load", () => {
+  const warnings: string[] = [];
+  const p = partition([acc("bad", 2, 0xff), acc("good", 2, 1)], coder, (m) => warnings.push(m));
+  assert.deepEqual(p.all("campaign").map((c) => c.publicKey), ["good"]);
+  assert.match(warnings.join(" "), /left out campaign bad/);
 });
 
 test("an unreadable optional type or config is left out with a warning, never fatal", () => {

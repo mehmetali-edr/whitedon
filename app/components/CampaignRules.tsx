@@ -1,6 +1,6 @@
 "use client";
 // Charity panel: on-chain rules of a campaign the connected wallet runs (v5): a deadline after which
-// donors can take back what is left, how long the AI Auditor may take, the disaster fast path caps,
+// general gifts can be taken back (unused zakat stays held), how long the AI Auditor may take, the disaster fast path caps,
 // and closing the campaign. Every change is signed by the campaign authority's own wallet.
 import { useEffect, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -43,11 +43,11 @@ export default function CampaignRules({ campaigns }: { campaigns: CampaignView[]
   return (
     <div className="card pad grid" style={{ gap: 10 }}>
       <h2 style={{ fontSize: 19 }}>Campaign rules on chain</h2>
-      <div className="note">A deadline (after it, donors take back what is left), how long the AI Auditor may take before an invoice needs every signer, and a small disaster fast path that one signer can pay at once. The program enforces all of it; the caps can never exceed $500 per invoice and $2,000 a day.</div>
+      <div className="note">A deadline (after it, general gifts can be taken back; unused zakat stays held, releasing it is not built yet), how long the AI Auditor may take before an invoice needs every signer, and a small disaster fast path that one signer can pay at once. The program enforces all of it; the caps can never exceed $500 per invoice and $2,000 a day.</div>
       {!c ? (
         <div className="note">Connect the wallet that runs a campaign (its on-chain authority) to change its rules. In the <a className="x" href="/sandbox">role sandbox</a>, pick the charity role.</div>
       ) : ended(c) ? (
-        <div className="verdict hold">{campaignName(c.id)} has {c.ext?.closed ? "been closed" : "passed its deadline"}. Nothing more is paid out and no new gifts are taken. Left in the vault: {usd(fundOf(c).vault, 2)} ({usd(fundOf(c).refunded, 2)} returned so far).{fundOf(c).zakatHeld === null ? " The zakat ledger could not be read, so how much of it is unused zakat is not known yet." : fundOf(c).zakatHeld! > 0 ? ` Of it, ${usd(fundOf(c).zakatHeld!, 2)} is unused zakat. Unused zakat is held for review: it is not refunded by formula and waits for the charity's decision with qualified advice.` : " General gifts go back to donors pro rata."}</div>
+        <div className="verdict hold">{campaignName(c.id)} has {c.ext?.closed ? "been closed" : "passed its deadline"}. Nothing more is paid out and no new gifts are taken. Left in the vault: {usd(fundOf(c).vault, 2)} ({usd(fundOf(c).refunded, 2)} returned so far).{fundOf(c).zakatHeld === null ? " The zakat ledger could not be read, so how much of it is unused zakat is not known yet." : fundOf(c).zakatHeld! > 0 ? ` Of it, ${usd(fundOf(c).zakatHeld!, 2)} is unused zakat. Unused zakat stays held; releasing it is not built yet. General gifts are refundable.` : " General gifts go back to donors pro rata."}</div>
       ) : (
         <>
           {mine.length > 1 && (
@@ -67,8 +67,8 @@ export default function CampaignRules({ campaigns }: { campaigns: CampaignView[]
               fastDailyCap: Math.max(f.fastCap, f.fastDailyCap),
             }), "Rules saved on chain.")}>{busy === "cfg" ? "Waiting for your wallet…" : "Save rules (sign)"}</button>
             <button className="btn danger sm" disabled={busy !== null} onClick={() => {
-              if (confirm(`Close ${campaignName(c.id)}? Pending invoices can no longer be paid and donors can take back what is left. This cannot be undone.`))
-                run("close", () => closeCampaign(connection, wallet, c), "Campaign closed. Donors can now take back their share on My giving.");
+              if (confirm(`Close ${campaignName(c.id)}? Pending invoices can no longer be paid. General gifts are refundable; unused zakat stays held, releasing it is not built yet. This cannot be undone.`))
+                run("close", () => closeCampaign(connection, wallet, c), "Campaign closed. Donors can take back their general gifts on My giving; unused zakat stays held.");
             }}>Close the campaign</button>
           </div>
         </>

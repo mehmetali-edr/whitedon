@@ -6,6 +6,8 @@ import RailCarousel, { type CarouselHandle } from "./RailCarousel";
 import { CATEGORIES, type CampaignMeta } from "@/lib/catalog";
 import { type CampaignView, usd } from "@/lib/chain";
 import { zakatEligible } from "@/lib/zakat";
+import { zakatLabel } from "@/lib/zakatLabel";
+import { useZakatReviews } from "@/lib/useZakatReviews";
 import { IconHeart, IconMoonStar } from "./Icons";
 
 const savedKey = "whitedon-saved-campaigns";
@@ -39,6 +41,7 @@ export default function CampaignShelf({
   const [expanded, setExpanded] = useState(false);
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
   const [saved, setSaved] = useState<number[]>([]);
+  const reviews = useZakatReviews();
   const rail = useRef<CarouselHandle>(null);
   useEffect(() => {
     try {
@@ -77,7 +80,7 @@ export default function CampaignShelf({
               {zakat && (
                 <figcaption>
                   <IconMoonStar />
-                  Zakat eligible
+                  {zakatLabel(m.id, reviews, true)}
                 </figcaption>
               )}
             </figure>
@@ -150,7 +153,7 @@ export default function CampaignShelf({
           )}
         </div>
       </div>
-      <p className="shelf-caption">Sample campaigns with test money</p>
+      <p className="shelf-caption">Sample campaigns with test money. Pictures are illustrations, not photos of real recipients.</p>
       {expanded ? (
         <>
           <div className="shelf-tabs">

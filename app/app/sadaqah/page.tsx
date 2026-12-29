@@ -33,7 +33,7 @@ export default function Sadaqah() {
       <div className="cards">
         {list.map((m) => <CampaignCard key={m.id} meta={m} c={byId.get(m.id)} />)}
       </div>
-      <p className="note" style={{ marginTop: 18 }}>Made-up causes and places, run with test dollars. <Link className="x" href="/archive">Archive: first version, old rules</Link></p>
+      <p className="note" style={{ marginTop: 18 }}>Made-up causes and places, run with test dollars. <Link className="x" href="/archive">Archive: earlier samples</Link></p>
     </>
   );
 }

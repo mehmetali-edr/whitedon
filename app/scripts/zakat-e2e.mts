@@ -74,7 +74,7 @@ try {
 } catch (e) {
   ok("no niyyah refused: " + (e as Error).message);
 }
-const splits = [{ campaign: 3000000001, amount: 3, kind: "zakat" }, { campaign: 3000000006, amount: 2, kind: "zakat" }, { campaign: 3000000004, amount: 1, kind: "sadaqah" }];
+const splits = [{ campaign: 3000000001, amount: 3, kind: "zakat" }, { campaign: 3000000009, amount: 2, kind: "zakat" }, { campaign: 3000000004, amount: 1, kind: "sadaqah" }];
 const p = await api({ action: "prepare", kind: "pay", wallet, balance, nisab, niyyah: true, splits });
 const tx = await buildDonateTx(conn, kp.publicKey, splits.filter((s) => s.kind === "zakat").map((s) => ({ campaignId: s.campaign, amount: s.amount })), KIND.zakat);
 const t2 = await buildDonateTx(conn, kp.publicKey, [{ campaignId: 3000000004, amount: 1 }], KIND.gift);

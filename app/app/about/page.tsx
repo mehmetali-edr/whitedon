@@ -11,7 +11,7 @@ export default function About() {
         <div>
           <h1 style={{ fontSize: 30 }}>Who is behind WhiteDon</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
-            WhiteDon is a donation platform on Solana where a gift is paid out only against an invoice, only with an independent signer&apos;s approval, and where a witness confirms who received the goods.
+            WhiteDon is a donation platform on Solana where a gift is paid out only against an invoice, only with an independent signer&apos;s approval, and where a witness confirms the delivery.
           </p>
         </div>
       </div>
@@ -31,6 +31,7 @@ export default function About() {
             <li>The money: test dollars with no value.</li>
             <li>The campaigns, places, organizations, suppliers, accountant and witness: made up. WhiteDon plays these roles with test keys.</li>
             <li>The delivery photo: a stock picture.</li>
+            <li>Pictures are illustrations, not photos of real recipients.</li>
           </ul>
         </div>
       </div>

@@ -21,6 +21,8 @@ export const TITLE_TR: Record<number, string> = {
   3000000004: "Sokak hayvanlarına kış barınağı",
   3000000005: "Yangın sonrası 10.000 fidan",
   3000000006: "40 mühendislik öğrencisine burs",
+  3000000007: "Yangın sonrası 10.000 fidan",
+  3000000009: "40 mühendislik öğrencisine burs",
 };
 
 export const T = {

@@ -22,6 +22,7 @@ import { InkindSection } from "@/components/Inkind";
 import { Deliveries, IndependentPanel, PayeeLabel, RulesBadge } from "@/components/Rules";
 import { Glyph } from "@/components/Glyph";
 import { FundTag } from "@/components/Bits";
+import { photoCounts } from "@/lib/photoRepeat";
 import { QUIET_NAME, hidden, useQuiet } from "@/lib/quiet";
 import QuietToggle from "@/components/QuietToggle";
 import ShareTrack from "@/components/ShareTrack";
@@ -44,6 +45,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
   const c = state?.campaigns.find((x) => x.id === meta.id);
   const live = feed?.matches.find((m) => m.campaign === meta.id);
   const invoices = state?.invoices.filter((i) => i.campaign === meta.id) ?? [];
+  const photos = photoCounts(invoices);
   const donations = state?.donations.filter((d) => d.campaign === meta.id) ?? [];
   const old = archived(meta.id);
   const view = c ?? { raised: 0, goal: meta.goalUsd, spent: 0 };
@@ -57,7 +59,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
           <div className="row wrap">
             {isPublicId(meta.id) && <span className="chip">Sample campaign</span>}
             {isCharityId(meta.id) && state?.registry?.independents.find((i) => i.wallet === c?.rules?.independent)?.sandbox && <span className="chip warn">Test campaign</span>}
-            {old && <span className="chip warn">Archive: old rules</span>}
+            {old && <span className="chip warn">{c?.rules ? "Archive: earlier sample" : "Archive: old rules"}</span>}
             {meta.urgent && <span className="chip urgent">Urgent</span>}
             {c && <RulesBadge c={c} />}
           </div>
@@ -70,7 +72,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
 
       <div className="c-grid">
         <div className="grid">
-          {old && <div className="verdict wait">This is a sample campaign from the first version of WhiteDon, on the old rules; WhiteDon&apos;s own test keys signed every step. It takes no new gifts. <Link className="x" href={`/campaign/${old.now}`}>See the campaign on the new rules →</Link></div>}
+          {old && <div className="verdict wait">{c?.rules ? <>This is an earlier sample of this campaign on the new rules. Its invoice was paid to the test food supplier, so it was rebuilt with a fitting test supplier. It takes no new gifts; gifts and receipts made here stay as they are. <Link className="x" href={`/campaign/${old.now}`}>See the current sample →</Link></> : <>This is a sample campaign from the first version of WhiteDon, on the old rules; WhiteDon&apos;s own test keys signed every step. It takes no new gifts. <Link className="x" href={`/campaign/${old.now}`}>See the campaign on the new rules →</Link></>}</div>}
           {live && <EventCard m={live} />}
           <div className="card pad grid" style={{ gap: 16 }}>
             <p style={{ margin: 0, fontSize: 16 }}>{meta.blurb}</p>
@@ -84,10 +86,10 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
             {c?.ext && (
               <div className="row wrap" style={{ gap: 8 }}>
                 {ended(c) ? (
-                  <span className="chip bad">{c.ext.closed ? "Closed" : "Deadline passed"}: donors take back what is left ({usd(c.ext.refunded, 2)} returned)</span>
+                  <span className="chip bad">{c.ext.closed ? "Closed" : "Deadline passed"}: general gifts can be taken back ({usd(c.ext.refunded, 2)} returned); unused zakat stays held</span>
                 ) : (
                   <>
-                    {c.ext.deadline > 0 && <span className="chip" title="After the deadline nothing more is paid out and donors can take back what is left">Deadline {new Date(c.ext.deadline * 1000).toLocaleDateString()}</span>}
+                    {c.ext.deadline > 0 && <span className="chip" title="After the deadline nothing more is paid out. General gifts are refundable. Unused zakat stays held; releasing it is not built yet.">Deadline {new Date(c.ext.deadline * 1000).toLocaleDateString()}</span>}
                     {c.ext.fastCap > 0 && <span className="chip warn" title="One signer may pay a small invoice at once; the AI Auditor reviews it afterwards"><Glyph name="bolt" size={13} /> Disaster fast path: up to {usd(c.ext.fastCap)} an invoice, {usd(c.ext.fastDailyCap)} a day</span>}
                     {c.ext.auditTimeout < 48 * 3600 && <span className="chip" title="If the AI Auditor does not answer in time, the invoice needs every signer">Auditor timeout {Math.round(c.ext.auditTimeout / 60)} min</span>}
                   </>
@@ -114,7 +116,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
                     {inv.audited && <> · AI risk {inv.aiScore}/100</>} · {ago(inv.time)}
                   </div>
                   <InvoiceProof inv={inv} />
-                  <Deliveries inv={inv} reg={state?.registry} />
+                  <Deliveries inv={inv} reg={state?.registry} photos={photos} />
                 </div>
                 <StatusChip inv={inv} required={c ? requiredApprovals(c, inv) : undefined} />
               </div>
@@ -225,7 +227,7 @@ function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { camp
       </div>
       <input className="input" type="number" min={1} value={amount} onChange={(e) => setAmount(Math.max(1, Number(e.target.value)))} aria-label="Custom amount in dollars" />
       {verified === false && <div className="verdict hold">{org} is not verified yet, so this campaign takes no donations. <Link className="x" href="/org/desk">Verification desk →</Link></div>}
-      {over && <div className="verdict hold">This campaign has ended, so it takes no more gifts. Donors can take back their share on <Link className="x" href="/impact">My giving</Link>.</div>}
+      {over && <div className="verdict hold">This campaign has ended, so it takes no more gifts. General gifts can be taken back on <Link className="x" href="/impact">My giving</Link>. Unused zakat stays held; releasing it is not built yet.</div>}
       <QuietToggle on={quiet} set={setQuiet} />
       <button className="btn" onClick={donate} disabled={busy || !!low || verified === false || over}>
         {busy ? "Waiting for wallet…" : publicKey ? `Give ${usd(amount)} as sadaqah` : "Connect wallet to give"}

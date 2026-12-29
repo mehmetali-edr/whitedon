@@ -29,6 +29,7 @@ import ZakatWallets, { NO_WALLETS, type WalletSum } from "@/components/ZakatWall
 import { ASSETS_KEY, NISAB_METHODS, calcZakat, cents, methodOf, readSaved, remainingOf, usdOf, type Basis, type Saved } from "@/lib/zakatCalc";
 import PeopleBar, { usePeople } from "@/components/People";
 import { ME, WAKALAH_NOTE, personHash, personKey, personName } from "@/lib/people";
+import { ZAKAT_REFUND_NOTE } from "@/lib/zakatLabel";
 import { periodReminder } from "@/lib/backup";
 import type { Review } from "@/lib/zakatReport";
 import QuietToggle from "@/components/QuietToggle";
@@ -332,7 +333,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   const paidAll = !!v?.hawl && complete && paidPeriod > 0 && remaining <= 0;
   // one line that always says what to do now, with the one button that does it
   type Next = { text: string; button?: string; act?: () => void; href?: string };
-  const next: Next = !publicKey ? { text: demoTrack ? "Connect a wallet to practice a full zakat year with test money. Your personal records stay separate." : "Connect your Solana wallet to track your zakat year, pay eligible campaigns and keep your receipts.", button: "Connect wallet", act: () => setVisible(true) }
+  const next: Next = !publicKey ? { text: demoTrack ? "Connect a wallet to practice a full zakat year with test money. Your personal records stay separate." : "Connect your Solana wallet to track your zakat year, pay campaigns in the zakat category and keep your receipts.", button: "Connect wallet", act: () => setVisible(true) }
     : !sess.active ? { text: "Sign in with your wallet (free, no transaction). Your zakat records stay private.", button: busy === "signin" ? "Waiting for your wallet…" : "Sign in", act: signIn }
     : !chosen ? { text: "Choose a nisab method in step 2.", button: "Go to step 2", act: () => go("nisab") }
     : !v?.hawl && calc?.status === "unknown" ? { text: resultText("unknown") + " Enter the price yourself in step 2, or wait for a live price." }
@@ -534,7 +535,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                   <Link className="btn sm" href="/zakat/statement">Open my statement</Link>
                 </div>
               ) : (<>
-              <div className="note">Suggested split (a rule, not AI): the {usd(remaining, 2)} left for this period is shared by what each eligible campaign still needs. Change any amount.</div>
+              <div className="note">Suggested split (a rule, not AI): the {usd(remaining, 2)} left for this period is shared by what each zakat-category campaign still needs. Change any amount.</div>
               {plan && alloc.lines.map((p) => {
                 const cand = cands.find((x) => x.id === p.campaign);
                 return (
@@ -545,7 +546,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                 );
               })}
               {Object.keys(custom).length > 0 && <button className="linkish note" style={{ justifySelf: "start" }} onClick={() => setCustom({})}>Back to the suggested split</button>}
-              {alloc.undistributed > 0 && <div className="note">{usd(centsToUsd(alloc.undistributed), 2)} could not be placed: the eligible campaigns need less than that, or take a token this wallet does not hold. Type an amount yourself, or pay it later.</div>}
+              {alloc.undistributed > 0 && <div className="note">{usd(centsToUsd(alloc.undistributed), 2)} could not be placed: the zakat-category campaigns need less than that, or take a token this wallet does not hold. Type an amount yourself, or pay it later.</div>}
               {plan.overpay > 0 && (
                 <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={overpayOk} onChange={(e) => setOverpayOk(e.target.checked)} /> <span className="note">I mean to give {usd(centsToUsd(plan.overpay), 2)} more zakat than is left for this period (it is recorded as zakat, not turned into sadaqah).</span></label>
               )}
@@ -564,7 +565,8 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
               </details>
               <label className={"niyyah " + (niyyah ? "on" : "")}>
                 <span className="row" style={{ gap: 8 }}><input type="checkbox" checked={niyyah} onChange={(e) => setNiyyah(e.target.checked)} /> <b>{forOther ? `Niyyah: I intend this payment as ${name}'s zakat` : "Niyyah: I intend this payment as my zakat"}</b></span>
-                <span className="note">Zakat needs the intention. WhiteDon passes it to the campaigns as your agent (wakalah); the receipt records that you confirmed it.</span>
+                <span className="note">Zakat needs the intention. In a real campaign the licensed charity is your agent (wakalah). WhiteDon only records what happens; the receipt records that you confirmed it.</span>
+                <span className="note">{ZAKAT_REFUND_NOTE}</span>
               </label>
               {forOther && (
                 <label className={"niyyah " + (onBehalf ? "on" : "")}>

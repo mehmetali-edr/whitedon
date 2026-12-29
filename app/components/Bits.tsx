@@ -4,6 +4,8 @@ import { CATEGORIES, type CampaignMeta } from "@/lib/catalog";
 import { explorer, usd, type CampaignView, type InvoiceView } from "@/lib/chain";
 import { ELIGIBILITY_NOTE, SADAQAH_WHY, asnafLabel, asnafLong, asnafOf } from "@/lib/zakat";
 import { CatGlyph } from "./Glyph";
+import { zakatLabel } from "@/lib/zakatLabel";
+import { useZakatReviews } from "@/lib/useZakatReviews";
 
 export function Progress({ c }: { c: Pick<CampaignView, "raised" | "goal" | "spent"> }) {
   const pct = Math.min(100, (c.raised / c.goal) * 100);
@@ -27,9 +29,10 @@ export function Progress({ c }: { c: Pick<CampaignView, "raised" | "goal" | "spe
 /** "Zakat · Fuqara, Masakin" or "Sadaqah": follows the on-chain zakat rule. */
 export function FundTag({ meta, inline }: { meta: CampaignMeta; inline?: boolean }) {
   const a = asnafOf(meta);
+  const reviews = useZakatReviews();
   return (
-    <span className={`fund-tag ${a.length ? "zakat" : "sadaqah"}${inline ? " inline" : ""}`} title={a.length ? `Zakat-eligible. Asnaf: ${asnafLong(a)}. ${ELIGIBILITY_NOTE}` : `Sadaqah only. ${SADAQAH_WHY[meta.category] ?? ""}`}>
-      {a.length ? <>Zakat · {asnafLabel(a)}</> : "Sadaqah"}
+    <span className={`fund-tag ${a.length ? "zakat" : "sadaqah"}${inline ? " inline" : ""}`} title={a.length ? `${zakatLabel(meta.id, reviews)}. Asnaf: ${asnafLong(a)}. ${ELIGIBILITY_NOTE}` : `Sadaqah only. ${SADAQAH_WHY[meta.category] ?? ""}`}>
+      {a.length ? <>{zakatLabel(meta.id, reviews, true)} · {asnafLabel(a)}</> : "Sadaqah"}
     </span>
   );
 }

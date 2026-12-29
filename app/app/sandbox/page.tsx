@@ -149,7 +149,7 @@ export default function Sandbox() {
             Your browser makes a test key for the charity, three signers (one the independent signer, a test accountant role), a supplier, a delivery witness and a donor. The keys never
             leave this browser. Each step below is signed by the role that acts, and the program on Solana checks it: under the new rules nothing is paid without
             the independent signer, only a registered supplier can be paid, and the charity cannot pay itself. WhiteDon keeps only the AI Auditor and a
-            sandbox test registrar, and every transaction they sign is in the <Link className="x" href="/audit-log">server log</Link>.
+            sandbox test registrar, and the transactions they sign are in the <Link className="x" href="/audit-log">server log</Link>.
           </p>
         </div>
       </div>
