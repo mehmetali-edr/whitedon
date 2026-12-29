@@ -110,7 +110,7 @@ function Signers() {
         <div>
           <h1 style={{ fontSize: 30 }}>Sign as one of the vault keyholders</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 680 }}>
-            Every campaign vault has three independent signers. You sign in your own wallet: the server only prepares the transaction, and the program checks on chain that your key is one of the campaign&apos;s signers. You are a signer on {seats.size} campaign{seats.size === 1 ? "" : "s"}.
+            Every campaign vault has three signers, one of them the independent signer. You sign in your own wallet: the server only prepares the transaction, and the program checks on chain that your key is one of the campaign&apos;s signers. You are a signer on {seats.size} campaign{seats.size === 1 ? "" : "s"}.
           </p>
         </div>
       </div>
@@ -215,7 +215,7 @@ function Signers() {
                     <div className="note">{campaignName(p.campaign)} · {p.approvals.length}/{c.threshold} signers · {ago(p.time)}</div>
                   </div>
                   {mine ? <span className="chip ok">You agreed</span> : (
-                    <button className="btn sm" disabled={busy !== null} onClick={() => run(p.pda, () => approveProposal(connection, wallet, c, p.pda), p.kind === "close" ? "Agreed. If that was the last signature, the campaign is closed and refunds are open." : "Agreed. If that was the last signature, the signer was replaced.")}>Agree (sign)</button>
+                    <button className="btn sm" disabled={busy !== null} onClick={() => run(p.pda, () => approveProposal(connection, wallet, c, p.pda), p.kind === "close" ? "Agreed. If that was the last signature, the campaign is closed and general gifts can be taken back." : "Agreed. If that was the last signature, the signer was replaced.")}>Agree (sign)</button>
                   )}
                 </div>
               );
@@ -234,7 +234,7 @@ function Signers() {
                 </div>
                 <div className="row wrap" style={{ gap: 8 }}>
                   <button className="btn sm" disabled={busy !== null || !gov.old || !gov.next} onClick={() => run("rot", () => propose(connection, wallet, govC, "rotate", gov.old, gov.next), "Proposal signed. It applies once enough signers agree.")}>Propose the replacement</button>
-                  <button className="btn danger sm" disabled={busy !== null} onClick={() => run("close", () => propose(connection, wallet, govC, "close"), "Proposal to close signed. Once enough signers agree, pending invoices die and donors can claim refunds.")}>Propose closing this campaign</button>
+                  <button className="btn danger sm" disabled={busy !== null} onClick={() => run("close", () => propose(connection, wallet, govC, "close"), "Proposal to close signed. Once enough signers agree, pending invoices die and donors can take back their general gifts; unused zakat stays held.")}>Propose closing this campaign</button>
                 </div>
               </div>
             )}

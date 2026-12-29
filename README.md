@@ -52,13 +52,13 @@ For campaigns on the current rules, which the site uses for every new campaign:
 - No payout without the independent signer, who cannot be voted out.
 - A hold cannot be removed.
 - The same file cannot be invoiced twice in one campaign. A changed copy counts as a new file.
-- After a campaign closes, donors can claim back their share of what is left.
+- After a campaign closes, donors can claim back their share of unspent general gifts. Unused zakat stays held; releasing it is not built yet.
 
 Two exceptions to "audited first": if the auditor does not answer in time, **every** signer must approve. If a campaign turns on the disaster fast path, the independent signer alone can pay up to $500 per invoice and $2,000 per day, and the audit comes after.
 
 ## What still needs trust
 
-- One person holds the key that verifies suppliers, independent signers and witnesses. One key can upgrade the program.
+- One person holds the key that verifies real suppliers, independent signers and witnesses. The server holds a sandbox test registrar that verifies test entries; the program lets those work only in test campaigns, which is what the sample campaigns are. On the samples the server also holds two of the three signer keys, but not the independent signer's, so it cannot complete a payout alone. One key can upgrade the program.
 - People who agree to lie together can still pass off a false invoice. The program checks who signed, not whether the goods were real.
 - The AI Auditor checks prices and flags risk. It can hold an invoice, but it can never approve or pay one. It does not prove that an invoice is true, and it can be wrong.
 - Organization approvals and invoice details are kept in WhiteDon's database.

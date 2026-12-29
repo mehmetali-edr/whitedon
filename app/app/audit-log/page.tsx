@@ -24,9 +24,11 @@ export default function AuditLogPage() {
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 760 }}>
             <b>In demo mode the server plays every role</b>, the independent signer included: those keys are marked &quot;demo&quot; below and
             act only on test campaigns. In the role sandbox your browser holds the role keys, and the server&apos;s sandbox test registrar verifies
-            them for test campaigns. On real campaigns with the <Link className="x" href="/registry">new rules</Link>, none of the server&apos;s keys can
-            approve a payout or verify a supplier: the independent signer and the verification desk (<span className="mono">3N3b…91tR</span>, not
-            held by the server) sign in their own wallets.
+            them for test campaigns. On the sample campaigns with the <Link className="x" href="/registry">new rules</Link>, the server holds two of the
+            three signer keys (the field and community signers), but it cannot complete a payout: every payout also needs the independent signer
+            (<span className="mono">FAkj…VJWq</span>), whose key is not on the server. That signer and the sample suppliers are test entries verified
+            by the server&apos;s sandbox test registrar, so on chain these are test campaigns. A real campaign needs an independent signer and suppliers
+            verified by the verification desk (<span className="mono">3N3b…91tR</span>), whose key is not on the server either.
           </p>
         </div>
       </div>

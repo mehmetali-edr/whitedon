@@ -10,7 +10,7 @@ This is for campaigns on the current rules (`adopt_rules`). The site opens every
 - Nothing is paid without the independent signer. The other signers cannot vote that signer out.
 - A payout needs the campaign's threshold (2 of 3 on this site). An invoice on hold needs every signer.
 - The same file cannot be invoiced twice **in one campaign**. A changed or re-saved copy has a new fingerprint, so the program cannot recognise it. The site and the AI Auditor look for such repeats, but that is a check, not a guarantee.
-- When a campaign is closed or its deadline passes, invoices stop and donors can claim back their share of what is left.
+- When a campaign is closed or its deadline passes, invoices stop and donors can claim back their share of unspent general gifts. Unused zakat stays held; releasing it is not built yet.
 - Test entries from the sandbox work only in test campaigns.
 
 **Two exceptions to "audited first":**
