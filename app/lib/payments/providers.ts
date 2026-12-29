@@ -19,12 +19,13 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { store, update } from "../store";
 import { WORK_PREFIX, demoTtl } from "../workStore";
-import { AANI_EXPIRY_SECS, methodOf, simState, type Method, type ProviderOrder, type Terms } from "./model";
+import { AANI_EXPIRY_SECS, methodOf, simState, type Method, type ProviderName, type ProviderOrder, type Terms } from "./model";
+import { tapConfig, tapProvider } from "./tap";
 
 export interface Provider {
-  name: "ngenius" | "simulated";
+  name: ProviderName;
   outlet: string;
-  createOrder(t: Terms, merchantRef: string, returnUrl: string, cancelUrl: string): Promise<{ reference: string; payUrl: string }>;
+  createOrder(t: Terms, merchantRef: string, returnUrl: string, cancelUrl: string): Promise<{ reference: string; payUrl: string; merchantOrder?: string }>;
   getOrder(reference: string): Promise<ProviderOrder>;
 }
 
@@ -105,14 +106,32 @@ const simulated: Provider = {
   },
 };
 
-/** The provider new payments use: N-Genius when its keys are set, the simulation otherwise. */
-export function provider(): Provider {
+/**
+ * The provider a new payment uses. Aani is always the simulation. Card: N-Genius when its keys are
+ * set, else Tap when a Tap TEST key is set, else the simulation.
+ */
+export function provider(method: Method = "card"): Provider {
+  if (method === "aani") return simulated;
   const key = process.env.NGENIUS_API_KEY, outlet = process.env.NGENIUS_OUTLET_REF;
-  return key && outlet ? ngenius(key, outlet) : simulated;
+  if (key && outlet) return ngenius(key, outlet);
+  const tap = tapConfig();
+  return tap.key ? tapProvider(tap.key) : simulated;
+}
+/** Which card provider is in use here, and why Tap is not, for the status line. */
+export function cardProviderInfo(): { name: ProviderName; note: string } {
+  if (process.env.NGENIUS_API_KEY && process.env.NGENIUS_OUTLET_REF) return { name: "ngenius", note: "N-Genius" };
+  const tap = tapConfig();
+  if (tap.key) return { name: "tap", note: "Tap test mode" };
+  return { name: "simulated", note: tap.problem === "not set" ? "simulation (no provider connected)" : `simulation (Tap key ${tap.problem})` };
 }
 /** The provider a stored payment was made with: a simulated payment is never read from N-Genius. */
-export function providerFor(name: "ngenius" | "simulated"): Provider {
+export function providerFor(name: ProviderName): Provider {
   if (name === "simulated") return simulated;
+  if (name === "tap") {
+    const tap = tapConfig();
+    if (!tap.key) throw new Error(`The Tap test key is ${tap.problem} on this server.`);
+    return tapProvider(tap.key);
+  }
   const key = process.env.NGENIUS_API_KEY, outlet = process.env.NGENIUS_OUTLET_REF;
   if (!key || !outlet) throw new Error("N-Genius keys are not set on this server.");
   return ngenius(key, outlet);

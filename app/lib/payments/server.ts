@@ -44,7 +44,6 @@ export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown, me
 /** Step 1: the server fixes the terms. The person confirms these, and only these. */
 export async function quote(slug: unknown, purpose: unknown, amountAed: unknown, method: unknown = "card", now = Math.floor(Date.now() / 1000)) {
   const terms = termsFor(slug, purpose, amountAed, method);
-  if (terms.method === "aani" && provider().name !== "simulated") throw new Error("Aani is not connected on this server yet.");
   const q = id(16);
   await store.set<Quote>(quoteKey(q), { terms, expiresAt: now + QUOTE_SECONDS }, demoTtl(quoteKey(q)));
   return { quoteId: q, terms, expiresAt: now + QUOTE_SECONDS };
@@ -63,9 +62,9 @@ export async function createPayment(quoteId: unknown, origin: string, ownerHash?
   }, demoTtl(quoteKey(quoteId)));
   if (!terms) throw new Error("This confirmation has expired or was already used. Confirm the payment again.");
   const t: Terms = terms;
-  const p = provider();
+  const p = provider(t.method ?? "card");
   const order = await p.createOrder(t, pid, `${origin}/pay-card/return?ref=${pid}`, `${origin}/pay-card/return?ref=${pid}&cancelled=1`);
-  const rec: PaymentRecord = { id: pid, provider: p.name, providerOrder: order.reference, outlet: p.outlet, terms: t, ...(ownerHash ? { ownerHash } : {}), state: "pending", refundedFils: 0, events: [{ at: now, source: "create", state: "pending", note: `order ${order.reference} created for ${filsText(t.amountFils)}` }], createdAt: now, updatedAt: now };
+  const rec: PaymentRecord = { id: pid, provider: p.name, providerOrder: order.reference, outlet: p.outlet, ...(order.merchantOrder ? { merchantOrder: order.merchantOrder } : {}), terms: t, ...(ownerHash ? { ownerHash } : {}), state: "pending", refundedFils: 0, events: [{ at: now, source: "create", state: "pending", note: `order ${order.reference} created for ${filsText(t.amountFils)}` }], createdAt: now, updatedAt: now };
   await store.set(recKey(pid), rec, demoTtl(recKey(pid)));
   await store.set(orderKey(order.reference), pid, demoTtl(orderKey(order.reference)));
   return { id: pid, payUrl: order.payUrl };
@@ -113,11 +112,12 @@ export async function simView(ref: string) {
 export async function testControl(pid: string, action: "refund" | "refund_all" | "chargeback" | "settle" | "allocate" | "deliver", fils: number | undefined, owner: string | null) {
   if (!testControls()) throw new Error("Test controls are off here.");
   const r = await readPayment(pid);
-  if (!r || r.provider !== "simulated" || !r.providerOrder) throw new Error("Test controls work on simulated payments only.");
+  if (!r || (r.provider !== "simulated" && r.provider !== "tap") || !r.providerOrder) throw new Error("Test controls work on test payments only.");
   if (!isOwner(r, owner)) throw new Error("Only the browser that made this test payment can use its test controls.");
   const ref = r.providerOrder;
   const now = Math.floor(Date.now() / 1000);
   if (action === "refund" || action === "refund_all" || action === "chargeback") {
+    if (r.provider !== "simulated") throw new Error("Demo refunds and chargebacks work on simulated payments only; a Tap test payment is not refunded from here.");
     await updateSim(ref, (o) => {
       if (o.state !== "CAPTURED" && o.state !== "PURCHASED") throw new Error("Only a completed payment can be refunded or charged back.");
       if (action === "chargeback") o.chargeback = true;
@@ -128,7 +128,7 @@ export async function testControl(pid: string, action: "refund" | "refund_all" |
   const step: Step = { at: now, source: "test control (preview)", evidence: action === "settle" ? "simulated settlement report" : action === "allocate" ? `simulated allocation note from ${r.terms.recipient}` : "simulated delivery record" };
   // keep every key of this payment alive together, so none is left behind when the others expire
   await store.set(orderKey(ref), pid, demoTtl(orderKey(ref)));
-  await updateSim(ref, () => {});
+  if (r.provider === "simulated") await updateSim(ref, () => {});
   return update<PaymentRecord | null>(recKey(pid), null, (x) => {
     if (!x || x.state !== "succeeded" && x.state !== "refunded_partial") throw new Error("The payment has to be completed first.");
     if (action === "settle") x.settled ??= step;

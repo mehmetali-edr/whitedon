@@ -6,15 +6,23 @@ import { useRouter } from "next/navigation";
 import { PREFILL_KEY, cardButtonVisible, makePrefill, type CardStatus, type Prefill } from "@/lib/payments/prefill";
 import type { Purpose } from "@/lib/payments/model";
 
-let cached: Promise<CardStatus | null> | null = null;
+type Status = CardStatus & { provider?: "ngenius" | "simulated" | "tap" | null; providerNote?: string | null };
+let cached: Promise<Status | null> | null = null;
 const status = () => (cached ??= fetch("/api/payments/status", { cache: "no-store" })
-  .then((r) => (r.ok ? (r.json() as Promise<CardStatus>) : null))
+  .then((r) => (r.ok ? (r.json() as Promise<Status>) : null))
   .catch((e: unknown) => { if (e instanceof TypeError) return null; throw e; }));
 
 export function useCardPayments(slug?: string) {
   const [on, setOn] = useState(false);
   useEffect(() => { let live = true; status().then((s) => live && setOn(cardButtonVisible(s, slug))); return () => { live = false; }; }, [slug]);
   return on;
+}
+
+/** Which card provider this deployment uses (null until known). */
+export function useCardProvider() {
+  const [p, setP] = useState<{ name: string; note: string } | null>(null);
+  useEffect(() => { let live = true; status().then((s) => live && s?.provider && setP({ name: s.provider, note: s.providerNote ?? s.provider })); return () => { live = false; }; }, []);
+  return p;
 }
 
 export default function CardPayButton({ purpose, from, usdCents, slug, label = "Pay by card or Aani", variant = "ghost", note = "No wallet needed · test, no real money" }: {

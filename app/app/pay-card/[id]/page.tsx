@@ -7,10 +7,10 @@ import { SharePanel } from "@/components/ShareTrack";
 import { filsText, methodName, type Method, type PayEvent, type PayState, type Step, type Terms } from "@/lib/payments/model";
 
 type View = {
-  id: string; provider: "ngenius" | "simulated"; method: Method; resumeUrl: string | null; state: PayState; review?: string; receiptNo?: string; paidAt?: number; terms: Terms;
+  id: string; provider: "ngenius" | "simulated" | "tap"; method: Method; resumeUrl: string | null; state: PayState; review?: string; receiptNo?: string; paidAt?: number; terms: Terms;
   amounts: { gross: number; refunded: number; kept: number; fee: number; net: number };
   steps: { key: string; title: string; done: Step | null; waiting: string }[];
-  events: PayEvent[]; createdAt: number; testControls: boolean; checkError?: string;
+  events: PayEvent[]; createdAt: number; testControls: boolean; refundControls?: boolean; checkError?: string;
 };
 
 const STATE: Record<PayState, string> = {
@@ -115,7 +115,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
       {v.receiptNo && (
         <section className="card pad grid" style={{ gap: 8, marginTop: 16 }}>
           <div className="row between"><h2 style={{ fontSize: 19 }}>Test payment record</h2><span className="chip warn">Test</span></div>
-          <div className="note">Record {v.receiptNo} · {v.paidAt ? when(v.paidAt) : ""} · {filsText(a.gross)} as {v.terms.purpose} to {v.terms.recipient} for “{v.terms.title}”. {v.provider === "simulated" ? "Made with the simulated payment page: no money moved." : "Read from the payment provider."} This is not the charity&apos;s official receipt.</div>
+          <div className="note">Record {v.receiptNo} · {v.paidAt ? when(v.paidAt) : ""} · {filsText(a.gross)} as {v.terms.purpose} to {v.terms.recipient} for “{v.terms.title}”. {v.provider === "simulated" ? "Made with the simulated payment page: no money moved." : v.provider === "tap" ? "Read from Tap in test mode, made with a test card: no real money moved." : "Read from the payment provider."} This is not the charity&apos;s official receipt.</div>
           <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => print()}>Print or save as PDF</button>
         </section>
       )}
@@ -135,12 +135,12 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
             <button className="btn ghost sm" disabled={busy || !v.steps[1].done || !!v.steps[2].done} onClick={() => control("allocate")}>Allocate to the scholarship</button>
             <button className="btn ghost sm" disabled={busy || !v.steps[2].done || !!v.steps[3].done} onClick={() => control("deliver")}>Record the delivery</button>
           </div>
-          <div className="row wrap" style={{ gap: 8 }}>
+          {v.refundControls === false ? <div className="note">Refunds and chargebacks are shown on simulated payments only: this Tap test payment is not refunded from here.</div> : <div className="row wrap" style={{ gap: 8 }}>
             <label className="note">Refund AED <input className="input" style={{ maxWidth: 90 }} inputMode="decimal" value={refund} onChange={(e) => setRefund(e.target.value)} /></label>
             <button className="btn ghost sm" disabled={busy || !paidOk} onClick={() => control("refund", Math.round(Number(refund) * 100))}>Refund part</button>
             <button className="btn ghost sm" disabled={busy || !paidOk} onClick={() => control("refund_all")}>Refund all</button>
             <button className="btn ghost sm" disabled={busy || !paidOk} onClick={() => control("chargeback")}>Chargeback</button>
-          </div>
+          </div>}
           {err && <div className="note" style={{ color: "var(--warn)" }}>{err}</div>}
         </section>
       )}

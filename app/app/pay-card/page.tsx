@@ -1,6 +1,8 @@
 "use client";
 // Card payment test: give in dirhams without a wallet. Test only, separate from Solana gifts.
 import { useEffect, useState } from "react";
+import TapTestCard from "@/components/TapTestCard";
+import { useCardProvider } from "@/components/CardPayButton";
 import { PREFILL_KEY, filsField, inLimits, readPrefill, type Prefill } from "@/lib/payments/prefill";
 import { AANI_FEE_NOTE, MAX_FILS, methodName, methodProblem, type Method } from "@/lib/payments/model";
 import { EXAMPLE_FEE_NOTE, exampleFee, aedToFils, filsText, type Purpose, type Terms } from "@/lib/payments/model";
@@ -11,6 +13,7 @@ export default function PayCard() {
   const [purpose, setPurpose] = useState<Purpose | null>(null);
   const [amount, setAmount] = useState("1000");
   const [method, setMethod] = useState<Method>("card");
+  const prov = useCardProvider();
   const [q, setQ] = useState<{ quoteId: string; terms: Terms } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,7 +80,8 @@ export default function PayCard() {
                   return <button key={m} className={`btn sm ${method === m ? "" : "ghost"}`} aria-pressed={method === m} disabled={!!why} title={why ?? undefined} onClick={() => setMethod(m)}>{m === "card" ? "Card" : "Aani (instant bank payment)"}</button>;
                 })}
               </div>
-              <span className="note">{method === "card" ? "Debit or credit card, on the payment provider\u2019s own page." : "A request to pay goes to your bank app; you approve it there. Simulated here."}</span>
+              <span className="note">{method === "card" ? `Debit or credit card, on the payment provider\u2019s own page. Here: ${prov?.note ?? "…"}.` : "A request to pay goes to your bank app; you approve it there. Simulated here."}</span>
+              {method === "card" && prov?.name === "tap" && <TapTestCard />}
               {fils && methodProblem("aani", fils) && <span className="note">{methodProblem("aani", fils)}</span>}
             </div>
             <div className="note">Recipient: Tolvarin Builders Fund (sample organization), for “Scholarships for 40 engineering students”.</div>

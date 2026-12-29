@@ -7,6 +7,7 @@
 // Money is in fils (1 AED = 100 fils), whole numbers only.
 
 export type Purpose = "zakat" | "sadaqah";
+export type ProviderName = "ngenius" | "simulated" | "tap";
 /** How the person pays: a card on the provider page, or Aani (UAE instant bank payment, approved in their own bank app). */
 export type Method = "card" | "aani";
 export type PayState = "pending" | "succeeded" | "failed" | "cancelled" | "refunded_partial" | "refunded" | "chargeback" | "unknown" | "needs_review";
@@ -38,6 +39,8 @@ export type ProviderOrder = {
   state: string;
   refundedFils: number;
   chargeback?: boolean;
+  /** Our own order reference as the provider echoes it back (Tap), when the provider keeps one. */
+  merchantOrder?: string;
 };
 
 export type PayEvent = { at: number; source: "create" | "return" | "webhook" | "poll" | "demo"; state: PayState; note: string };
@@ -45,7 +48,9 @@ export type Step = { at: number; source: string; evidence: string };
 
 export type PaymentRecord = {
   id: string;
-  provider: "ngenius" | "simulated";
+  provider: ProviderName;
+  /** Our opaque order reference sent to the provider, checked against what it echoes back. */
+  merchantOrder?: string;
   providerOrder?: string;
   outlet?: string;
   terms: Terms;
@@ -102,6 +107,8 @@ export function mapState(o: ProviderOrder): PayState {
 /** Why the provider's order does not belong to this payment, or null when every term matches. */
 export function mismatch(r: PaymentRecord, o: ProviderOrder): string | null {
   if (!r.providerOrder || o.reference !== r.providerOrder) return "the order reference does not match";
+  if (r.merchantOrder !== undefined && o.merchantOrder !== r.merchantOrder) return "our order reference does not match";
+  if (o.outlet === "tap-live-or-unknown") return "the charge is not a Tap test-mode charge";
   if (r.outlet && o.outlet !== r.outlet) return "the outlet does not match";
   if (o.action.toUpperCase() !== "PURCHASE") return `the order type is ${o.action}, not PURCHASE`;
   if (o.currency !== r.terms.currency) return `the currency is ${o.currency}, not ${r.terms.currency}`;
