@@ -21,9 +21,9 @@ export function Aurora() {
 }
 
 /** Closing piece at the bottom of the sidebar: the promise in one line + the money path. */
-export function Manifesto() {
+export function Manifesto({ className = "manifesto" }: { className?: string } = {}) {
   return (
-    <div className="manifesto">
+    <div className={className}>
       <p className="m-quote">
         Kindness deserves <em>proof</em>, not promises.
       </p>

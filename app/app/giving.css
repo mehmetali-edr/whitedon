@@ -170,8 +170,9 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 .giving-ledger h2::before { content: none; }
 .giving-ledger .activity { display: block; position: static; padding: 20px; max-height: 490px; }
 .giving-ledger .act-window { height: 410px; }
-.giving-footer { border-top: 1px solid var(--line); padding-block: 32px 88px; display: flex; gap: 20px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
-.giving-footer span { margin-right: auto; }
+.giving-footer { border-top: 1px solid var(--line); padding-block: 32px 88px; display: flex; gap: 20px 40px; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; color: var(--muted); font-size: 14px; }
+.giving-footer-links { display: flex; flex: 1 1 380px; gap: 12px 20px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.giving-footer-links span { flex-basis: 100%; text-align: right; }
 /* Keep the carousel controls clear of the floating assistant on short screens. */
 @media(min-width: 721px) {
   .shelf-actions { margin-inline-end: max(0px, 88px - 6.1vw); }
@@ -253,3 +254,50 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 .rail-scroller:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 22px; }
 .rail-slide { display: flex; flex-shrink: 0; scroll-snap-align: start; }
 @media(prefers-reduced-motion: reduce) { .rail-scroller { scroll-behavior: auto; } }
+
+/* Footer, bottom left: our line, "Kindness deserves proof, not promises.", with the drawn heart */
+.giving-manifesto { flex: 0 1 340px; }
+.giving-manifesto .m-quote { margin: 0 0 4px; font-family: var(--giving-font); font-size: 21px; font-weight: 800; line-height: 1.2; letter-spacing: -.03em; color: var(--giving-ink); }
+.giving-manifesto .m-quote em { font-family: inherit; font-style: italic; font-weight: 800; color: var(--giving-green); background: none; -webkit-background-clip: initial; background-clip: initial; padding-right: 2px; }
+[data-theme="dark"] .giving-manifesto .m-quote em { color: var(--giving-mark); }
+.giving-manifesto .m-heart { display: block; width: 220px; max-width: 100%; height: auto; overflow: visible; }
+.giving-manifesto .m-heart-line { stroke: var(--giving-mark); filter: none; }
+.giving-manifesto .m-heart-spark { fill: var(--giving-green); filter: none; }
+@media(prefers-reduced-motion: reduce) { .giving-manifesto .m-heart-line { stroke-dashoffset: 0; } }
+@media(max-width: 720px) { .giving-footer { flex-direction: column; align-items: flex-start; } .giving-footer-links { flex: none; justify-content: flex-start; } .giving-footer-links span { text-align: left; } .giving-manifesto { flex: none; } }
+
+/* Pages for charities and signers: their own tab strip under the header */
+.giving-site .pro-tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.giving-site .pro-tabs a { white-space: nowrap; }
+
+/* Demo mode in the new design: the stage stays a dark presentation card, now in the dark-green
+   palette of the new design (its dark tokens), with green in place of the old gold accents and
+   the new design's type. Steps, controls and flow are unchanged. */
+.giving-site .demo-stage { --dg-accent: #28af72; --dg-light: #8fe3b8; --dg-line: rgb(143 227 184 / 22%);
+  background: radial-gradient(60% 70% at 90% 100%, rgb(40 175 114 / 18%), transparent 60%), linear-gradient(180deg, #13231e 0%, #0e1916 100%);
+  box-shadow: var(--giving-lift); color: #e8f3ee; border-radius: 22px; }
+.giving-site .demo-stage :is(.demo-head h1, .demo-body h2, .demo-count, .dv-score) { font-family: var(--giving-font); font-weight: 800; letter-spacing: -.03em; }
+.giving-site .demo-stage :is(.demo-head h1 em, .demo-count b, .demo-who, .demo-sending, .demo-proof a.x) { color: var(--dg-light); }
+.giving-site .demo-stage .demo-head h1 em { font-style: italic; }
+.giving-site .demo-stage :is(.demo-body p, .dv-campaign span, .dv-inv span, .dv-impact span) { color: #c7dbd2; }
+.giving-site .demo-stage :is(.demo-proof, .dv-receipt small, .dv-vault small) { color: #a9c3b8; }
+.giving-site .demo-stage .demo-progress { background: rgb(0 0 0 / 22%); border-color: var(--dg-line); }
+.giving-site .demo-stage .demo-bar i { background: linear-gradient(90deg, var(--dg-light), var(--dg-accent)); box-shadow: none; }
+.giving-site .demo-stage .demo-dots span.on { background: var(--dg-light); box-shadow: none; }
+.giving-site .demo-stage .demo-line::before { background: linear-gradient(180deg, var(--dg-light), rgb(40 175 114 / 25%)); box-shadow: none; }
+.giving-site .demo-stage .demo-orb { background: radial-gradient(circle at 50% 35%, #1d3a30, #0c1714 70%); box-shadow: 0 0 0 2px rgb(143 227 184 / 70%), 0 0 0 7px rgb(143 227 184 / 7%), inset 0 6px 14px rgb(0 0 0 / 50%); }
+.giving-site .demo-stage :is(.demo-step.next, .demo-step.running) .demo-orb { box-shadow: 0 0 0 2px var(--dg-light), 0 0 0 8px rgb(143 227 184 / 16%), 0 0 30px rgb(40 175 114 / 45%), inset 0 6px 14px rgb(0 0 0 / 50%); }
+.giving-site .demo-stage .demo-num { color: #06251a; background: linear-gradient(135deg, var(--dg-light), var(--dg-accent)); }
+.giving-site .demo-stage .demo-body { background: rgb(255 255 255 / 4%); border-color: var(--dg-line); border-radius: 18px; }
+.giving-site .demo-stage :is(.demo-step.next, .demo-step.running) .demo-body { border-color: rgb(143 227 184 / 60%); box-shadow: 0 0 22px rgb(40 175 114 / 18%); }
+.giving-site .demo-stage .demo-sending span { background: var(--dg-light); }
+.giving-site .demo-stage :is(.dv-receipt, .dv-inv) { border-color: var(--dg-line); }
+.giving-site .demo-stage .dv-arrow { background: linear-gradient(90deg, rgb(143 227 184 / 20%), var(--dg-light)); }
+.giving-site .demo-stage .dv-arrow::after { border-left-color: var(--dg-light); }
+.giving-site .demo-stage .dv-vault { background: rgb(40 175 114 / 16%); border-color: rgb(143 227 184 / 55%); box-shadow: none; }
+.giving-site .demo-stage .btn:not(.ghost):not(.sec) { background: var(--giving-green); color: #fff; border-color: transparent; box-shadow: none; }
+.giving-site .demo-stage :is(.btn.ghost, .btn.sec) { color: #e8f3ee; border-color: rgb(232 243 238 / 45%); background: transparent; }
+.giving-site .demo-stage :is(input, select) { background: #f6faf8; color: #171d1c; }
+
+/* Section tabs on every page (ledger, my donations, charities and signers): the zakat pages' style */
+.giving-site .section-tabs a.on, .giving-site .section-tabs a:hover { background: var(--surface-2); color: var(--giving-strong); }
