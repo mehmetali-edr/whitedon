@@ -358,5 +358,4 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 .giving-site .gate p.muted { color: var(--text); }
 
 /* A delivery whose photo fingerprint is shared with another delivery in the same sample */
-.photo-repeat { margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--warn-text, #8a5a00); overflow-wrap: anywhere; }
-[data-theme="dark"] .photo-repeat { color: #f3c776; }
+.photo-repeat { margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--giving-strong); overflow-wrap: anywhere; }
