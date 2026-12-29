@@ -80,6 +80,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
             <span><b>Next:</b> {nx.text}</span>
             {act?.kind === "resume" && v.resumeUrl && <Link className="btn sm" href={v.resumeUrl}>{act.label}</Link>}
             {act?.kind === "retry" && <Link className="btn sm" href="/pay-card">{act.label}</Link>}
+            {v.provider === "tap" && v.state === "pending" && <Link className="btn ghost sm" href="/pay-card?sim=1">Use the simulated card instead (new order)</Link>}
             {act?.kind === "zakat" && <Link className="btn sm" href="/zakat">{act.label}</Link>}
             {act?.kind === "recheck" && <button className="btn sm" onClick={() => load()}>{act.label}</button>}
             {act?.kind === "controls" && <a className="btn sm" href="#test-controls">{act.label}</a>}
@@ -90,7 +91,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
                 <span className="track-dot">{s.done ? "✓" : "•"}</span>
                 <div>
                   <b>{s.title}</b>
-                  {s.done ? <div className="note">{s.done.evidence} · {s.done.source} · {when(s.done.at)}</div> : closed ? <div className="note">{s.key === "paid" ? "Not paid: nothing was taken." : "Will not happen for this payment."}</div> : <div className="note">{s.waiting}{i === demoStep && <> <span className="chip warn">Demo</span> press “{DEMO_BUTTON[i]}” below.</>}</div>}
+                  {s.done ? <div className="note">{s.done.evidence} · {s.done.source} · {when(s.done.at)}{"ref" in s.done && s.done.ref ? <details><summary>Provider reference</summary><span className="mono">{String(s.done.ref)}</span></details> : null}</div> : closed ? <div className="note">{s.key === "paid" ? "Not paid: nothing was taken." : "Will not happen for this payment."}</div> : <div className="note">{s.waiting}{i === demoStep && <> <span className="chip warn">Demo</span> press “{DEMO_BUTTON[i]}” below.</>}</div>}
                 </div>
               </li>
             ))}

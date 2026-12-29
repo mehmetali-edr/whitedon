@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { TAP_OUTLET, filsToTap, tapHashInput, tapHashOk, tapKeyProblem, tapOrder, tapState, type TapCharge } from "../lib/payments/tapModel.ts";
+import { TAP_OUTLET, TAP_TEST_CARDS, filsToTap, tapHashInput, tapHashOk, tapKeyProblem, tapOrder, tapState, type TapCharge } from "../lib/payments/tapModel.ts";
 import { applyOrder, type PaymentRecord } from "../lib/payments/model.ts";
 
 const terms = { campaign: 3000000006, slug: "engineering-scholarships", title: "Scholarships", recipient: "Tolvarin Builders Fund", purpose: "zakat" as const, method: "card" as const, amountFils: 100000, currency: "AED" as const, feeFils: 2850, feeNote: "example" };
@@ -77,4 +77,31 @@ test("Tap's own reason reaches the record (from a real test charge: Visa 1019, 0
   assert.match(r.events.at(-1)!.note, /Tap code 515/);
   assert.equal(tapOrder(charge({ response: { code: "000", message: "Captured" } })).reason, undefined);
   assert.equal(tapOrder(charge({ status: "DECLINED", response: { code: "599" } })).reason, "Tap code 599");
+});
+
+test("Tap down: every failure is a plain message, never a crash or a silent pass", async () => {
+  const { tapCall } = await import("../lib/payments/tapModel.ts");
+  const down = (async () => { throw new TypeError("fetch failed"); }) as unknown as typeof fetch;
+  const slow = (async () => { const e = new Error("t"); e.name = "TimeoutError"; throw e; }) as unknown as typeof fetch;
+  const html = (async () => new Response("<html>403 Forbidden</html>", { status: 403 })) as unknown as typeof fetch;
+  const refused = (async () => new Response(JSON.stringify({ errors: [{ description: "Invalid currency" }] }), { status: 400 })) as unknown as typeof fetch;
+  const ok = (async () => new Response(JSON.stringify({ id: "chg_1", status: "INITIATED" }), { status: 200 })) as unknown as typeof fetch;
+  await assert.rejects(tapCall("sk_test_x", "/charges", {}, down), /could not be reached \(network error\)/);
+  await assert.rejects(tapCall("sk_test_x", "/charges", {}, slow), /could not be reached \(timed out\)/);
+  await assert.rejects(tapCall("sk_test_x", "/charges", {}, html), /answered HTTP 403 without data/);
+  await assert.rejects(tapCall("sk_test_x", "/charges", {}, refused), /refused the request \(HTTP 400: Invalid currency\)/);
+  assert.equal((await tapCall("sk_test_x", "/charges", {}, ok)).id, "chg_1");
+});
+
+test("the provider is named from the record, and the raw reference is kept apart", async () => {
+  const { providerLabel, steps } = await import("../lib/payments/model.ts");
+  assert.deepEqual(["tap", "ngenius", "simulated"].map((p) => providerLabel(p as "tap")), ["Tap test payment", "N-Genius order", "simulated provider"]);
+  const paid = steps({ ...rec(), state: "succeeded", paidAt: 20, receiptNo: "TEST-1" })[0].done!;
+  assert.equal(paid.source, "Tap test payment");
+  assert.doesNotMatch(paid.evidence, /chg_|N-Genius/);
+  assert.equal(paid.ref, "chg_TS01");
+});
+
+test("the test card list: the card Tap approved, the decline example, and not the Visa Tap declined", () => {
+  assert.deepEqual(TAP_TEST_CARDS.map((c) => c.number.replace(/\s/g, "") + " " + c.expiry), ["5123450000000008 01/39", "4012000033330026 05/22"]);
 });

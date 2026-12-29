@@ -5,9 +5,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import type { Provider } from "./providers";
-import { TAP_EXPIRY_MINUTES, TAP_OUTLET, filsToTap, tapKeyProblem, tapOrder, type TapCharge } from "./tapModel";
-
-const BASE = "https://api.tap.company/v2";
+import { TAP_EXPIRY_MINUTES, TAP_OUTLET, filsToTap, tapCall, tapKeyProblem, tapOrder, type TapCharge } from "./tapModel";
 
 export const tapConfig = () => {
   const key = process.env.TAP_SECRET_KEY;
@@ -15,23 +13,7 @@ export const tapConfig = () => {
   return problem ? { key: null, problem } : { key: key as string, problem: null };
 };
 
-async function call(key: string, path: string, init: RequestInit = {}): Promise<TapCharge & { errors?: { description?: string }[] }> {
-  let r: Response;
-  try {
-    r = await fetch(BASE + path, { ...init, headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
-  } catch (e) {
-    throw new Error(`Tap's test service could not be reached (${(e as Error).name === "TimeoutError" ? "timed out" : "network error"}). Try again in a moment.`);
-  }
-  const text = await r.text();
-  let j: unknown;
-  try { j = JSON.parse(text); } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    throw new Error(`Tap's test service answered HTTP ${r.status} without data. Try again in a moment.`);
-  }
-  const body = j as TapCharge & { errors?: { description?: string }[] };
-  if (!r.ok) throw new Error(`Tap refused the request (HTTP ${r.status}${body.errors?.[0]?.description ? `: ${body.errors[0].description}` : ""}).`);
-  return body;
-}
+const call = (key: string, path: string, init: RequestInit = {}) => tapCall(key, path, init, fetch);
 
 export function tapProvider(key: string): Provider {
   return {

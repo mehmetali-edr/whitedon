@@ -159,9 +159,14 @@ export function amounts(r: PaymentRecord) {
   return { gross, refunded, kept, fee, net: Math.max(0, kept - fee) };
 }
 
+/** How a payment's provider is named on the page and the record. */
+export function providerLabel(p: ProviderName): string {
+  return p === "tap" ? "Tap test payment" : p === "ngenius" ? "N-Genius order" : "simulated provider";
+}
+
 /** The four steps, each with its own evidence; a missing one says what it waits for and who gives it. */
 export function steps(r: PaymentRecord) {
-  const paid = r.paidAt ? { at: r.paidAt, source: r.provider === "simulated" ? "simulated provider" : "N-Genius order", evidence: `order ${r.providerOrder}, state read from the provider` } : null;
+  const paid = r.paidAt ? { at: r.paidAt, source: providerLabel(r.provider), evidence: "state read from the provider", ref: r.providerOrder } : null;
   return [
     { key: "paid", title: "Paid", done: paid, waiting: methodOf(r.terms) === "aani" ? "Waiting: the approval in the giver's bank app (the bank confirms it through the provider)" : "Waiting: the card payment (the payment provider confirms it)" },
     { key: "settled", title: "Settled to the charity", done: paid ? r.settled ?? null : null, waiting: `Waiting: the provider's settlement to ${r.terms.recipient} (the provider's settlement report)` },

@@ -17,6 +17,9 @@ export default function PayCard() {
   const [q, setQ] = useState<{ quoteId: string; terms: Terms } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  const [sim, setSim] = useState(false);
+  useEffect(() => { setSim(new URLSearchParams(location.search).get("sim") === "1"); }, []);
   const fils = aedToFils(amount);
   const [from, setFrom] = useState<Prefill | null>(null);
   // a handover from the calculator, the zakat wallet or a campaign: read once, then removed
@@ -36,10 +39,12 @@ export default function PayCard() {
     if (j.error) return setErr(j.error);
     setQ(j);
   };
-  const pay = async () => {
+  const pay = async (useSimulated = sim) => {
     if (!q) return;
-    setErr(null); setBusy(true);
-    const j = await fetch("/api/payments/create", { method: "POST", body: JSON.stringify({ quoteId: q.quoteId }) }).then((r) => r.json()).catch(() => ({ error: "The server could not be reached." }));
+    setErr(null); setBusy(true); setFallback(false);
+    const j = await fetch("/api/payments/create", { method: "POST", body: JSON.stringify({ quoteId: q.quoteId, useSimulated }) }).then((r) => r.json()).catch(() => ({ error: "The server could not be reached." }));
+    // Tap is down: the same order may go to the simulated card, but only if the person picks it
+    if (j.fallback === "simulated") { setBusy(false); setFallback(true); return setErr(j.error); }
     if (j.error) { setBusy(false); setQ(null); return setErr(j.error); }
     location.href = j.payUrl;
   };
@@ -54,7 +59,7 @@ export default function PayCard() {
       </div>
       <div className="card pad grid" style={{ gap: 14, maxWidth: 640 }}>
         <div className="note" style={{ borderLeft: "3px solid var(--warn)", paddingLeft: 10 }}>
-          <b>Test payment.</b> Until a payment provider is connected, the payment page is a simulation and asks for no card or bank details. WhiteDon never sees a card number, a CVV or a bank login: a real provider takes them on its own page, and Aani is approved in your own bank app. The Aani option here is simulated and not connected to Aani. A payment here is <b>not</b> a Solana donation: it does not show in the campaign&apos;s vault or totals on Solana, and it is not linked to a zakat period in your zakat wallet. You get a test payment record, not the charity&apos;s official receipt.
+          <b>Test payment.</b> {prov?.name === "tap" && !sim ? "Card payments go to Tap's test page, where you type a test card." : "The payment page is a simulation and asks for no card or bank details."} WhiteDon never sees a card number, a CVV or a bank login: a real provider takes them on its own page, and Aani is approved in your own bank app. The Aani option here is simulated and not connected to Aani. A payment here is <b>not</b> a Solana donation: it does not show in the campaign&apos;s vault or totals on Solana, and it is not linked to a zakat period in your zakat wallet. You get a test payment record, not the charity&apos;s official receipt.
         </div>
         {!q ? (
           <>
@@ -81,7 +86,8 @@ export default function PayCard() {
                 })}
               </div>
               <span className="note">{method === "card" ? `Debit or credit card, on the payment provider\u2019s own page. Here: ${prov?.note ?? "…"}.` : "A request to pay goes to your bank app; you approve it there. Simulated here."}</span>
-              {method === "card" && prov?.name === "tap" && <TapTestCard />}
+              {method === "card" && prov?.name === "tap" && !sim && <TapTestCard />}
+              {method === "card" && sim && <span className="note">Simulated card chosen: a made-up page, no Tap, no card details.</span>}
               {fils && methodProblem("aani", fils) && <span className="note">{methodProblem("aani", fils)}</span>}
             </div>
             <div className="note">Recipient: Tolvarin Builders Fund (sample organization), for “Scholarships for 40 engineering students”.</div>
@@ -103,12 +109,13 @@ export default function PayCard() {
             </table>
             <div className="note">These terms are fixed on the server. To change the amount or the purpose, go back and review again.</div>
             <div className="row wrap" style={{ gap: 8 }}>
-              <button className="btn" disabled={busy} onClick={pay}>{busy ? "Opening the payment page…" : q.terms.method === "aani" ? `Confirm and send the Aani request for ${filsText(q.terms.amountFils)}` : `Confirm and pay ${filsText(q.terms.amountFils)}`}</button>
+              <button className="btn" disabled={busy} onClick={() => pay()}>{busy ? "Opening the payment page…" : q.terms.method === "aani" ? `Confirm and send the Aani request for ${filsText(q.terms.amountFils)}` : `Confirm and pay ${filsText(q.terms.amountFils)}`}</button>
               <button className="btn ghost" disabled={busy} onClick={() => setQ(null)}>Change</button>
             </div>
           </>
         )}
         {err && <div className="note" style={{ color: "var(--warn)" }}>{err}</div>}
+        {fallback && q && <button className="btn ghost" disabled={busy} onClick={() => pay(true)}>Use the simulated card instead (made-up page, no Tap, no card details)</button>}
       </div>
     </>
   );

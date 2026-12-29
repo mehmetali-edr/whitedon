@@ -50,7 +50,10 @@ export async function quote(slug: unknown, purpose: unknown, amountAed: unknown,
 }
 
 /** Step 2: the confirmed quote becomes one payment and one provider order. A quote is used once. */
-export async function createPayment(quoteId: unknown, origin: string, ownerHash?: string, now = Math.floor(Date.now() / 1000)) {
+/** Tap could not make the order: the quote is kept, so the person may choose the simulated card for it. */
+export class ProviderDown extends Error {}
+
+export async function createPayment(quoteId: unknown, origin: string, ownerHash?: string, now = Math.floor(Date.now() / 1000), useSimulated = false) {
   if (typeof quoteId !== "string" || !/^[A-Za-z0-9_-]{20,30}$/.test(quoteId)) throw new Error("Confirm the payment again.");
   const pid = id();
   let terms: Terms | null = null;
@@ -62,8 +65,17 @@ export async function createPayment(quoteId: unknown, origin: string, ownerHash?
   }, demoTtl(quoteKey(quoteId)));
   if (!terms) throw new Error("This confirmation has expired or was already used. Confirm the payment again.");
   const t: Terms = terms;
-  const p = provider(t.method ?? "card");
-  const order = await p.createOrder(t, pid, `${origin}/pay-card/return?ref=${pid}`, `${origin}/pay-card/return?ref=${pid}&cancelled=1`);
+  // the simulated card only when the person asks for it, never on its own
+  const p = useSimulated ? providerFor("simulated") : provider(t.method ?? "card");
+  let order: Awaited<ReturnType<typeof p.createOrder>>;
+  try {
+    order = await p.createOrder(t, pid, `${origin}/pay-card/return?ref=${pid}`, `${origin}/pay-card/return?ref=${pid}&cancelled=1`);
+  } catch (e) {
+    if (p.name !== "tap") throw e;
+    // no Tap order was opened for this quote: release it for a second choice
+    await update<Quote | null>(quoteKey(quoteId), null, (q) => { if (q && q.used === pid) delete q.used; return q; }, demoTtl(quoteKey(quoteId)));
+    throw new ProviderDown((e as Error).message);
+  }
   const rec: PaymentRecord = { id: pid, provider: p.name, providerOrder: order.reference, outlet: p.outlet, ...(order.merchantOrder ? { merchantOrder: order.merchantOrder } : {}), terms: t, ...(ownerHash ? { ownerHash } : {}), state: "pending", refundedFils: 0, events: [{ at: now, source: "create", state: "pending", note: `order ${order.reference} created for ${filsText(t.amountFils)}` }], createdAt: now, updatedAt: now };
   await store.set(recKey(pid), rec, demoTtl(recKey(pid)));
   await store.set(orderKey(order.reference), pid, demoTtl(orderKey(order.reference)));

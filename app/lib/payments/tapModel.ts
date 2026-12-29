@@ -10,12 +10,36 @@ import type { ProviderOrder } from "./model";
 export const TAP_OUTLET = "tap-test";
 export const TAP_EXPIRY_MINUTES = 10;
 export const TAP_TEST_CARDS = [
-  // Tap lists both as approved with 01/39 and CVV 100. Tried 2026-12-29: the Visa passed 3-D Secure, then
-  // Tap's shared test account declined it with code 515 ("Declined, Tap"). The Mastercard is not tried yet.
-  { brand: "Mastercard", number: "5123 4500 0000 0008", expiry: "01/39", cvv: "100", note: "should be approved (3-D Secure test step); not yet tried here" },
-  { brand: "Visa", number: "4508 7500 1574 1019", expiry: "01/39", cvv: "100", note: "should be approved, but Tap's shared test account declined it in our try (Tap code 515)" },
+  // Tried 2026-12-29 with the shared test key in AED: this Mastercard was CAPTURED after 3-D Secure.
+  // Tap's Visa 4508 7500 1574 1019 (01/39) was declined twice with code 515, so it is not listed.
+  { brand: "Mastercard", number: "5123 4500 0000 0008", expiry: "01/39", cvv: "100", note: "approved (3-D Secure test step): use this one" },
   { brand: "Visa", number: "4012 0000 3333 0026", expiry: "05/22", cvv: "100", note: "declined" },
 ] as const;
+
+const TAP_BASE = "https://api.tap.company/v2";
+type TapBody = TapCharge & { errors?: { description?: string }[] };
+
+/**
+ * One call to Tap. Every way it can fail becomes a plain message (unreachable, timed out, an answer
+ * that is not data, a refusal); fetch is passed in so the failures can be tested.
+ */
+export async function tapCall(key: string, path: string, init: RequestInit, fetchImpl: typeof fetch): Promise<TapBody> {
+  let r: Response;
+  try {
+    r = await fetchImpl(TAP_BASE + path, { ...init, headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  } catch (e) {
+    throw new Error(`Tap's test service could not be reached (${(e as Error).name === "TimeoutError" ? "timed out" : "network error"}). Try again in a moment.`);
+  }
+  const text = await r.text();
+  let j: unknown;
+  try { j = JSON.parse(text); } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    throw new Error(`Tap's test service answered HTTP ${r.status} without data. Try again in a moment.`);
+  }
+  const body = j as TapBody;
+  if (!r.ok) throw new Error(`Tap refused the request (HTTP ${r.status}${body.errors?.[0]?.description ? `: ${body.errors[0].description}` : ""}).`);
+  return body;
+}
 
 /** Only Tap test keys are accepted; a live key is refused outright. */
 export function tapKeyProblem(key: string | undefined): string | null {
