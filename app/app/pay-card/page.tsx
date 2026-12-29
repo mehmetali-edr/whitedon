@@ -5,7 +5,7 @@ import TapTestCard from "@/components/TapTestCard";
 import { useCardProvider } from "@/components/CardPayButton";
 import { PREFILL_KEY, filsField, inLimits, readPrefill, type Prefill } from "@/lib/payments/prefill";
 import { AANI_FEE_NOTE, MAX_FILS, methodName, methodProblem, type Method } from "@/lib/payments/model";
-import { EXAMPLE_FEE_NOTE, exampleFee, aedToFils, filsText, type Purpose, type Terms } from "@/lib/payments/model";
+import { EXAMPLE_FEE_NOTE, exampleFee, joinAmounts, aedToFils, filsText, type Purpose, type Terms } from "@/lib/payments/model";
 
 const SLUG = "engineering-scholarships";
 
@@ -103,7 +103,7 @@ export default function PayCard() {
                 <tr><td>Given as</td><td style={{ textAlign: "right" }}>{q.terms.purpose === "zakat" ? "Zakat" : "Sadaqah"}</td></tr>
                 <tr><td>Paid with</td><td style={{ textAlign: "right" }}>{methodName(q.terms.method ?? "card")} (test)</td></tr>
                 <tr><td>Amount</td><td style={{ textAlign: "right" }}><b>{filsText(q.terms.amountFils)}</b></td></tr>
-                <tr><td>Possible fee: {q.terms.feeNote}</td><td style={{ textAlign: "right" }}>{q.terms.method === "aani" ? "not known yet" : filsText(q.terms.feeFils)}</td></tr>
+                <tr><td>Possible fee: {joinAmounts(q.terms.feeNote)}</td><td style={{ textAlign: "right" }}>{q.terms.method === "aani" ? "not known yet" : filsText(q.terms.feeFils)}</td></tr>
                 <tr><td>Would reach the charity</td><td style={{ textAlign: "right" }}>{filsText(q.terms.amountFils - q.terms.feeFils)}</td></tr>
               </tbody>
             </table>

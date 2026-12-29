@@ -85,10 +85,13 @@ export function aedToFils(v: unknown): number | null {
   const fils = Number(w) * 100 + Number((f + "00").slice(0, 2));
   return fils > 0 ? fils : null;
 }
-export const filsText = (f: number) => "AED " + (f / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** "AED 1,000.00" with a no-break space, so the currency never ends a line apart from its number. */
+export const filsText = (f: number) => "AED\u00a0" + (f / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Example only (no provider quote yet): 2.75% + AED 1.00, rounded to the fils. */
-export const EXAMPLE_FEE_NOTE = "example fee (2.75% + AED 1.00), not a provider quote";
+export const EXAMPLE_FEE_NOTE = "example fee (2.75% + AED\u00a01.00), not a provider quote";
+/** Records saved before amounts used a no-break space still read "AED 1,000.00": join them for display. */
+export const joinAmounts = (s: string) => s.replace(/AED (?=\d)/g, "AED\u00a0");
 export const exampleFee = (amountFils: number) => Math.round((amountFils * 275) / 10_000) + 100;
 
 const RANK: Record<PayState, number> = { unknown: 0, pending: 1, failed: 2, cancelled: 2, succeeded: 3, refunded_partial: 4, refunded: 5, chargeback: 6, needs_review: 7 };

@@ -24,3 +24,14 @@ test("on small phones the wallet label and the Zakat label give way before anyth
   assert.match(css, /@media\(max-width: 520px\) \{ \.giving-wallet-pill \.gw-label \{ display: none; \}/);
   assert.match(css, /@media\(max-width: 400px\) \{.*\.giving-zakat \.gz-label \{[^}]*clip:/);
 });
+
+test("header, tabs, page and footer share one centred edge, wider on large screens", () => {
+  assert.match(css, /\.giving-site \.giving-width \{ width: auto; max-width: none; margin-inline: max\(var\(--giving-gutter\), \(100% - var\(--giving-measure\)\) \/ 2\); \}/);
+  assert.match(css, /@media\(min-width: 1600px\) \{ :root \{ --giving-measure: 1440px; \} \}/);
+  assert.match(css, /@media\(min-width: 1920px\) \{ :root \{ --giving-measure: 1560px; \} \}/);
+});
+
+test("tab strips wrap instead of cutting tabs off", () => {
+  assert.match(css, /\.giving-site \.section-tabs \{ flex-wrap: wrap; overflow: visible;/);
+  assert.doesNotMatch(css, /\.pro-tabs \{[^}]*flex-wrap: nowrap/);
+});

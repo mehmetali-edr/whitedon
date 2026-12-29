@@ -45,7 +45,7 @@ test("after payment: who does the next step, and in the demo which control moves
   assert.equal(n.action?.kind, "zakat");
   // outside the demo nothing is offered that would move a step
   assert.equal(nextFor({ ...base, state: "succeeded", testControls: false }).action, null);
-  assert.match(nextFor({ ...base, state: "refunded_partial", kept: 80000 }).text, /AED 800\.00 kept/);
+  assert.match(nextFor({ ...base, state: "refunded_partial", kept: 80000 }).text, /AED\u00a0800\.00 kept/);
 });
 
 import { OWNER_COOKIE, isOwner, newOwnerToken, ownerCookie, ownerHashOf, ownerToken } from "../lib/payments/owner.ts";

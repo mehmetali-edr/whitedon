@@ -50,7 +50,8 @@ html,body { overflow-x: clip; }
   background: var(--bg);
   font-family: var(--giving-font);
 }
-.giving-width { width: calc(100% - 2 * var(--giving-gutter)); max-width: var(--giving-measure); margin-inline: auto; }
+/* full-width rows keep their content on one centred column through side margins worked out from the current width, not a fixed-width box */
+.giving-width { width: auto; max-width: none; margin-inline: max(var(--giving-gutter), (100% - var(--giving-measure)) / 2); }
 .giving-site :is(h1,h2,h3) { min-width: 0; overflow-wrap: break-word; }
 .giving-site :is(button,a,summary,input):focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
 .giving-site :is(button,summary) { cursor: pointer; }
@@ -272,8 +273,6 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 @media(max-width: 720px) { .giving-footer { flex-direction: column; align-items: flex-start; } .giving-footer-links { flex: none; justify-content: flex-start; } .giving-footer-links span { text-align: left; } .giving-manifesto { flex: none; } }
 
 /* Pages for charities and signers: their own tab strip under the header */
-.giving-site .pro-tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
-.giving-site .pro-tabs a { white-space: nowrap; }
 
 /* Demo mode in the new design: the stage stays a dark presentation card, now in the dark-green
    palette of the new design (its dark tokens), with green in place of the old gold accents and
@@ -329,3 +328,31 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 /* Headings that used the old serif at weight 400 now match the new 800-weight headings */
 .giving-site :is(.section-title h2, .page-hero h1, .cine h1, .cine-h2, .c-head h1, .demo-head h1, .demo-body h2, .zd-panel h2, .faith-text h2, .bcard h3) { font-weight: 800; letter-spacing: -.035em; }
 .giving-site :is(.faith-tab b, .msig-rule b) { font-weight: 750; letter-spacing: -.02em; }
+
+/* One edge for header, tabs, page and footer; wider on large screens */
+.giving-site .giving-width { width: auto; max-width: none; margin-inline: max(var(--giving-gutter), (100% - var(--giving-measure)) / 2); }
+@media(min-width: 1600px) { :root { --giving-measure: 1440px; } }
+@media(min-width: 1920px) { :root { --giving-measure: 1560px; } }
+.giving-site main.page p { max-width: 78ch; }
+
+/* Tab strips wrap instead of being cut; the role pages sit behind one menu button */
+.giving-site .section-tabs { flex-wrap: wrap; overflow: visible; row-gap: 6px; }
+.giving-site .section-tabs a { white-space: nowrap; }
+.role-menu { position: relative; display: inline-flex; }
+.role-menu-button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 0; font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; color: var(--muted); background: color-mix(in srgb, var(--surface-2) 70%, transparent); cursor: pointer; }
+.role-menu-button:hover, .role-menu-button[aria-expanded="true"], .role-menu-button.on { background: var(--surface-2); color: var(--giving-strong); }
+.role-menu-caret { width: 14px; height: 14px; transition: transform .15s; }
+.role-menu-button[aria-expanded="true"] .role-menu-caret { transform: rotate(180deg); }
+.role-menu-list { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(360px, calc(100vw - 24px)); display: grid; gap: 2px; padding: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--giving-shadow, 0 12px 32px rgba(16, 28, 25, .14)); }
+.giving-site .role-menu-list a { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: none; color: inherit; white-space: normal; font-size: 14px; }
+.giving-site .role-menu-list a:hover, .giving-site .role-menu-list a:focus-visible, .giving-site .role-menu-list a.on { background: var(--surface-2); color: var(--giving-strong); }
+.role-menu-list .rm-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 8px; background: var(--surface-2); color: var(--giving-strong); }
+.role-menu-list .rm-text { display: grid; gap: 2px; }
+.role-menu-list b { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.role-menu-list small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.giving-site .demo-stage .demo-count b { font-weight: 800; }
+
+/* Wide screens: two short cards side by side instead of one narrow column; six badges as two rows of three */
+@media(min-width: 1100px) { .giving-site .wide-pair { grid-template-columns: 1fr 1fr; align-items: start; max-width: none !important; } }
+@media(min-width: 900px) { .giving-site .badge-grid { grid-template-columns: repeat(3, 1fr); } }
+.giving-site .gate p.muted { color: var(--text); }

@@ -97,6 +97,7 @@ export default function ZakatPanel() {
                 <h2 style={{ fontSize: 19 }}>{campaignName(c.id)}</h2>
                 <span className="note">collected {usd(r.collected, 2)} · paid {money(r.distributed)} · waiting {usd(r.pending, 2)} · left {money(r.left)}{r.held === null ? " · held: not known" : r.held ? ` · held ${usd(r.held, 2)}` : ""}{r.ledger === "unknown" ? " · zakat ledger could not be read" : ""}</span>
               </div>
+              <div className="org-scroll">
               <table className="org-table">
                 <thead><tr><th>Asnaf</th><th>Tagged invoices</th><th>Paid invoices</th><th>Confirmed by recipients</th><th>Short delivery</th><th>Open disputes</th></tr></thead>
                 <tbody>
@@ -106,6 +107,7 @@ export default function ZakatPanel() {
                   ))}
                 </tbody>
               </table>
+              </div>
               {r.asnaf.length > 0 && <div className="note">Confirmed counts only the recipients who used a one-time code from a registered witness (shown as confirmed/units); a wallet&apos;s own “I received it” is not counted. Invoice values. A tagged invoice spends zakat first and, once the zakat runs out, the rest of it comes from the campaign&apos;s other gifts; the chain keeps the campaign&apos;s zakat total ({money(r.distributed)} paid from zakat), not the zakat part of each invoice.</div>}
               <div className="note">
                 <b>Eligibility review:</b>{" "}

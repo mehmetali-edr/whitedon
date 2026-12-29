@@ -13,7 +13,7 @@
 .hero-badge { background: rgba(255, 255, 255, 0.16); }
 .top { backdrop-filter: blur(10px); } /* one blurred bar is fine */
 
-.aurora .blob { filter: none; mix-blend-mode: normal; opacity: 1; will-change: transform; width: 60vw; height: 60vw; }
+.aurora .blob { filter: none; mix-blend-mode: normal; opacity: 1; width: 60vw; height: 60vw; }
 .aurora .b1 { background: radial-gradient(closest-side, rgba(96, 218, 166, 0.45), transparent 70%); }
 .aurora .b2 { background: radial-gradient(closest-side, rgba(255, 194, 226, 0.45), transparent 70%); }
 .aurora .b3 { background: radial-gradient(closest-side, rgba(166, 227, 255, 0.35), transparent 70%); }

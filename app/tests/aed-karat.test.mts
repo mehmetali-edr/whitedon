@@ -9,9 +9,9 @@ test("AED is offered and uses the dirham's fixed peg, labelled as such", () => {
   const s = snapOf(null, "AED")!;
   assert.equal(s.rate, 3.6725);
   assert.match(s.source, /peg/);
-  assert.equal(money(1000, s), "AED 3,672.50");
-  assert.equal(money(0.1 + 0.2, s), "AED 1.10");
-  assert.equal(both(100, s), "$100.00 (≈ AED 367.25 at the fixed peg of 3.6725 dirhams per dollar)");
+  assert.equal(money(1000, s), "AED\u00a03,672.50");
+  assert.equal(money(0.1 + 0.2, s), "AED\u00a01.10");
+  assert.equal(both(100, s), "$100.00 (≈ AED\u00a0367.25 at the fixed peg of 3.6725 dirhams per dollar)");
   assert.match(rateLine(s), /1 USD = 3.6725 AED/);
   // works with or without the ECB table (the ECB publishes no dirham rate)
   assert.deepEqual(snapOf({ rates: { EUR: 0.9 }, date: "2026-12-24", source: "ECB" }, "AED"), s);

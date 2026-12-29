@@ -9,9 +9,9 @@ import path from "node:path";
 // Whole files left as they are: icon art (badges, faith, signers), each badge's own tint, and the
 // sample supplier invoice PDF, which stands for a supplier's own document.
 const ART = new Set(["components/BadgeIcons.tsx", "components/FaithIcons.tsx", "components/SignerIcons.tsx", "lib/catalog.ts", "lib/sampleInvoice.ts"]);
-// Single colours kept on purpose: amber warning states and the gold ring art on /faith.
+// Single colours kept on purpose: amber warning and red error backgrounds, and the gold ring art on /faith.
 const KEPT: Record<string, string[]> = {
-  "app/globals.css": ["#d9821e", "#fff1de", "#33240f"],
+  "app/globals.css": ["#d9821e", "#fff1de", "#33240f", "#fde6ea", "#3a1620"],
   "app/design-demo.css": ["rgba(255, 190, 110, 0.6)", "#ffbf6b", "#b7791f", "#e0a326"],
   "app/pay-card/pay-screen.css": ["#fff4d6", "#7a5200", "#3a2f12", "#ffd98a"],
   "app/faith/page.tsx": ["#fbe3b8", "#c2743a"],
@@ -29,12 +29,15 @@ function files(dir: string): string[] {
 function oldHue(r: number, g: number, b: number): boolean {
   const [R, G, B] = [r / 255, g / 255, b / 255];
   const mx = Math.max(R, G, B), mn = Math.min(R, G, B), l = (mx + mn) / 2;
-  if (mx === mn) return false;
+  const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+  if (chroma < 4 || l > 0.985) return false;
   const d = mx - mn;
   const s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
-  if (s < 0.2 || l < 0.05 || l > 0.97) return false;
   const h = 60 * (mx === R ? (G - B) / d + (G < B ? 6 : 0) : mx === G ? (B - R) / d + 2 : (R - G) / d + 4);
-  return (h >= 12 && h <= 60) || (h >= 240 && h <= 320);
+  if (h >= 240 && h <= 320) return s >= 0.2 && l >= 0.05 && l <= 0.97; // purple
+  if (!(h <= 60 || h >= 340)) return false;
+  // bright, saturated reds are status colours (declined, vetoed); every other warm tone, dark browns included, is the old palette
+  return !((h < 12 || h >= 340) && s >= 0.5 && l >= 0.3 && l <= 0.9);
 }
 
 test("no warm or purple colour of the old palette is back", () => {

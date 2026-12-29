@@ -74,7 +74,7 @@ function Confirm() {
         </div>
       </div>
       <div className="c-grid" style={{ marginTop: 0 }}>
-        <section className="card pad grid" style={{ gap: 12 }}>
+        <section className="card pad grid" style={{ gap: 12, alignSelf: "start" }}>
           {left <= 0 ? (
             <div className="verdict fair">Everything at this point has been confirmed. Thank you.</div>
           ) : (

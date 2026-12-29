@@ -154,17 +154,26 @@ export default function Sandbox() {
         </div>
       </div>
 
-      <CheatRun box={box} save={save} locked={!!busy} setLocked={(on) => setBusy(on ? "auto" : null)} />
+      {/* before a sandbox exists: the cheat run and the step-by-step start sit side by side on wide screens */}
+      <div className={box ? "grid" : "grid wide-pair"} style={{ gap: 18 }}>
+        <CheatRun box={box} save={save} locked={!!busy} setLocked={(on) => setBusy(on ? "auto" : null)} />
+        {!box && (
+          <div className="grid" style={{ gap: 12, alignContent: "start" }}>
+            <h2 className="section-title" id="sandbox-steps" style={{ fontSize: 24, display: "block", margin: 0 }}>Or play it step by step</h2>
+            <div className="card pad grid" style={{ gap: 12 }}>
+              <h2 style={{ fontSize: 20 }}>Start a sandbox</h2>
+              <p className="note">Takes a few seconds: seven keys are made here, and WhiteDon funds them with devnet SOL (for fees) and test dollars. No real money, and nothing to install.</p>
+              <button className="btn" onClick={start} disabled={!!busy}>{busy === "start" ? "Making keys and funding them…" : "Make my seven test keys"}</button>
+              {err && <div className="verdict hold">{err}</div>}
+            </div>
+          </div>
+        )}
+      </div>
 
-      <h2 className="section-title" id="sandbox-steps" style={{ fontSize: 24, display: "block" }}>Or play it step by step</h2>
-      {!box ? (
-        <div className="card pad grid" style={{ gap: 12, maxWidth: 640 }}>
-          <h2 style={{ fontSize: 20 }}>Start a sandbox</h2>
-          <p className="note">Takes a few seconds: seven keys are made here, and WhiteDon funds them with devnet SOL (for fees) and test dollars. No real money, and nothing to install.</p>
-          <button className="btn" onClick={start} disabled={!!busy}>{busy === "start" ? "Making keys and funding them…" : "Make my seven test keys"}</button>
-          {err && <div className="verdict hold">{err}</div>}
-        </div>
-      ) : (
+      {box && (
+        <h2 className="section-title" id="sandbox-steps" style={{ fontSize: 24, display: "block" }}>Or play it step by step</h2>
+      )}
+      {box && (
         <div className="c-grid" style={{ marginTop: 0 }}>
           <div className="grid" style={{ gap: 16, alignContent: "start" }}>
             <div className="card pad grid" style={{ gap: 12 }}>
