@@ -235,3 +235,21 @@ body:has(.giving-menu[open]) { overflow-y: hidden; }
 @media(prefers-reduced-motion: reduce) {
   .giving-site *, .giving-site *::before, .giving-site *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* Wallet button in the header bar: Connect, or the short address once connected */
+.giving-wallet-pill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; color: inherit; font-size: 14px; font-weight: 650; white-space: nowrap; background: var(--surface); border: 1px solid var(--giving-rule); border-radius: 40px; }
+.giving-wallet-pill svg { width: 20px; height: 20px; }
+.giving-wallet-pill:hover { background: var(--surface-2); color: var(--giving-strong); }
+.giving-wallet-pill:disabled { opacity: .7; cursor: progress; }
+.giving-wallet-pill .gw-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--giving-mark); }
+.giving-wallet-pill .mono { font-size: 13px; }
+@media(max-width: 720px) { .giving-wallet-pill { height: 36px; padding: 0 10px; } }
+@media(max-width: 420px) { .giving-wallet-pill .gw-label { display: none; } .giving-wallet-pill { padding: 0 8px; gap: 3px; } }
+
+/* Campaign rail (components/RailCarousel.tsx): the scroll-snap carousel's own layout */
+.rail-carousel { position: relative; display: flex; align-items: center; min-width: 0; max-width: 100%; }
+.rail-scroller { display: flex; align-items: stretch; width: 100%; padding-bottom: 1px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+.rail-scroller::-webkit-scrollbar { display: none; }
+.rail-scroller:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 22px; }
+.rail-slide { display: flex; flex-shrink: 0; scroll-snap-align: start; }
+@media(prefers-reduced-motion: reduce) { .rail-scroller { scroll-behavior: auto; } }

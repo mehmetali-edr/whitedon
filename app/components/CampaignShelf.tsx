@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Carousel, type CarouselHandle } from "@astryxdesign/core/Carousel";
+import RailCarousel, { type CarouselHandle } from "./RailCarousel";
 import { CATEGORIES, type CampaignMeta } from "@/lib/catalog";
 import { type CampaignView, usd } from "@/lib/chain";
 import { zakatEligible } from "@/lib/zakat";
@@ -167,18 +167,9 @@ export default function CampaignShelf({
           )}
         </>
       ) : (
-        <Carousel
-          className="cause-rail"
-          label="Sample campaigns"
-          handleRef={rail}
-          gap={0}
-          hasButtons={false}
-          hasEdgeFade={false}
-          hasLoop
-          hasSnap
-        >
+        <RailCarousel className="cause-rail" label="Sample campaigns" handleRef={rail} loop>
           {cards}
-        </Carousel>
+        </RailCarousel>
       )}
       <p className="shelf-links">
         <Link href="/zakat#asnaf">Who can receive zakat?</Link> &nbsp;{" "}

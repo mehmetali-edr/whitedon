@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono, Instrument_Serif } from "next/font/google";
-import "@astryxdesign/core/astryx.css";
 import "./globals.css";
 import "./design-v2.css";
 import "./design-v3.css";
