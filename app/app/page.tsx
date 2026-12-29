@@ -19,6 +19,10 @@ import CardPayButton from "@/components/CardPayButton";
 
 const SHOW = SHOWCASE_IDS.map((id) => metaById(id)) as CampaignMeta[];
 
+const HERO_RECEIPTS = (<><h1>Trust, <em>with receipts.</em></h1><p>See who your zakat reached, and the proof.</p></>);
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const HERO_REDESIGN = (<><h1>Bring warmth to<br />families in need</h1><p>Help families rebuild after an earthquake with food, blankets and shelter.</p></>);
+
 export default function Home() {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [pathOpen, setPathOpen] = useState(false);
@@ -50,12 +54,9 @@ export default function Home() {
       <section className="giving-hero">
         <img fetchPriority="high" src="/giving/relief.webp" alt="" width={2172} height={724} />
         <div className="giving-width">
-          <h1>
-            Bring warmth to
-            <br />
-            families in need
-          </h1>
-          <p>Help families rebuild after an earthquake with food, blankets and shelter.</p>
+          {/* Headline: "Trust, with receipts." on the test link until Mali decides. The redesign's text is
+              HERO_REDESIGN below; to switch, render it instead of HERO_RECEIPTS. */}
+          {HERO_RECEIPTS}
           <div className="giving-ctas">
             <Link href="/zakat/wallet" className="giving-primary">
               Give your zakat
