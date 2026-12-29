@@ -72,6 +72,8 @@ export function failoverFetch(o: {
   /** Waits before retrying a fallback answer of HTTP 429, in ms. */
   retryDelaysMs?: number[];
   sleep?: (ms: number) => Promise<void>;
+  /** Longest a read may spend queued and pausing after 429s, in ms. */
+  maxWaitMs?: number;
 }): Failover {
   const f: FetchLike = o.fetchImpl ?? ((i, init) => fetch(i, init));
   const timeoutMs = o.timeoutMs ?? 10_000;
@@ -83,32 +85,71 @@ export function failoverFetch(o: {
   const limit = Math.max(1, o.fallbackConcurrency ?? 2);
   const delays = o.retryDelaysMs ?? [1000, 2000, 4000];
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const maxWaitMs = o.maxWaitMs ?? 12_000;
   let active = 0;
   const waiting: (() => void)[] = [];
 
-  /** Limit concurrent public RPC calls and honor Retry-After on throttled reads. */
+  const rateLimited = () => new Error("Solana RPC rate limit (429). Please try again later.");
+
+  /** Take a slot, waiting in line at most `ms`; gives up when the caller aborts. */
+  function acquire(ms: number, signal?: AbortSignal | null): Promise<void> {
+    if (active < limit) {
+      active++;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve, reject) => {
+      const done = (err?: Error) => {
+        clearTimeout(t);
+        signal?.removeEventListener("abort", onAbort);
+        const i = waiting.indexOf(go);
+        if (i >= 0) waiting.splice(i, 1);
+        if (err) reject(err);
+      };
+      const go = () => {
+        done();
+        active++;
+        resolve();
+      };
+      const onAbort = () => done(signal?.reason instanceof Error ? signal.reason : new Error("aborted"));
+      const t = Number.isFinite(ms) ? setTimeout(() => done(new Error("Solana RPC is busy. Please try again later.")), Math.max(0, ms)) : undefined;
+      if (signal?.aborted) return onAbort();
+      signal?.addEventListener("abort", onAbort, { once: true });
+      waiting.push(go);
+    });
+  }
+  function release() {
+    active--;
+    waiting.shift()?.();
+  }
+
+  /**
+   * Limit concurrent public RPC calls and honor Retry-After on throttled calls.
+   * A read spends at most maxWaitMs in line and in pauses together, so a page never waits
+   * out the function's time limit; the slot is given back while it pauses.
+   */
   async function queuedRequest(url: string, init?: RequestInit, write = false): Promise<Response> {
-    if (active >= limit) await new Promise<void>((r) => waiting.push(r));
-    active++;
-    try {
-      for (let i = 0; ; i++) {
-        const r = await f(url, init);
-        if (r.status !== 429 || init?.signal?.aborted) return r;
-        if (write) {
-          if (i >= delays.length) return r;
-          await sleep(delays[i]);
-          continue;
-        }
-        const delay = Math.max(delays[i] ?? 0, Number(r.headers.get("retry-after")) * 1000 || 0);
-        if (i >= delays.length || delay > 15000) {
-          throw new Error("Solana RPC rate limit (429). Please try again later.");
-        }
-        await sleep(delay);
-        init?.signal?.throwIfAborted();
+    const signal = init?.signal;
+    const deadline = now() + maxWaitMs;
+    await acquire(write ? Infinity : maxWaitMs, signal);
+    for (let i = 0; ; i++) {
+      let r: Response;
+      try {
+        r = await f(url, init);
+      } finally {
+        release();
       }
-    } finally {
-      active--;
-      waiting.shift()?.();
+      if (r.status !== 429 || signal?.aborted) return r;
+      let delay: number;
+      if (write) {
+        if (i >= delays.length) return r;
+        delay = delays[i];
+      } else {
+        delay = Math.max(delays[i] ?? 0, Number(r.headers.get("retry-after")) * 1000 || 0);
+        if (i >= delays.length || now() + delay > deadline) throw rateLimited();
+      }
+      await sleep(delay);
+      signal?.throwIfAborted();
+      await acquire(write ? Infinity : deadline - now(), signal);
     }
   }
 
