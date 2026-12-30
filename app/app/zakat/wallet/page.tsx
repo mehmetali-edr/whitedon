@@ -328,12 +328,16 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   const fmt = (sec: number) => (sec > 86400 ? `${Math.ceil(sec / 86400)} days` : sec > 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`);
   const endsOn = v?.hawl ? new Date((v.hawl.startedAt + v.hawlSecs) * 1000).toLocaleDateString() : "";
   const signIn = async () => { setBusy("signin"); try { await sess.signIn(); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(null); } };
-  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const [panel, setPanel] = useState("wallets");
+  const go = (id: string) => {
+    setPanel(id);
+    document.getElementById("wallet-progress")?.scrollIntoView({ block: "start" });
+  };
   const tryDemo = () => { onDemo?.(true); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const paidAll = !!v?.hawl && complete && paidPeriod > 0 && remaining <= 0;
   // one line that always says what to do now, with the one button that does it
   type Next = { text: string; button?: string; act?: () => void; href?: string };
-  const next: Next = !publicKey ? { text: demoTrack ? "Connect a wallet to practice a full zakat year with test money. Your personal records stay separate." : "Connect your Solana wallet to track your zakat year, pay campaigns in the zakat category and keep your receipts.", button: "Connect wallet", act: () => setVisible(true) }
+  const next: Next = !publicKey ? { text: demoTrack ? "Connect a wallet to practice a full zakat year with test money. Your personal records stay separate." : "Track your zakat year, pay eligible campaigns and keep your receipts.", button: "Connect wallet", act: () => setVisible(true) }
     : !sess.active ? { text: "Sign in with your wallet (free, no transaction). Your zakat records stay private.", button: busy === "signin" ? "Waiting for your wallet…" : "Sign in", act: signIn }
     : !chosen ? { text: "Choose a nisab method in step 2.", button: "Go to step 2", act: () => go("nisab") }
     : !v?.hawl && calc?.status === "unknown" ? { text: resultText("unknown") + " Enter the price yourself in step 2, or wait for a live price." }
@@ -346,6 +350,8 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
     : !paidAll && payBlocked ? { text: "A price this estimate needs is missing, so it cannot be fixed as this period's amount yet. Enter the price yourself in step 2, or wait for a live price." }
     : !paidAll ? { text: `Zakat due: ${usd(remaining, 2)}. Tick the niyyah box and pay in step 4.`, button: "Go to step 4", act: () => go("pay") }
     : { text: "Paid for this period. Your statement is ready.", button: "Open my statement", href: "/zakat/statement" };
+  const ids = ["wallets", "nisab", "hawl", "pay", "receipts"];
+  const unlocked = !!publicKey && sess.active;
   const steps = [
     { label: "Wallet", done: !!publicKey && sess.active },
     { label: "Nisab", done: chosen && (!!v?.hawl || (nisab > 0 && balance >= nisab)) },
@@ -368,7 +374,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
               </button>
             ) : null}
             <Link href="/zakat/calculator"><IconCalc /> Calculate zakat</Link>
-            {!publicKey && <CardPayButton purpose="zakat" from="wallet" label="No wallet? Pay by card or Aani" note="Test, no real money" buttonClass="zw-card" />}
+            {!publicKey && <CardPayButton purpose="zakat" from="wallet" label="Pay by card or Aani" variant="outline" note="Test only · No real money" buttonClass="zw-card" />}
           </div>
         </div>
         <img width="460" height="300" alt="" src="/giving/wallet.svg" />
@@ -376,7 +382,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
       <div className="zw-mode">
         <div className="seg" role="group" aria-label="Zakat mode">
           <button aria-pressed={!demoTrack} onClick={() => onDemo?.(false)}>My zakat</button>
-          <button aria-pressed={demoTrack} onClick={() => onDemo?.(true)}>Practice with test money</button>
+          <button aria-pressed={demoTrack} onClick={() => onDemo?.(true)}>Practice mode</button>
         </div>
         {demoTrack ? <span className="note">Practice records stay separate from your personal zakat.</span> :
           <details open={forOther}>
@@ -384,24 +390,50 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
             <PeopleBar />
           </details>}
       </div>
-      <ol className="zw-steps" aria-label="Zakat progress">
-        {steps.map((s, i) => <li key={s.label} className={s.done ? "done" : ""} aria-current={steps.findIndex(step => !step.done) === i ? "step" : undefined}>
-          <span>{s.done ? "✓" : i + 1}</span>{s.label}
-        </li>)}
+      <ol className="wallet-progress" id="wallet-progress" aria-label="Zakat progress">
+        {steps.map((s, i) => (
+          <li key={s.label}>
+            <button className={s.done ? "done" : ""} aria-current={panel === ids[i] ? "step" : undefined} onClick={() => go(ids[i])}>
+              <span>{s.done ? "✓" : i + 1}</span>{s.label}
+            </button>
+          </li>
+        ))}
       </ol>
       {v?.hawl?.demo && <div className="testnet-banner"><Glyph name="forward" size={13} /> Demo fast mode: a lunar year (hawl) lasts {v.hawlSecs} seconds here so you can try the whole cycle. A real period runs a lunar year (354 days).</div>}
       {msg && <div className={`verdict ${msg.ok ? "fair" : "hold"}`} style={{ marginBottom: 14 }}>{msg.text} {msg.sig && <a className="x" href={explorer("tx", msg.sig)} target="_blank" rel="noreferrer">View tx ↗</a>}</div>}
-      {!demoTrack && <ZakatWallets onChange={setWallets} person={person} />}
-
-      {publicKey && sess.active && (
-        <div className="c-grid">
-          <div className="grid" style={{ gap: 16 }}>
-            <section id="nisab" className="card pad grid" style={{ gap: 10, scrollMarginTop: 90 }}>
-              <h2 style={{ fontSize: 19 }}>2. Nisab</h2>
+      <div className="wallet-panels">
+        <div hidden={panel !== "wallets"}>
+          {!demoTrack ? <ZakatWallets onChange={setWallets} person={person} /> :
+            <section className="card pad grid">
+              <h2>Practice balance</h2>
+              <p>Use test funds for a shortened zakat year. Practice receipts stay separate.</p>
+              <p className="note">{next.text}</p>
+            </section>}
+        </div>
+        {!unlocked && panel !== "wallets" && (
+          <section className="card pad grid panel-preview">
+            <h2>{{nisab: "Choose your threshold", hawl: "Track your zakat year", pay: "Review your payment", receipts: "Annual statement"}[panel]}</h2>
+            <p className="note">{{
+              nisab: "Compare your wealth with a gold or silver threshold. You can also estimate it without signing in.",
+              hawl: "Choose your school of thought and record when your wealth reached nisab.",
+              pay: "After your hawl ends, split zakat between eligible campaigns and confirm your intention. Devnet uses test funds only.",
+              receipts: "Review past payments by year and save a PDF."
+            }[panel]}</p>
+            <div className="row wrap">
+              {panel === "receipts" ? <Link className="btn" href="/zakat/statement">Open statement</Link> :
+                <button className="btn" disabled={busy !== null} onClick={next.act}>{next.button}</button>}
+              {panel === "nisab" && <Link className="x" href="/zakat/calculator#nisab">Compare methods</Link>}
+            </div>
+          </section>
+        )}
+        {publicKey && sess.active && (
+          <>
+            <section hidden={panel !== "nisab"} id="nisab" className="card pad grid" style={{ gap: 10, scrollMarginTop: 90 }}>
+              <h2 style={{ fontSize: 19 }}>Choose a nisab threshold</h2>
               <div className="row wrap" style={{ gap: 8 }}>
                 {NISAB_METHODS.map((m) => <button key={m.basis} aria-pressed={chosen && basis === m.basis} className={"btn sm " + (chosen && basis === m.basis ? "" : "ghost")} onClick={() => setBasis(m.basis)} title={m.source}>{m.label}</button>)}
               </div>
-              {!chosen && <div className="verdict hold">Choose a nisab method: it is your choice (or your scholar&apos;s); WhiteDon does not make it.</div>}
+              {!chosen && <div className="verdict hold">Select a method with guidance from your scholar.</div>}
               <details>
                 <summary className="note">How your wealth is counted</summary>
               <div className="grid" style={{ gap: 8, marginTop: 8 }}>
@@ -443,8 +475,8 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
               )}
             </section>
 
-            <section id="hawl" className="card pad grid" style={{ gap: 10, scrollMarginTop: 90 }}>
-              <h2 style={{ fontSize: 19 }}>3. Madhhab and hawl</h2>
+            <section hidden={panel !== "hawl"} id="hawl" className="card pad grid" style={{ gap: 10, scrollMarginTop: 90 }}>
+              <h2 style={{ fontSize: 19 }}>Your school and zakat year</h2>
               {v?.hawl ? <div className="note">Madhhab: <b>{MADHHAB.find((m) => m.key === v.hawl!.madhhab)?.name}</b> (fixed while this hawl runs).</div> : <div className="madhhab-rules">
                 {MADHHAB.map((m) => (
                   <div key={m.key} className={(madhhab === m.key ? "on" : "") + (v?.hawl ? " locked" : "")} role="radio" aria-checked={madhhab === m.key} tabIndex={0} style={{ cursor: v?.hawl ? "not-allowed" : "pointer" }}
@@ -452,7 +484,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                     <b>{m.name}{madhhab === m.key ? " ✓" : ""}</b><span>{m.rule}</span>
                   </div>
                 ))}
-                {madhhab ? <div className="note">Saved in this browser and written into the signed hawl record.</div> : <div className="verdict hold">Choose your madhhab: WhiteDon does not choose it for you.</div>}
+                {madhhab ? <div className="note">Saved in this browser and written into the signed hawl record.</div> : <div className="verdict hold">Select your madhhab to continue.</div>}
               </div>}
               {v?.ended && <div className="verdict hold">{v.ended.reason}</div>}
               {!!v?.history?.filter((h) => !h.current && h.remaining > 0).length && (
@@ -478,7 +510,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                     </button>
                     {!demo && (
                       <details>
-                        <summary className="note">More options: my usual zakat date</summary>
+                        <summary className="note">Use my usual zakat date</summary>
                         <label className="row wrap" style={{ gap: 8, marginTop: 8 }}>
                           <span className="note">My period started on (within the last year)</span>
                           <input className="input" style={{ maxWidth: 180 }} type="date" value={startDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setStartDate(e.target.value)} aria-label="Period start date" />
@@ -522,8 +554,8 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
               )}
             </section>
 
-            <section id="pay" className="card pad grid" style={{ gap: 10, scrollMarginTop: 90 }}>
-              <h2 style={{ fontSize: 19 }}>4. Pay zakat</h2>
+            <section hidden={panel !== "pay"} id="pay" className="card pad grid" style={{ gap: 10, scrollMarginTop: 90 }}>
+              <h2 style={{ fontSize: 19 }}>Review your payment</h2>
               {!complete ? (
                 <div className="verdict hold row between wrap" style={{ gap: 8 }}>
                   <span>{!v?.hawl ? "Locked: start your hawl in step 3 first." : v.hawl.demo ? "Locked until the demo year ends." : `Locked until your hawl ends (${endsOn}).`}</span>
@@ -535,12 +567,12 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                   <Link className="btn sm" href="/zakat/statement">Open my statement</Link>
                 </div>
               ) : (<>
-              <div className="note">Suggested split (a rule, not AI): the {usd(remaining, 2)} left for this period is shared by what each zakat-category campaign still needs. Change any amount.</div>
+              <div className="note">{usd(remaining, 2)} due. Adjust the suggested amounts based on each campaign’s remaining need.</div>
               {plan && alloc.lines.map((p) => {
                 const cand = cands.find((x) => x.id === p.campaign);
                 return (
-                <label key={p.campaign} className="row between" style={{ gap: 12 }}>
-                  <span>{metaById(p.campaign)?.title} <span className="chip ok">zakat category</span> <span className="chip">{isPublicId(p.campaign) ? "sample campaign" : "charity campaign"}</span>{(() => { const rv = reviews.filter((r) => r.campaign === p.campaign).sort((a, b) => b.at - a.at)[0]; return rv ? <span className="chip" title={`${rv.method} · policy: ${rv.policy}`}>reviewed by {rv.reviewer}{rv.expert ? ` with ${rv.expert.name}` : ", no expert review"}</span> : <span className="chip warn">no eligibility review recorded</span>; })()}<span className="chip">takes {tokenName(p.mint)}</span>{cand?.why && !p.manual && <span className="note"> · not in the suggestion: {cand.why}</span>}</span>
+                <label key={p.campaign} className="allocation" style={{ gap: 12 }}>
+                  <span><b>{metaById(p.campaign)?.title}</b> <span className="chip">{isPublicId(p.campaign) ? "sample campaign" : "charity campaign"}</span>{(() => { const rv = reviews.filter((r) => r.campaign === p.campaign).sort((a, b) => b.at - a.at)[0]; return rv ? <span className="chip" title={`${rv.method} · policy: ${rv.policy}`}>reviewed by {rv.reviewer}{rv.expert ? ` with ${rv.expert.name}` : ", no expert review"}</span> : <span className="chip warn">no eligibility review recorded</span>; })()}<span className="chip">takes {tokenName(p.mint)}</span>{cand?.why && !p.manual && <span className="note"> · not in the suggestion: {cand.why}</span>}</span>
                   <input className="input" style={{ maxWidth: 130 }} type="number" min={0} step={0.01} value={custom[p.campaign] ?? centsToUsd(p.cents).toFixed(2)} onChange={(e) => setCustom({ ...custom, [p.campaign]: e.target.value })} aria-label={`Zakat to ${metaById(p.campaign)?.title}`} />
                 </label>
                 );
@@ -551,7 +583,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                 <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={overpayOk} onChange={(e) => setOverpayOk(e.target.checked)} /> <span className="note">I mean to give {usd(centsToUsd(plan.overpay), 2)} more zakat than is left for this period (it is recorded as zakat, not turned into sadaqah).</span></label>
               )}
               <details>
-                <summary className="note">More options: add sadaqah</summary>
+                <summary className="note">Add optional sadaqah</summary>
                 <div style={{ marginTop: 8 }}>
               <div className="row between wrap" style={{ gap: 8 }}>
                 <span className="note">Optional sadaqah to</span>
@@ -582,7 +614,13 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
               <QuietToggle on={quiet} set={setQuiet} />
               {plan.errors.length > 0 && <div className="verdict hold">{plan.errors.join(" ")}</div>}
               {payBlocked && <div className="verdict hold">A price this estimate needs is missing, so it cannot be fixed as this period&apos;s amount. Enter the price yourself in step 2, or wait for a live price.</div>}
-              <div className="note">This payment: {usd(zakatTotal, 2)} zakat{plan.totalSadaqah ? ` + ${usd(centsToUsd(plan.totalSadaqah), 2)} sadaqah` : ""}{Object.entries(plan.perMint).length > 1 ? ` (${Object.entries(plan.perMint).map(([m, c]) => `${usd(centsToUsd(c), 2)} in ${tokenName(m)}`).join(", ")})` : ""}. Left for this period after it: {usd(centsToUsd(plan.remainingAfter), 2)}.</div>
+              <div className="pay-summary">
+                <div>Zakat <b>{usd(zakatTotal, 2)}</b></div>
+                {plan.totalSadaqah > 0 && <div>Sadaqah <b>{usd(centsToUsd(plan.totalSadaqah), 2)}</b></div>}
+                {Object.entries(plan.perMint).length > 1 && Object.entries(plan.perMint).map(([m,c]) => <div className="note" key={m}>{tokenName(m)} <span>{usd(centsToUsd(c),2)}</span></div>)}
+                <div><b>Total payment</b><b>{usd(centsToUsd(plan.total), 2)}</b></div>
+                <div className="note">Remaining zakat <span>{usd(centsToUsd(plan.remainingAfter), 2)}</span></div>
+              </div>
               <button className="btn" disabled={!complete || !niyyah || (forOther && !onBehalf) || busy !== null || plan.errors.length > 0 || payBlocked || blocked || !chosen} onClick={pay}>
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(centsToUsd(plan.total), 2)} in one signature`}
               </button>
@@ -598,7 +636,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
               </>)}
               {v?.hawl && !demoTrack && (
                 <details className="grid" style={{ gap: 8 }}>
-                  <summary className="note">More options: paid outside WhiteDon (mosque, bank)? Declare it</summary>
+                  <summary className="note">Record zakat paid elsewhere</summary>
                   <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
                     <input className="input" style={{ maxWidth: 130 }} type="number" min={0} step={0.01} value={declared.amount} onChange={(e) => setDeclared({ ...declared, amount: Math.max(0, Number(e.target.value)) })} aria-label="Amount paid outside" />
                     <input className="input" style={{ maxWidth: 240 }} placeholder="Where (optional, e.g. local mosque)" value={declared.note} onChange={(e) => setDeclared({ ...declared, note: e.target.value.slice(0, 80) })} aria-label="Where it was paid" />
@@ -610,10 +648,8 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                 </details>
               )}
             </section>
-          </div>
-
-          <aside className="card pad grid" style={{ gap: 8, alignContent: "start" }}>
-            <h3 style={{ fontSize: 16 }}>5. Receipts and statement</h3>
+          <aside hidden={panel !== "receipts"} className="card pad grid" style={{ gap: 8, alignContent: "start" }}>
+            <h3 style={{ fontSize: 16 }}>Receipts and statement</h3>
             <Link className="btn sm" style={{ justifySelf: "start" }} href="/zakat/statement">Open my yearly statement</Link>
             {!v?.receipts.length && <div className="note">No zakat paid from this wallet yet.</div>}
             {v?.receipts.slice().reverse().map((r) => (
@@ -630,8 +666,13 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
             ))}
             <div className="note">Zakat goes only to campaigns whose charity recorded an eligibility review (the devnet samples are labelled as having none); the program also refuses zakat for causes outside disaster relief and scholarships.</div>
           </aside>
-        </div>
-      )}
+          </>
+        )}
+        {unlocked && <div className="clean-line step-controls">
+          {panel !== "wallets" ? <button className="btn ghost sm" onClick={() => go(ids[ids.indexOf(panel)-1])}>Back</button> : <span />}
+          {panel !== "receipts" && <button className="btn ghost sm" onClick={() => go(ids[ids.indexOf(panel)+1])}>View {steps[ids.indexOf(panel)+1].label} →</button>}
+        </div>}
+      </div>
     </>
   );
 }

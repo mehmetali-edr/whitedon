@@ -10,7 +10,7 @@ import { ME, personKey } from "@/lib/people";
 import ZakatWallets, { NO_WALLETS, type WalletSum } from "./ZakatWallets";
 import { ASSETS_KEY, EMPTY_MANUAL, GOLD_NISAB_G, NISAB_METHODS, SILVER_NISAB_G, calcZakat, compareBases, methodOf, readSaved, usdOf, type Basis, type Manual, KARATS, karatKey, pureGoldG } from "@/lib/zakatCalc";
 import { CURRENCIES, both, rateLine, type Currency } from "@/lib/currency";
-import CardPayButton, { useCardPayments } from "@/components/CardPayButton";
+import CardPayButton from "@/components/CardPayButton";
 import { priceLabel, stateOf, unavailable, usable, validPrice, withDemo, withManual, type Metal, type MetalPrice, type MetalPrices } from "@/lib/metalPricing";
 import { useFx } from "@/lib/useFx";
 export { GOLD_NISAB_G, SILVER_NISAB_G };
@@ -24,7 +24,7 @@ export const priceSource = (p?: MetalPrice | null) => priceLabel(p);
 const FIELDS: { key: keyof Assets; label: string; unit: "g" | "$" }[] = [
   { key: "silverG", label: "Silver", unit: "g" },
   { key: "cash", label: "Cash and bank balances", unit: "$" },
-  { key: "invest", label: "Investments, shares, crypto not in a wallet above (Bitcoin, exchanges)", unit: "$" },
+  { key: "invest", label: "Investments and crypto not listed above", unit: "$" },
   { key: "business", label: "Business stock for sale", unit: "$" },
   { key: "owed", label: "Money owed to you (likely to be repaid)", unit: "$" },
 ];
@@ -146,14 +146,13 @@ function Calc({ person }: { person: string }) {
   const rows = c.rows.map((r) => ({ label: r.label, value: usdOf(r.cents), note: r.key === "gold" ? `${r.note} × ${$(g)}` : r.key === "silver" ? `${v.silverG} g × ${$(s)}` : undefined }));
   const assets = usdOf(c.assets), net = usdOf(c.net), nisab = usdOf(c.nisab), above = c.above, due = usdOf(c.due), testPart = usdOf(c.testPart);
   const blocked = wallets.conflicts > 0;
-  const card = useCardPayments();
+
 
   return (
     <>
       <aside className="z-notice" aria-label="About this calculator">
-        <b>An estimate, not a fatwa.</b>
-        <span>Rules differ between schools (gold or silver nisab, jewellery, debts). Ask a qualified scholar about your situation.</span>
-        <span>No wallet needed. Your list is saved only in this browser.</span>
+        <b>Estimate only</b>
+        <span>No wallet required. Ask a qualified scholar about rules for your assets and debts.</span>
       </aside>
       <div className="c-grid z-layout">
         <div className="z-fields">
@@ -161,13 +160,13 @@ function Calc({ person }: { person: string }) {
         <section id="assets" className="card pad grid" style={{ gap: 14, scrollMarginTop: 90 }}>
           <div className="row between">
             <h2 style={{ fontSize: 19 }}>2. Cash, gold and other assets</h2>
-            {savedAt && <span className="note">Saved in this browser · {savedAt}</span>}
+            {savedAt && <span className="note">Saved · {savedAt}</span>}
           </div>
-          <fieldset className="grid" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
-            <legend style={{ marginBottom: 6 }}>Gold (jewellery, coins, bars), in grams by karat</legend>
+          <fieldset className="grid gold-grid" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
+            <legend style={{ marginBottom: 6 }}>Gold by purity (grams)</legend>
             {KARATS.map((k) => (
               <label key={k} className="row between" style={{ gap: 16 }}>
-                <span className="note">{k === 24 ? "24 karat (pure gold, bars and coins)" : `${k} karat`}</span>
+                <span className="note">{k}K</span>
                 <input className="input" style={{ maxWidth: 160 }} type="number" min={0} step={1} value={v[karatKey(k)]} aria-label={`Gold, ${k} karat, grams`}
                   onChange={(e) => setV({ ...v, [karatKey(k)]: Math.max(0, Number(e.target.value)) })} />
               </label>
@@ -191,7 +190,9 @@ function Calc({ person }: { person: string }) {
             <button className="btn ghost sm" onClick={() => setV({ ...EMPTY_MANUAL, goldG: 40, cash: 9000, invest: 2500, debts: 1000 })}>Try an example</button>
           </div>
 
-          <h2 id="nisab" style={{ fontSize: 19, marginTop: 6 }}>3. Nisab</h2>
+          </section>
+        <section id="nisab" className="card pad grid threshold">
+          <h2>3. Choose a nisab threshold</h2>
           <div className="row wrap" style={{ gap: 8 }}>
             {NISAB_METHODS.map((m) => <button key={m.basis} aria-pressed={chosen && basis === m.basis} className={"btn sm " + (chosen && basis === m.basis ? "" : "ghost")} onClick={() => setBasis(m.basis)} title={m.source}>{m.label}</button>)}
           </div>
@@ -245,10 +246,11 @@ function Calc({ person }: { person: string }) {
               {testPart > 0 && <div className="note" style={{ marginTop: 6 }}>Includes {$(testPart)} of test money on Solana devnet, counted for the demo only.</div>}
             </div>
             <div className="grid" style={{ gap: 6 }}>
-              {chosen && <span className="note"><b>Next:</b> {blocked ? "review shared wallets in step 1." : c.status === "due" ? (card ? "pay it with your wallet, or by card or Aani (test), or try the wallet payment first with test money." : "pay it with your wallet, or try the payment first with test money.") : c.status === "below" ? "nothing is due. You can still try the payment with test money." : "wait for a live price, or enter the price yourself above. You can still try the payment with test money."}</span>}
+              {chosen && blocked && <a className="x note" href="#wallets">Review shared wallets before paying</a>}
+              {chosen && c.status === "unknown" && <a className="x note" href="#nisab">Check the missing price</a>}
               <Link className="btn" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "0")}>{chosen && c.status === "due" && !blocked ? "Pay my zakat" : "Open zakat wallet"}</Link>
               <CardPayButton purpose="zakat" from="calculator" usdCents={chosen && c.status === "due" && !blocked && c.due > 0 ? c.due : null} />
-              <Link className="btn ghost sm" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "1")}>Try it with test money (demo)</Link>
+              <Link className="btn ghost sm" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "1")}>Practice with test money</Link>
             </div>
             <details>
               <summary className="note">How it is counted</summary>
@@ -264,7 +266,7 @@ function Calc({ person }: { person: string }) {
             </table>
             </details>
             {blocked && <div className="verdict hold">A shared wallet is counted for two people, or its parts add up to more than it holds. Fix it in step 1; until then this is not a final figure.</div>}
-            <div className="note">Total assets {$(assets)}. The zakat wallet reads this same list for {person === ME ? "you" : "this person"} (nothing goes in the link), which tracks the hawl with signed records on Solana and splits the payment across eligible campaigns.</div>
+            <div className="note">Total assets {$(assets)}. Your zakat wallet uses this same list.</div>
           </section>
         </aside>
       </div>

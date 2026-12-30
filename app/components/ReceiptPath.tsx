@@ -75,46 +75,55 @@ function WhoSigns({ c, testRole }: { c: CampaignView; testRole: boolean }) {
 export default function ReceiptPath({ state }: { state: ChainState | null }) {
   const quiet = useQuiet();
   const r = pickReceipt(state, undefined, quiet);
+  const photo = r?.steps.find(s => s.file?.photo)?.file;
   return (
     <section className="card pad receipt-path" aria-label="One gift, with its receipts">
       <div className="row between wrap" style={{ gap: 8 }}>
-        <h2 style={{ fontSize: 20 }}>{r?.zakat ? "One zakat, with its receipts" : "One gift, with its receipts"}</h2>
+        <h2 style={{ fontSize: 20 }}>{r?.zakat ? "Zakat delivery" : "Gift delivery"}</h2>
         <span className="note">Solana devnet · test roles</span>
       </div>
       {!r && <div className="note">{state ? "The sample run could not be read from Solana right now." : "Reading Solana…"}</div>}
       {r && (
-        <ol className="rp-steps">
-          {r.steps.map((s) => (
-            <li key={s.label}>
-              <span className="rp-ico"><Glyph name={s.icon} size={18} /></span>
-              <span className="rp-label">{s.label}</span>
-              <b>{s.main}</b>
-              <span className="note">{s.sub}</span>
-              {s.file && (
-                <span className="rp-file">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {s.file.photo && <a href={s.file.href} target="_blank" rel="noreferrer"><img src={s.file.href} alt={SAMPLE_PHOTO.caption} loading="lazy" /></a>}
-                  {s.file.photo && <span className="note">{r.photoNote ?? "Sample photo"}</span>}
-                  <a className="x note" href={s.file.href} target="_blank" rel="noreferrer">{s.file.label}</a>
-                  <FingerprintCheck href={s.file.href} onChain={s.file.hash} />
-                </span>
-              )}
-              {s.href && <a className="x note" href={s.href} target="_blank" rel="noreferrer">on Solana ↗</a>}
-            </li>
-          ))}
-        </ol>
+        <div className="proof-body">
+          <ol>
+            {r.steps.map(s => (
+              <li key={s.label}>
+                <span><Glyph name={s.icon} size={18} /></span>
+                <details>
+                  <summary><span className="note">{s.label}</span><b>{s.main}</b></summary>
+                  <p className="note">{s.sub}</p>
+                  <div className="row wrap">
+                    {s.file && <>
+                      <a className="x note" href={s.file.href} target="_blank" rel="noreferrer">{s.file.label}</a>
+                      <FingerprintCheck href={s.file.href} onChain={s.file.hash} />
+                    </>}
+                    {s.href && <a className="x note" href={s.href} target="_blank" rel="noreferrer">View on Solana ↗</a>}
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ol>
+          {photo && <figure>
+            <a href={photo.href} target="_blank" rel="noreferrer">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo.href} alt={SAMPLE_PHOTO.caption} loading="lazy" />
+            </a>
+            <figcaption className="note">{r.photoNote ?? "Sample photo"}</figcaption>
+          </figure>}
+        </div>
       )}
-      {r && r.asnaf.length > 0 && <p className="rp-asnaf"><span className="fund-tag zakat">Asnaf</span> {asnafLong(r.asnaf)}. <span className="note">{ELIGIBILITY_NOTE}</span></p>}
+      {r && r.asnaf.length > 0 && <p className="note"><b>Eligible groups</b> · {asnafLong(r.asnaf)}</p>}
       {r && (
         <details className="rp-more">
           <summary>Who signs, and why the amounts differ</summary>
+          {r.asnaf.length > 0 && <p className="note">{ELIGIBILITY_NOTE}</p>}
           <PoolLine c={r.camp} paid={r.paid} />
           <WhoSigns c={r.camp} testRole={r.testRole} />
         </details>
       )}
       <div className="row wrap" style={{ gap: 10 }}>
-        <Link className="btn ghost sm" href={r?.track ?? "/track"}>Follow this gift step by step</Link>
-        <Link className="btn ghost sm" href="/sandbox#cheat">Try to cheat it</Link>
+        <Link className="btn ghost sm" href={r?.track ?? "/track"}>Track this gift</Link>
+        <Link className="btn ghost sm" href="/sandbox#cheat">Test the safeguards</Link>
       </div>
     </section>
   );

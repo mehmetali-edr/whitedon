@@ -66,7 +66,7 @@ export default function PeopleBar() {
           <button key={x.id} className={"btn sm " + (active === x.id ? "" : "ghost")} aria-pressed={active === x.id} onClick={() => save({ ...p, active: x.id })}>{x.name}</button>
         ))}
         {!adding ? (
-          <button className="btn ghost sm" onClick={() => setAdding(true)}>+ Someone I pay for</button>
+          <button className="btn ghost sm" onClick={() => setAdding(true)}>+ Add person</button>
         ) : (
           <span className="row" style={{ gap: 6 }}>
             <input className="input" style={{ maxWidth: 180 }} autoFocus placeholder="Name, e.g. Grandmother" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} aria-label="Person's name" />
@@ -75,14 +75,17 @@ export default function PeopleBar() {
           </span>
         )}
       </div>
-      <BackupRow onRestored={() => save(read())} />
+      <details className="backup-menu">
+        <summary>Backup &amp; restore</summary>
+        <BackupRow onRestored={() => save(read())} />
+      </details>
       {active !== ME ? (
         <div className="note">
           You are working on <b>{personName(p, active)}</b>&apos;s zakat: their own wallets, assets, nisab and hawl. {WAKALAH_NOTE} The name stays in this browser; Solana and our server only see an anonymous code.{" "}
           <button className="linkish note" onClick={() => { if (!confirm(`Remove ${personName(p, active)} and their saved lists from this browser?`)) return; for (const k of Object.keys(localStorage)) if (k.startsWith("whitedon-") && k.endsWith(":" + active)) localStorage.removeItem(k); save(removePerson(p, active)); }}>Remove {personName(p, active)}</button>
         </div>
       ) : (
-        <div className="note">Each person has a separate calculation. Names stay on this device.</div>
+        <div className="note">Each profile is saved separately in this browser.</div>
       )}
     </section>
   );

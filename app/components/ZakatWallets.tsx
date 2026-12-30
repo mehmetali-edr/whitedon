@@ -137,17 +137,17 @@ export default function ZakatWallets({ onChange, step = 1, person = ME }: { onCh
     <section id="wallets" className="card pad grid wallets-step" style={{ gap: 12, scrollMarginTop: 90 }}>
       <div className="row between wrap" style={{ gap: 12, alignItems: "flex-end" }}>
         <div>
-          <h2 style={{ fontSize: 21 }}>{step}. Add your wallets</h2>
-          <div className="note" style={{ maxWidth: 560 }}>Paste a Solana or EVM address to include its balances. This is read-only. No signature is needed, and the list stays in your browser.</div>
+          <h2 style={{ fontSize: 21 }}>{step}. Wallet balances</h2>
+          <div className="note" style={{ maxWidth: 560 }}>Optional · Read-only. No signature needed.</div>
         </div>
         <div className="wallets-total">
-          <span className="note">Real money in your wallets</span>
+          <span className="note">Mainnet balance</span>
           <b>{$(t.real)}</b>
           {t.test > 0 && <span className="note">+ {$(t.test)} test money (devnet)</span>}
         </div>
       </div>
-      <div className="row wrap" style={{ gap: 8 }}>
-        <input className="input mono" style={{ flex: "1 1 300px", fontSize: 15 }} placeholder="Paste a wallet address: Solana or 0x…" aria-label="Wallet address" value={addr} onChange={(e) => setAddr(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+      <div className="address-entry" title="Your wallet list is saved in this browser">
+        <input className="input mono" style={{ flex: "1 1 300px", fontSize: 15 }} placeholder="Solana or EVM address (0x…)" aria-label="Wallet address" value={addr} onChange={(e) => setAddr(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
         {kind !== "evm" && (
           <select className="input" style={{ maxWidth: 150 }} value={net} onChange={(e) => setNet(e.target.value as Pick)} aria-label="Network">
             <option value="auto">Network: auto</option>
@@ -250,7 +250,7 @@ export default function ZakatWallets({ onChange, step = 1, person = ME }: { onCh
       {t.test > 0 && (
         <label className="row" style={{ gap: 8 }}>
           <input type="checkbox" checked={includeTest} onChange={(e) => setIncludeTest(e.target.checked)} />
-          <span className="note">Count test money too (for the demo; test money has no real value)</span>
+          <span className="note">Count test money too · Demo only, no real value</span>
         </label>
       )}
     </section>

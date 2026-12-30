@@ -40,18 +40,21 @@ export default function Zakat() {
         {zakat.map((m) => <CampaignCard goalOnlyWhenMissing key={m.id} meta={m} c={state?.campaigns.find((c) => c.id === m.id)} />)}
       </div>
 
-      <section className="z-list" id="asnaf" style={{ marginTop: 24, display: "grid", gap: 12 }}>
-        <h2 style={{ fontSize: 20 }}>The eight asnaf</h2>
-        <p className="note" style={{ margin: 0 }}>The Qur&apos;an (9:60) names eight classes of people who may receive zakat. WhiteDon&apos;s campaigns serve the marked ones today.</p>
-        <div className="asnaf-grid">
-          {ASNAF.map((a) => (
-            <div key={a.key} className={`asnaf ${served.has(a.key) ? "on" : ""}`}>
-              <b>{a.name}</b>
-              <span className="note">{a.en}</span>
-              {served.has(a.key) && <span className="fund-tag zakat">On WhiteDon</span>}
-            </div>
-          ))}
+      <section className="z-list" id="asnaf">
+        <h2>Who can receive zakat?</h2>
+        <div className="clean-line">
+          <p className="note">The eight groups (asnaf) in the Qur’an (9:60).</p>
+          <b className="served">✓ Supported by current campaigns</b>
         </div>
+        <ul className="recipients">
+          {ASNAF.map((a, i) => (
+            <li key={a.key}>
+              <span aria-hidden="true">{String(i+1).padStart(2,"0")}</span>
+              <div><b>{a.en[0].toUpperCase() + a.en.slice(1)}</b><div className="note">{a.name}</div></div>
+              {served.has(a.key) && <strong className="served" aria-label="Supported by current campaigns">✓</strong>}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <details className="z-list" style={{ marginTop: 16, display: "grid", gap: 8 }}>

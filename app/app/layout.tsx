@@ -10,6 +10,7 @@ import "./design-v6.css";
 import "./design-demo.css";
 import "./giving.css";
 import "./zakat.css";
+import "./clarity.css";
 import Providers from "@/components/Providers";
 import Shell from "@/components/Shell";
 import TranslateGuard from "@/components/TranslateGuard";

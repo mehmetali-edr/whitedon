@@ -1,0 +1,92 @@
+/* Zakat reading and action hierarchy */
+.clean-line,.pay-summary>div { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
+#asnaf { margin-top:36px }
+#asnaf .clean-line { margin:10px 0 22px }
+.served { color:var(--giving-strong); font-size:14px }
+.recipients { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:1fr 1fr; column-gap:5% }
+.recipients li { display:flex; align-items:center; gap:18px; padding:17px 0; border-top:1px solid var(--line); font-size:16px }
+.recipients li>span { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums }
+.recipients strong { margin-left:auto; background:var(--surface-2); padding:5px 10px; border-radius:50% }
+.recipients .note { margin-top:3px; font-size:14px }
+.receipt-path.card { display:grid; gap:18px; grid-template-columns:minmax(0,1fr) }
+.proof-body { display:flex; align-items:start; flex-wrap:wrap; gap:24px }
+.proof-body ol { flex:2 1 430px; list-style:none; padding:0; margin:0; min-width:0 }
+.proof-body li { display:flex; align-items:start; gap:14px; padding:14px 0; border-top:1px solid var(--line) }
+.proof-body li>span { color:var(--giving-strong); padding:10px; border-radius:50%; display:grid; background:var(--surface-2) }
+.proof-body details { flex:1; min-width:0; overflow-wrap:anywhere }
+.receipt-path details summary { font-size:15px; font-weight:650; cursor:pointer; margin:0; padding:0 }
+.proof-body details summary { display:grid; grid-template-columns:1fr auto; gap:3px 12px }
+.proof-body summary .note { font-size:13px; font-weight:500 }
+.proof-body summary b { grid-column:1 }
+.proof-body summary::after { content:"+"; grid-column:2; grid-row:1/3; align-self:center; color:var(--giving-strong); font-size:21px }
+.proof-body details[open] summary::after { content:"−" }
+.proof-body details p,.proof-body .row { margin-top:10px; gap:14px }
+.proof-body figure { flex:1 1 250px; margin:0 }
+.proof-body img { display:block; width:100%; aspect-ratio:3/2; object-fit:cover; border-radius:16px }
+.proof-body figcaption.note { margin-top:9px; font-size:13px }
+.receipt-path .rp-more { border-top:1px solid var(--line); padding-top:14px }
+.z-calc .card.people-bar { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; padding:16px 0; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; box-shadow:none; margin:0 0 18px }
+.people-bar>.note { flex-basis:100%; font-size:13px }
+.backup-menu summary,.wallet-panels summary,.threshold summary { color:var(--giving-strong); font-size:14px; font-weight:650; cursor:pointer }
+.backup-menu[open] { flex-basis:100% }
+.backup-menu .row { margin-top:10px; gap:16px }
+.backup-menu .linkish { text-decoration:underline }
+.annual .statement { grid-template-columns:minmax(0,1fr); gap:22px!important; padding:clamp(16px,3vw,36px) }
+.annual h1 { margin:6px 0; overflow-wrap:anywhere }
+.statement-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.statement-tools .input { width:auto; min-width:94px }
+.statement-empty { padding:42px 15px; text-align:center; background:var(--surface-2); border-radius:16px }
+.statement-empty h2 { font-size:21px }
+.statement-empty p { margin:8px 0 20px }
+.receipt-table { overflow:auto }
+.address-entry { display:flex; gap:10px; flex-wrap:wrap }
+.address-entry .input { min-width:0 }
+.wallets-step .wallets-total { display:grid; gap:3px }
+.z-calc .wallets-step .note,.wallet-panels .note,.annual .note,.z-layout .note { font-size:14px; line-height:1.55 }
+.z-layout .gold-grid.grid { grid-template-columns:repeat(4,minmax(0,1fr)); min-width:0; padding:15px 0!important; border-block:1px solid var(--line)!important }
+.gold-grid label.row { display:grid; gap:5px!important }
+.gold-grid .input { width:100%; min-width:0; max-width:none!important }
+.gold-grid .note:last-child { grid-column:1/-1 }
+.threshold,.panel-preview { gap:16px; scroll-margin-top:90px }
+.wallet-progress,.wallet-panels { max-width:960px; margin:0 auto }
+.wallet-progress { display:grid; grid-template-columns:repeat(5,1fr); list-style:none; padding:0; margin-bottom:22px; scroll-margin-top:80px }
+.wallet-progress button { width:100%; display:flex; align-items:center; justify-content:center; padding:14px 0; gap:9px; background:none; border:0; border-bottom:2px solid var(--line); color:var(--muted); font:650 15px var(--giving-font); cursor:pointer }
+.wallet-progress span { display:grid; place-items:center; border-radius:50%; width:29px; height:29px; background:var(--surface-2); font-size:14px }
+.wallet-progress :is(.done,button:hover,[aria-current]) { color:var(--giving-strong) }
+.wallet-progress [aria-current] { border-color:var(--brand) }
+.wallet-progress [aria-current] span { background:var(--brand); color:var(--brand-ink) }
+.wallet-panels [hidden] { display:none!important }
+.wallet-panels section.card,.wallet-panels aside.card { gap:17px!important }
+.wallet-panels .row.wrap { gap:12px }
+.wallet-panels .madhhab-rules { display:grid; grid-template-columns:repeat(2,1fr); gap:12px }
+.madhhab-rules>:not([role=radio]) { grid-column:1/-1 }
+.wallet-panels details { padding:12px 0; border-top:1px solid var(--line) }
+.allocation { display:grid; grid-template-columns:1fr 120px; align-items:center; padding:14px 0; border-top:1px solid var(--line) }
+.allocation b { display:block; margin-bottom:6px }
+.allocation .chip { margin:2px; white-space:normal }
+.allocation input { text-align:right }
+.pay-summary { padding:20px; background:var(--surface-2); border-radius:14px; display:grid; gap:12px; font-variant-numeric:tabular-nums }
+.pay-summary div:nth-last-child(2) { border-top:1px solid var(--line); padding-top:12px; font-size:18px; color:var(--giving-strong) }
+.step-controls { margin:16px 0 }
+.zw-actions>span.grid { display:grid; justify-items:start }
+.zw-actions .zw-card { display:flex; gap:8px; align-items:center }
+.zw-actions .zw-card:hover { text-decoration:underline }
+.zw-mode { max-width:960px; margin-inline:auto }
+.z-layout #z-result span.grid { justify-items:stretch!important; text-align:center }
+.z-layout #z-result span.grid .btn { width:100% }
+.z-layout #z-result .btn.sm { font-size:14px }
+@media(max-width:700px) {
+  .z-layout .gold-grid.grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .statement-tools select.input { flex:1; max-width:none!important }
+  .giving-site:has(.z-calc input:focus) .assist-fab:not(.is-open) { visibility:hidden }
+  .recipients,.wallet-panels .madhhab-rules { grid-template-columns:1fr }
+  .wallet-progress button { flex-direction:column; font-size:clamp(11px,3vw,13px) }
+  .address-entry select.input { flex:1; max-width:none!important }
+  .statement-tools .btn { flex:auto }
+  .allocation { grid-template-columns:minmax(0,1fr) 90px }
+  .giving-site:has(.z-hub,.z-calc) .section-tabs a { flex-direction:column; font-size:12px; padding:8px 4px; gap:5px; flex:1 }
+}
+@media print {
+  .annual .receipt-table { overflow:visible }
+  .annual .statement { padding:0; border:none }
+}
