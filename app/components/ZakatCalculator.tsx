@@ -10,7 +10,7 @@ import { ME, personKey } from "@/lib/people";
 import ZakatWallets, { NO_WALLETS, type WalletSum } from "./ZakatWallets";
 import { ASSETS_KEY, EMPTY_MANUAL, GOLD_NISAB_G, NISAB_METHODS, SILVER_NISAB_G, calcZakat, compareBases, methodOf, readSaved, usdOf, type Basis, type Manual, KARATS, karatKey, pureGoldG } from "@/lib/zakatCalc";
 import { CURRENCIES, both, rateLine, type Currency } from "@/lib/currency";
-import CardPayButton from "@/components/CardPayButton";
+import ZakatPayLink from "@/components/ZakatPayLink";
 import { priceLabel, stateOf, unavailable, usable, validPrice, withDemo, withManual, type Metal, type MetalPrice, type MetalPrices } from "@/lib/metalPricing";
 import { useFx } from "@/lib/useFx";
 export { GOLD_NISAB_G, SILVER_NISAB_G };
@@ -248,8 +248,9 @@ function Calc({ person }: { person: string }) {
             <div className="grid" style={{ gap: 6 }}>
               {chosen && blocked && <a className="x note" href="#wallets">Review shared wallets before paying</a>}
               {chosen && c.status === "unknown" && <a className="x note" href="#nisab">Check the missing price</a>}
-              <Link className="btn" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "0")}>{chosen && c.status === "due" && !blocked ? "Pay my zakat" : "Open zakat wallet"}</Link>
-              <CardPayButton purpose="zakat" from="calculator" usdCents={chosen && c.status === "due" && !blocked && c.due > 0 ? c.due : null} />
+              {chosen && c.status === "due" && !blocked && c.due > 0 && person === ME && !testPart &&
+                <ZakatPayLink cents={c.due}>Pay my zakat</ZakatPayLink>}
+              <Link className="btn ghost" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "0")}>{person === ME ? "Track my zakat year" : "Pay on their behalf"}</Link>
               <Link className="btn ghost sm" href="/zakat/wallet" onClick={() => sessionStorage.setItem("whitedon-zakat-demo", "1")}>Practice with test money</Link>
             </div>
             <details>

@@ -34,7 +34,7 @@ export default function CardPayButton({ purpose, from, usdCents, slug, label = "
   const router = useRouter();
   if (!on) return null;
   const go = () => {
-    sessionStorage.setItem(PREFILL_KEY, JSON.stringify(makePrefill(purpose, from, usdCents ?? null, Math.floor(Date.now() / 1000))));
+    sessionStorage.setItem(PREFILL_KEY, JSON.stringify(makePrefill(purpose, from, usdCents ?? null, Math.floor(Date.now() / 1000), slug)));
     router.push("/pay-card");
   };
   return (

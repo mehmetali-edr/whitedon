@@ -173,8 +173,8 @@ export function steps(r: PaymentRecord) {
   return [
     { key: "paid", title: "Paid", done: paid, waiting: methodOf(r.terms) === "aani" ? "Waiting: the approval in the giver's bank app (the bank confirms it through the provider)" : "Waiting: the card payment (the payment provider confirms it)" },
     { key: "settled", title: "Settled to the charity", done: paid ? r.settled ?? null : null, waiting: `Waiting: the provider's settlement to ${r.terms.recipient} (the provider's settlement report)` },
-    { key: "allocated", title: "Allocated to the scholarship", done: paid && r.settled ? r.allocated ?? null : null, waiting: `Waiting: ${r.terms.recipient} records which scholarship it funds` },
-    { key: "delivered", title: "Delivered", done: paid && r.settled && r.allocated ? r.delivered ?? null : null, waiting: `Waiting: a delivery record (the stipend paid to the student, confirmed by ${r.terms.recipient})` },
+    { key: "allocated", title: "Allocated to the campaign", done: paid && r.settled ? r.allocated ?? null : null, waiting: `Waiting: ${r.terms.recipient} records the campaign allocation` },
+    { key: "delivered", title: "Delivered", done: paid && r.settled && r.allocated ? r.delivered ?? null : null, waiting: `Waiting: a delivery record (the aid provided, confirmed by ${r.terms.recipient})` },
   ];
 }
 

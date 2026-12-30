@@ -40,7 +40,7 @@ test("after payment: who does the next step, and in the demo which control moves
   assert.match(n.text, /Settle to the charity/);
   assert.equal(n.action?.kind, "controls");
   n = nextFor({ ...base, state: "succeeded", settled: true });
-  assert.match(n.text, /Allocate to the scholarship/);
+  assert.match(n.text, /Allocate to the campaign/);
   n = nextFor({ ...base, state: "succeeded", settled: true, allocated: true, delivered: true });
   assert.equal(n.action?.kind, "zakat");
   // outside the demo nothing is offered that would move a step

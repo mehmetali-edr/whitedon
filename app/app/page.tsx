@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import ZakatPayLink from "@/components/ZakatPayLink";
 import { useMemo, useState } from "react";
 import { SHOWCASE_IDS, metaById, type CampaignMeta } from "@/lib/catalog";
 import { publicTotals } from "@/lib/publicTotals";
@@ -55,9 +56,7 @@ export default function Home() {
         <div className="giving-width">
           {HERO_RECEIPTS}
           <div className="giving-ctas">
-            <Link href="/zakat/wallet" className="giving-primary">
-              Give your zakat
-            </Link>
+            <ZakatPayLink className="giving-primary">Give your zakat</ZakatPayLink>
             <Link className="giving-calculator" href="/zakat/calculator">
               <IconCalc />
               Calculate zakat

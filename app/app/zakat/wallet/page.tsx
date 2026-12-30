@@ -6,6 +6,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { IconCalc, IconWallet } from "@/components/Icons";
 import Link from "next/link";
+import ZakatPayLink from "@/components/ZakatPayLink";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CAMPAIGNS, metaById } from "@/lib/catalog";
@@ -65,6 +66,7 @@ export default function ZakatWalletPage() {
 function ZakatWallet() {
   const [people] = usePeople();
   const { publicKey } = useWallet();
+  const [panel, setPanel] = useState("wallets");
   const wk = publicKey?.toBase58() ?? "none";
   const person = people?.active ?? ME;
   const [hash, setHash] = useState<string | undefined | null>(null);
@@ -80,13 +82,13 @@ function ZakatWallet() {
   return (
     <div className="z-calc zw">
       {people && hash !== null && (demoMode
-        ? <PersonWallet key={"demo:" + wk} person={ME} personHash="demo" name="Me (demo)" demoTrack onDemo={setDemoMode} />
-        : <PersonWallet key={person + ":" + wk} person={person} personHash={hash} name={personName(people, person)} onDemo={setDemoMode} />)}
+        ? <PersonWallet panel={panel} setPanel={setPanel} key={"demo:" + wk} person={ME} personHash="demo" name="Me (demo)" demoTrack onDemo={setDemoMode} />
+        : <PersonWallet panel={panel} setPanel={setPanel} key={person + ":" + wk} person={person} personHash={hash} name={personName(people, person)} onDemo={setDemoMode} />)}
     </div>
   );
 }
 
-function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo }: { person: string; personHash?: string; name: string; demoTrack?: boolean; onDemo?: (on: boolean) => void }) {
+function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack = false, onDemo }: { panel: string; setPanel: (id: string) => void; person: string; personHash?: string; name: string; demoTrack?: boolean; onDemo?: (on: boolean) => void }) {
   const forOther = person !== ME;
   const [onBehalf, setOnBehalf] = useState(false);
   const { connection } = useConnection();
@@ -216,6 +218,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
     remaining: cents(remaining), balances, overpayConfirmed: overpayOk,
   });
   if (badInput) plan.errors.unshift("Amounts must be positive dollars with at most two decimals.");
+  const singleCause = plan.lines.length === 1 && plan.lines[0].kind === "zakat" ? metaById(plan.lines[0].campaign) : undefined;
   const zakatTotal = centsToUsd(plan.totalZakat);
   // the estimate can be fixed for the period only from a complete valuation (every price it needs)
   const valuationOk = !!calc?.complete;
@@ -328,7 +331,6 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
   const fmt = (sec: number) => (sec > 86400 ? `${Math.ceil(sec / 86400)} days` : sec > 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`);
   const endsOn = v?.hawl ? new Date((v.hawl.startedAt + v.hawlSecs) * 1000).toLocaleDateString() : "";
   const signIn = async () => { setBusy("signin"); try { await sess.signIn(); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(null); } };
-  const [panel, setPanel] = useState("wallets");
   const go = (id: string) => {
     setPanel(id);
     document.getElementById("wallet-progress")?.scrollIntoView({ block: "start" });
@@ -374,7 +376,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
               </button>
             ) : null}
             <Link href="/zakat/calculator"><IconCalc /> Calculate zakat</Link>
-            {!publicKey && <CardPayButton purpose="zakat" from="wallet" label="Pay by card or Aani" variant="outline" note="Test only · No real money" buttonClass="zw-card" />}
+            {!forOther && !demoTrack && <ZakatPayLink className="zw-card">Give once · Wallet or card</ZakatPayLink>}
           </div>
         </div>
         <img width="460" height="300" alt="" src="/giving/wallet.svg" />
@@ -422,6 +424,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
             <div className="row wrap">
               {panel === "receipts" ? <Link className="btn" href="/zakat/statement">Open statement</Link> :
                 <button className="btn" disabled={busy !== null} onClick={next.act}>{next.button}</button>}
+              {panel === "pay" && !forOther && !demoTrack && <ZakatPayLink className="btn ghost">One-time zakat</ZakatPayLink>}
               {panel === "nisab" && <Link className="x" href="/zakat/calculator#nisab">Compare methods</Link>}
             </div>
           </section>
@@ -556,6 +559,8 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
 
             <section hidden={panel !== "pay"} id="pay" className="card pad grid" style={{ gap: 10, scrollMarginTop: 90 }}>
               <h2 style={{ fontSize: 19 }}>Review your payment</h2>
+              {!demoTrack && !forOther && !v?.hawl && <ZakatPayLink className="btn ghost">Give once without annual tracking</ZakatPayLink>}
+              {complete && !paidAll && !eligible.length && <div role="status">No eligible campaign is available for this period. <button className="linkish" onClick={() => refreshChain()}>Check again</button></div>}
               {!complete ? (
                 <div className="verdict hold row between wrap" style={{ gap: 8 }}>
                   <span>{!v?.hawl ? "Locked: start your hawl in step 3 first." : v.hawl.demo ? "Locked until the demo year ends." : `Locked until your hawl ends (${endsOn}).`}</span>
@@ -625,7 +630,7 @@ function PersonWallet({ person, personHash: ph, name, demoTrack = false, onDemo 
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(centsToUsd(plan.total), 2)} in one signature`}
               </button>
               <div className="note">Devnet: you pay in test dollars, which have no real value.</div>
-              <CardPayButton purpose="zakat" from="wallet" usdCents={plan.totalZakat > 0 ? plan.totalZakat : null} label="Pay this zakat by card or Aani instead" note="No wallet needed · test, no real money · a card or Aani payment is not recorded in this zakat period" />
+              {singleCause && !demoTrack && !forOther && !blocked && !payBlocked && <CardPayButton purpose="zakat" from="wallet" slug={singleCause.slug} usdCents={plan.totalZakat} label="Give separately by card or Aani" note="Test only · This will not reduce your yearly balance." />}
               {complete && usdcShort && <div className="note">This plan needs devnet USDC. Get free test USDC at faucet.circle.com (Solana Devnet); WhiteDon never swaps tUSD for USDC.</div>}
               {complete && short > 0 && (
                 <div className="row between wrap" style={{ gap: 8 }}>

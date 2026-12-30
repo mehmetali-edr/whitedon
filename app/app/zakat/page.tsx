@@ -4,6 +4,7 @@
 // but is no longer linked from the menu.
 import { IconCalc, IconMoonStar } from "@/components/Icons";
 import Link from "next/link";
+import ZakatPayLink from "@/components/ZakatPayLink";
 import { CAMPAIGNS, CATEGORIES, SHOWCASE_IDS } from "@/lib/catalog";
 import { useChain } from "@/lib/useChain";
 import { ASNAF, ELIGIBILITY_NOTE, SADAQAH_WHY, asnafOf, zakatEligible, type AsnafKey } from "@/lib/zakat";
@@ -23,7 +24,7 @@ export default function Zakat() {
           <p>Calculate your zakat, choose a cause in the zakat category and follow your gift through WhiteDon’s public ledger.</p>
           <div className="giving-ctas">
             <Link className="giving-primary" href="/zakat/calculator"><IconCalc /> Calculate zakat</Link>
-            <Link className="giving-calculator" href="/zakat/wallet"><IconMoonStar /> Give zakat</Link>
+            <ZakatPayLink className="giving-calculator"><IconMoonStar /> Give zakat</ZakatPayLink>
           </div>
         </div>
         <img src="/giving/zakat-giving.webp" fetchPriority="high" width="1280" height="853" alt="" />

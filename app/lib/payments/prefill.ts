@@ -36,12 +36,13 @@ export const usdCentsToFils = (cents: number) => Math.round((cents * PEG_BP) / 1
 
 export const SOURCES = ["calculator", "wallet", "campaign", "sadaqah", "home"] as const;
 export type Source = (typeof SOURCES)[number];
-export type Prefill = { purpose: Purpose; fils?: number; usdCents?: number; from: Source; at: number };
+export type Prefill = { slug?: string; purpose: Purpose; fils?: number; usdCents?: number; from: Source; at: number };
 
 /** What to hand over: a purpose always, an amount only when it is a whole, positive number of cents. */
-export function makePrefill(purpose: Purpose, from: Prefill["from"], usdCents: number | null, now: number): Prefill {
+export function makePrefill(purpose: Purpose, from: Prefill["from"], usdCents: number | null, now: number, slug?: string): Prefill {
   const ok = usdCents !== null && Number.isInteger(usdCents) && usdCents > 0;
-  return ok ? { purpose, from, usdCents, fils: usdCentsToFils(usdCents), at: now } : { purpose, from, at: now };
+  const base = {purpose, from, at: now, ...(slug ? {slug} : {})};
+  return ok ? { ...base, usdCents, fils: usdCentsToFils(usdCents) } : base;
 }
 
 /** Read a handover once: anything malformed, too old or from the future is ignored. */
@@ -55,6 +56,7 @@ export function readPrefill(raw: string | null, now: number): Prefill | null {
   if (typeof o.from !== "string" || !(SOURCES as readonly string[]).includes(o.from)) return null;
   if (typeof o.at !== "number" || o.at > now + 60 || now - o.at > PREFILL_TTL_SECS) return null;
   const out: Prefill = { purpose: o.purpose, from: o.from as Source, at: o.at };
+  if (typeof o.slug === "string" && /^[a-z0-9-]{1,120}$/.test(o.slug)) out.slug = o.slug;
   if (typeof o.usdCents === "number" && Number.isInteger(o.usdCents) && o.usdCents > 0) {
     out.usdCents = o.usdCents;
     out.fils = usdCentsToFils(o.usdCents);

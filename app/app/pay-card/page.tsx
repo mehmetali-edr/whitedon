@@ -4,14 +4,22 @@ import { useEffect, useState } from "react";
 import TapTestCard from "@/components/TapTestCard";
 import { useCardProvider } from "@/components/CardPayButton";
 import { PREFILL_KEY, filsField, inLimits, readPrefill, type Prefill } from "@/lib/payments/prefill";
-import { AANI_FEE_NOTE, MAX_FILS, methodName, methodProblem, type Method } from "@/lib/payments/model";
+import { AANI_FEE_NOTE, MIN_FILS, MAX_FILS, methodName, methodProblem, type Method } from "@/lib/payments/model";
 import { EXAMPLE_FEE_NOTE, exampleFee, joinAmounts, aedToFils, filsText, type Purpose, type Terms } from "@/lib/payments/model";
 
-const SLUG = "engineering-scholarships";
+import { metaBySlug } from "@/lib/catalog";
 
 export default function PayCard() {
+  const [slug, setSlug] = useState("");
+  const [campaigns, setCampaigns] = useState<string[] | null>(null);
+  const allowed = campaigns?.includes(slug);
+  const recipient = allowed ? metaBySlug(slug) : undefined;
+  useEffect(() => {
+    fetch("/api/payments/status", {cache:"no-store"}).then(r => r.json())
+      .then(j => setCampaigns(j.enabled ? j.campaigns : [])).catch(() => setCampaigns([]));
+  }, []);
   const [purpose, setPurpose] = useState<Purpose | null>(null);
-  const [amount, setAmount] = useState("1000");
+  const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<Method>("card");
   const prov = useCardProvider();
   const [q, setQ] = useState<{ quoteId: string; terms: Terms } | null>(null);
@@ -28,15 +36,17 @@ export default function PayCard() {
     sessionStorage.removeItem(PREFILL_KEY);
     if (!p) return;
     setPurpose(p.purpose);
+    setSlug(p.slug ?? "");
     if (p.fils) setAmount(filsField(p.fils));
     setFrom(p);
   }, []);
 
   const review = async () => {
     setErr(null); setBusy(true);
-    const j = await fetch("/api/payments/quote", { method: "POST", body: JSON.stringify({ slug: SLUG, purpose, amount, method }) }).then((r) => r.json()).catch(() => ({ error: "The server could not be reached." }));
+    const j = await fetch("/api/payments/quote", { method: "POST", body: JSON.stringify({ slug, purpose, amount, method }) }).then((r) => r.json()).catch(() => ({ error: "The server could not be reached." }));
     setBusy(false);
     if (j.error) return setErr(j.error);
+    if (j.terms?.slug !== slug || j.terms.purpose !== purpose || j.terms.amountFils !== fils || j.terms.method !== method) return setErr("Payment details changed. Please review them again.");
     setQ(j);
   };
   const pay = async (useSimulated = sim) => {
@@ -54,7 +64,7 @@ export default function PayCard() {
       <div className="section-title page-hero">
         <div>
           <h1 style={{ fontSize: 30 }}>Give by card or Aani <span className="chip warn" style={{ verticalAlign: "middle" }}>Test</span></h1>
-          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>A test of giving in dirhams without a wallet, to one sample scholarship campaign. No real money moves.</p>
+          <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>Give in dirhams to a sample campaign without a wallet. No real money moves.</p>
         </div>
       </div>
       <div className="card pad grid" style={{ gap: 14, maxWidth: 640 }}>
@@ -64,6 +74,14 @@ export default function PayCard() {
         {!q ? (
           <>
             <div className="grid" style={{ gap: 6 }}>
+              <label className="grid">Campaign
+                <select className="input" value={allowed ? slug : ""} disabled={busy} onChange={e => setSlug(e.target.value)}>
+                  <option value="">Choose a campaign</option>
+                  {campaigns?.map(s => <option key={s} value={s}>{metaBySlug(s)?.title ?? s}</option>)}
+                </select>
+              </label>
+              {campaigns && !campaigns.length && <p role="alert">Card payments unavailable. <a className="x" href="/zakat/pay">View wallet options</a></p>}
+              {campaigns && campaigns.length > 0 && slug && !allowed && <p role="alert">This selection is unavailable. Choose another campaign.</p>}
               <span>Is this zakat or sadaqah?</span>
               <div className="row wrap" style={{ gap: 8 }}>
                 {(["zakat", "sadaqah"] as const).map((p) => (
@@ -74,8 +92,9 @@ export default function PayCard() {
             <label className="grid" style={{ gap: 6 }}>
               <span>Amount (AED, UAE dirhams)</span>
               <input className="input" style={{ maxWidth: 200 }} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-              {from?.fils && from.usdCents && <span className="note">From the {from.from === "calculator" ? "calculator" : from.from === "wallet" ? "zakat wallet" : "campaign page"}: ${(from.usdCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} at the fixed peg of 3.6725 dirhams per dollar = {filsText(from.fils)}. You can change it.{!inLimits(from.fils) && ` This test takes at most ${filsText(MAX_FILS)} per payment.`}</span>}
-              {fils && <span className="note">{filsText(fils)}. {method === "aani" ? `${AANI_FEE_NOTE}.` : `Fee ${filsText(exampleFee(fils))}: ${EXAMPLE_FEE_NOTE}.`}</span>}
+              {from?.fils && from.usdCents && <span className="note">Original amount: ${(from.usdCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} at the fixed peg of 3.6725 dirhams per dollar = {filsText(from.fils)}. You can change it.</span>}
+              {amount && (!fils || !inLimits(fils)) && <span role="alert">Enter {filsText(MIN_FILS)} to {filsText(MAX_FILS)} with up to two decimals.</span>}
+              {fils && inLimits(fils) && <span className="note">{filsText(fils)}. {method === "aani" ? `${AANI_FEE_NOTE}.` : `Fee ${filsText(exampleFee(fils))}: ${EXAMPLE_FEE_NOTE}.`}</span>}
             </label>
             <div className="grid" style={{ gap: 6 }}>
               <span>How do you want to pay? <span className="chip warn">Test</span></span>
@@ -90,8 +109,8 @@ export default function PayCard() {
               {method === "card" && sim && <span className="note">Simulated card chosen: a made-up page, no Tap, no card details.</span>}
               {fils && methodProblem("aani", fils) && <span className="note">{methodProblem("aani", fils)}</span>}
             </div>
-            <div className="note">Recipient: Tolvarin Builders Fund (sample organization), for “Scholarships for 40 engineering students”.</div>
-            <button className="btn" disabled={!purpose || !fils || busy || !!(fils && methodProblem(method, fils))} onClick={review}>{busy ? "Checking…" : "Review the payment"}</button>
+            {recipient && <div className="note">Recipient · {recipient.org} (sample) · {recipient.title}</div>}
+            <button className="btn" disabled={!recipient || !purpose || !fils || !inLimits(fils) || busy || !!(fils && methodProblem(method, fils))} onClick={review}>{busy ? "Checking…" : "Review the payment"}</button>
           </>
         ) : (
           <>

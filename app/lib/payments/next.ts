@@ -34,8 +34,8 @@ export function nextFor(p: {
     case "refunded_partial": {
       const part = p.state === "refunded_partial" ? `Partly refunded: ${filsText(p.kept)} kept. ` : "";
       if (p.delivered) return { tone: "fair", text: `${part}Every step has its evidence: paid, settled, allocated and delivered.`, action: { kind: "zakat", label: "Back to zakat" } };
-      const step = !p.settled ? "Settle to the charity" : !p.allocated ? "Allocate to the scholarship" : "Record the delivery";
-      const who = !p.settled ? "the payment provider settles it to the charity" : !p.allocated ? "the charity records which scholarship it funds" : "the charity records the stipend paid to the student";
+      const step = !p.settled ? "Settle to the charity" : !p.allocated ? "Allocate to the campaign" : "Record the delivery";
+      const who = !p.settled ? "the payment provider settles it to the charity" : !p.allocated ? "the charity records the campaign allocation" : "the charity records delivery of the aid";
       return p.testControls
         ? { tone: "fair", text: `${part}Paid. Next, ${who}. In this demo, press “${step}” in the test controls.`, action: { kind: "controls", label: "Go to the test controls" } }
         : { tone: "fair", text: `${part}Paid. Next, ${who}. This page shows it when the evidence comes in.`, action: null };

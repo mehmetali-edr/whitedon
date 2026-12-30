@@ -64,7 +64,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   const closed = ["failed", "cancelled", "refunded", "chargeback", "needs_review"].includes(v.state);
   // in the demo, the step that the test controls move next
   const demoStep = v.testControls && paidOk ? v.steps.findIndex((s, i) => i > 0 && !s.done) : -1;
-  const DEMO_BUTTON = ["", "Settle to the charity", "Allocate to the scholarship", "Record the delivery"];
+  const DEMO_BUTTON = ["", "Settle to the charity", "Allocate to the campaign", "Record the delivery"];
   return (
     <>
       <div className="section-title page-hero">
@@ -133,7 +133,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           <div className="note">These record made-up evidence for the later steps (settlement, allocation, delivery), to show how the page follows each case. Only the browser that made this payment sees them, and they never touch a real payment.</div>
           <div className="row wrap" style={{ gap: 8 }}>
             <button className="btn ghost sm" disabled={busy || !paidOk || !!v.steps[1].done} onClick={() => control("settle")}>Settle to the charity</button>
-            <button className="btn ghost sm" disabled={busy || !v.steps[1].done || !!v.steps[2].done} onClick={() => control("allocate")}>Allocate to the scholarship</button>
+            <button className="btn ghost sm" disabled={busy || !v.steps[1].done || !!v.steps[2].done} onClick={() => control("allocate")}>Allocate to the campaign</button>
             <button className="btn ghost sm" disabled={busy || !v.steps[2].done || !!v.steps[3].done} onClick={() => control("deliver")}>Record the delivery</button>
           </div>
           {v.refundControls === false ? <div className="note">Refunds and chargebacks are shown on simulated payments only: this Tap test payment is not refunded from here.</div> : <div className="row wrap" style={{ gap: 8 }}>

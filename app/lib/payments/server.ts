@@ -8,7 +8,7 @@ import { metaBySlug } from "../catalog";
 import { zakatEligible } from "../zakat";
 import { AANI_FEE_NOTE, methodProblem, simNext, simState, type SimOutcome } from "./model";
 import { EXAMPLE_FEE_NOTE, MAX_FILS, MIN_FILS, aedToFils, applyOrder, exampleFee, filsText, type PayEvent, type PaymentRecord, type Purpose, type Step, type Terms } from "./model";
-import { demoControlsOn, paymentsOn } from "./prefill";
+import { demoControlsOn, paymentsOn, usdCentsToFils } from "./prefill";
 import { isOwner } from "./owner";
 import { provider, providerFor, readSim, updateSim } from "./providers";
 
@@ -17,8 +17,22 @@ export const paymentsEnabled = () => paymentsOn({ GUEST_PAYMENTS: process.env.GU
 /** The demo controls (refund, chargeback, later steps) for simulated payments: see demoControlsOn. */
 export const testControls = () => demoControlsOn({ GUEST_DEMO_CONTROLS: process.env.GUEST_DEMO_CONTROLS, VERCEL_ENV: process.env.VERCEL_ENV });
 
-/** The one sample campaign this test takes card payments for. */
-export const CARD_CAMPAIGNS = ["engineering-scholarships"];
+/** Explicit allowlist for test payments only. */
+export const CARD_CAMPAIGNS = ["engineering-scholarships", "earthquake-relief"];
+
+// Card receipts are separate from Solana. Check that the selected sample still accepts zakat.
+async function checkRecipient(t: Terms) {
+  if (t.purpose !== "zakat") return;
+  const [{getState}, {ended}, {listOrgs}, {canTakeGifts}, {remainingNeed}] = await Promise.all([
+    import("../server"), import("../chain"), import("../orgs"), import("../orgTypes"), import("../zakatAllocation")
+  ]);
+  const [state, orgs] = await Promise.all([getState(), listOrgs()]);
+  const campaign = state.campaigns.find(c => c.id === t.campaign);
+  if (!campaign || ended(campaign) || !canTakeGifts(orgs, t.recipient))
+    throw new Error("This campaign is no longer available. Please select another one.");
+  if (t.amountFils > usdCentsToFils(remainingNeed(campaign.goal, campaign.raised)))
+    throw new Error("This amount exceeds the remaining campaign need. Reduce the amount or choose another campaign.");
+}
 
 const id = (n = 18) => randomBytes(n).toString("base64url");
 const recKey = (pid: string) => WORK_PREFIX + "pay:" + pid;
@@ -30,7 +44,7 @@ type Quote = { terms: Terms; expiresAt: number; used?: string };
 export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown, method: unknown = "card"): Terms {
   if (method !== "card" && method !== "aani") throw new Error("Choose card or Aani.");
   const meta = typeof slug === "string" && CARD_CAMPAIGNS.includes(slug) ? metaBySlug(slug) : undefined;
-  if (!meta) throw new Error("This test takes card payments for the sample scholarship campaign only.");
+  if (!meta) throw new Error("This campaign is unavailable for test payments.");
   if (purpose !== "zakat" && purpose !== "sadaqah") throw new Error("Choose zakat or sadaqah.");
   if (purpose === "zakat" && !zakatEligible(meta.category)) throw new Error("This campaign does not take zakat.");
   const fils = aedToFils(amountAed);
@@ -44,6 +58,7 @@ export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown, me
 /** Step 1: the server fixes the terms. The person confirms these, and only these. */
 export async function quote(slug: unknown, purpose: unknown, amountAed: unknown, method: unknown = "card", now = Math.floor(Date.now() / 1000)) {
   const terms = termsFor(slug, purpose, amountAed, method);
+  await checkRecipient(terms);
   const q = id(16);
   await store.set<Quote>(quoteKey(q), { terms, expiresAt: now + QUOTE_SECONDS }, demoTtl(quoteKey(q)));
   return { quoteId: q, terms, expiresAt: now + QUOTE_SECONDS };
@@ -65,6 +80,7 @@ export async function createPayment(quoteId: unknown, origin: string, ownerHash?
   }, demoTtl(quoteKey(quoteId)));
   if (!terms) throw new Error("This confirmation has expired or was already used. Confirm the payment again.");
   const t: Terms = terms;
+  await checkRecipient(t);
   // the simulated card only when the person asks for it, never on its own
   const p = useSimulated ? providerFor("simulated") : provider(t.method ?? "card");
   let order: Awaited<ReturnType<typeof p.createOrder>>;

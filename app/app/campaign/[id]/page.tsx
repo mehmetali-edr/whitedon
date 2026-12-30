@@ -1,6 +1,7 @@
 "use client";
 import { use, useState } from "react";
 import Link from "next/link";
+import ZakatPayLink from "@/components/ZakatPayLink";
 import { zakatEligible } from "@/lib/zakat";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
@@ -219,7 +220,9 @@ function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { camp
   return (
     <div className="card pad grid" style={{ gap: 14 }}>
       <h3 style={{ fontSize: 18 }}>Give sadaqah</h3>
-      {zakatOk && <div className="note">Paying zakat? Use the <Link className="x" href="/zakat/wallet">zakat wallet</Link>: it records your intention and gives you a zakat receipt. This box is for voluntary sadaqah.</div>}
+      {zakatOk && !over && verified !== false && <div className="grid" style={{gap:8}}>
+        <ZakatPayLink className="btn ghost" slug={slug} cents={Math.round(amount * 100)}>Give zakat to this campaign</ZakatPayLink>
+        <span className="note">The form below is for voluntary sadaqah.</span></div>}
       <div className="amounts">
         {PRESETS.map((p) => (
           <button key={p} className={amount === p ? "on" : ""} onClick={() => setAmount(p)}>${p}</button>
