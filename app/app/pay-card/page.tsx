@@ -9,6 +9,7 @@ import { EXAMPLE_FEE_NOTE, exampleFee, joinAmounts, aedToFils, filsText, type Pu
 
 import { metaBySlug } from "@/lib/catalog";
 import PayWays from "@/components/PayWays";
+import Link from "next/link";
 import type { Mode, SynthQuote } from "@/lib/settlement/model";
 
 export default function PayCard() {
@@ -79,6 +80,7 @@ export default function PayCard() {
         {!q ? (
           <>
             <PayWays here="card" />
+            <Link className="note" href="/pay-card/bank">Bank transfer (test)</Link>
             <div className="grid" style={{ gap: 6 }}>
               <label className="grid">Campaign
                 <select className="input" value={allowed ? slug : ""} disabled={busy} onChange={e => setSlug(e.target.value)}>

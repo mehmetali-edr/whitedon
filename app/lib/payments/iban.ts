@@ -52,3 +52,21 @@ export function matchStatement(lines: StatementLine[], expected: Expected[]): Ma
   }
   return out;
 }
+
+/**
+ * A synthetic statement for one expected transfer: a wrong amount, a line that matches exactly, a typo in
+ * the reference, no reference, and the matching line sent twice. Deterministic for the same input.
+ */
+export function synthStatement(e: Expected, date: string, seq: string): string {
+  const typo = e.ref.slice(0, 6) + (e.ref[6] === "K" ? "M" : "K") + e.ref.slice(7);
+  const aed = (f: number) => (f / 100).toFixed(2);
+  const L = (n: number) => `${seq}-${n}`;
+  return [
+    "id,date,amount,currency,text",
+    `${L(2)},${date},${aed(e.amountFils - 100)},AED,Transfer ${e.ref}`,
+    `${L(1)},${date},${aed(e.amountFils)},AED,Transfer ${e.ref}`,
+    `${L(3)},${date},${aed(e.amountFils)},AED,Transfer ${typo}`,
+    `${L(4)},${date},${aed(e.amountFils)},AED,Zakat gift`,
+    `${L(1)},${date},${aed(e.amountFils)},AED,Transfer ${e.ref}`,
+  ].join("\n");
+}

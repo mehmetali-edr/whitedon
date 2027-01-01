@@ -97,3 +97,17 @@ L6,2027-01-02,10.00,USD,${r2}`;
   assert.match(why["L1*"], /twice/);
   assert.match(why.L6, /currency is USD/);
 });
+
+test("B4: the synthetic statement gives one match and four lines for review, the same every time", async () => {
+  const { synthStatement } = await import("../lib/payments/iban.ts");
+  const ref = transferReference(new Uint8Array([3, 1, 4, 1, 5, 9, 2, 6]));
+  const e = { ref, amountFils: 100000, campaign: 9, purpose: "zakat" };
+  const csv = synthStatement(e, "2027-01-01", "S1");
+  assert.equal(csv, synthStatement(e, "2027-01-01", "S1"));
+  const m = matchStatement(parseStatement(csv), [e]);
+  assert.equal(m.matched.length, 1);
+  assert.deepEqual(m.review.map((r) => r.reason.split(" ").slice(0, 3).join(" ")), ["the amount is", "the reference has", "no WhiteDon reference", "the same statement"]);
+  const again = matchStatement(parseStatement(csv), [{ ...e, matched: "S1-1" }]);
+  assert.equal(again.matched.length, 0, "a transfer is matched once");
+  assert.match(again.review[0].reason, /already paid/);
+});
