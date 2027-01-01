@@ -26,6 +26,8 @@ export type Terms = {
   /** Example fee until the provider quotes one (labelled as an example everywhere). */
   feeFils: number;
   feeNote: string;
+  /** R03: fixed when the person confirms. Missing = "aed_only" (records made before the modes). */
+  mode?: import("../settlement/model").Mode;
 };
 
 /** The provider's order, read from the provider itself and normalised. Never taken from a request body. */
@@ -69,6 +71,12 @@ export type PaymentRecord = {
   settled?: Step;
   allocated?: Step;
   delivered?: Step;
+  /** R03: the donation intent this attempt belongs to (missing on older records) */
+  intent?: string;
+  /** R03: the synthetic conversion quote the person confirmed (settlement simulation only) */
+  settleQuote?: import("../settlement/model").SynthQuote;
+  /** R03: a second real charge of the same intent: kept, never funded, in the review queue */
+  duplicateOf?: string;
   events: PayEvent[];
   createdAt: number;
   updatedAt: number;

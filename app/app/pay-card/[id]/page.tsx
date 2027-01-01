@@ -5,6 +5,8 @@ import Link from "next/link";
 import { nextFor } from "@/lib/payments/next";
 import { SharePanel } from "@/components/ShareTrack";
 import PracticeMatch from "@/components/PracticeMatch";
+import SettlementPanel, { type SimView } from "@/components/SettlementPanel";
+import type { TimelineEvent } from "@/lib/settlement/model";
 import { filsText, joinAmounts, methodName, type Method, type PayEvent, type PayState, type Step, type Terms } from "@/lib/payments/model";
 
 type View = {
@@ -12,6 +14,7 @@ type View = {
   amounts: { gross: number; refunded: number; kept: number; fee: number; net: number };
   steps: { key: string; title: string; done: Step | null; waiting: string }[];
   events: PayEvent[]; createdAt: number; testControls: boolean; refundControls?: boolean; checkError?: string; mine?: boolean;
+  mode?: "aed_only" | "settlement_sim"; settlement?: SimView | null; duplicateOf?: string | null; canRetry?: boolean; timeline?: TimelineEvent[];
 };
 
 const STATE: Record<PayState, string> = {
@@ -33,11 +36,29 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
     if (r.ok) { setV(j); setErr(null); } else setErr(j.error);
   }).catch(() => setErr("The server could not be reached.")), [id]);
   useEffect(() => { load(); }, [load]);
+  // a settlement still on its way is looked at again (each look resumes it on the server)
+  const settling = v?.mode === "settlement_sim" && !!v.settlement?.state && !v.settlement.blocked && !["verified", "needs_review"].includes(v.settlement.state) && (v.state === "succeeded");
   useEffect(() => {
-    if (v?.state !== "pending" && v?.state !== "unknown") return;
+    if (v?.state !== "pending" && v?.state !== "unknown" && !settling) return;
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
-  }, [v?.state, load]);
+  }, [v?.state, settling, load]);
+
+  const requote = async () => {
+    setBusy(true);
+    const j = await fetch(`/api/payments/${encodeURIComponent(id)}/settlement`, { method: "POST", body: JSON.stringify({ action: "requote" }) }).then((r) => r.json()).catch(() => ({ error: "The server could not be reached." }));
+    setBusy(false);
+    if (j.error) setErr(j.error);
+    load();
+  };
+  // the same donation again: the server checks the last attempt with the provider first
+  const retry = async () => {
+    setBusy(true);
+    const j = await fetch(`/api/payments/${encodeURIComponent(id)}/retry`, { method: "POST", body: JSON.stringify({}) }).then((r) => r.json()).catch(() => ({ error: "The server could not be reached." }));
+    setBusy(false);
+    if (j.error) return setErr(j.error);
+    location.href = j.payUrl;
+  };
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(location.origin), []);
 
@@ -80,7 +101,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           <div className={`verdict ${nx.tone === "hold" ? "hold" : "fair"} row between wrap`} role="status" style={{ gap: 8 }}>
             <span><b>Next:</b> {nx.text}</span>
             {act?.kind === "resume" && v.resumeUrl && <Link className="btn sm" href={v.resumeUrl}>{act.label}</Link>}
-            {act?.kind === "retry" && <Link className="btn sm" href="/pay-card">{act.label}</Link>}
+            {act?.kind === "retry" && (v.canRetry ? <button className="btn sm" disabled={busy} onClick={retry}>Try again (the same donation)</button> : <Link className="btn sm" href="/pay-card">{act.label}</Link>)}
             {v.provider === "tap" && v.state === "pending" && <Link className="btn ghost sm" href="/pay-card?sim=1">Use the simulated card instead (new order)</Link>}
             {act?.kind === "zakat" && <Link className="btn sm" href="/zakat">{act.label}</Link>}
             {act?.kind === "recheck" && <button className="btn sm" onClick={() => load()}>{act.label}</button>}
@@ -111,7 +132,8 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
               <tr><td><b>To the charity</b></td><td style={{ textAlign: "right" }}><b>{filsText(paidOk ? a.net : 0)}</b></td></tr>
             </tbody>
           </table>
-          <div className="note">Not a Solana donation: it is not in the campaign&apos;s vault or its totals on Solana, and it is not linked to a zakat period unless you count it toward your practice period below.</div>
+          {v.mode === "settlement_sim" ? <div className="note">Settlement simulation: after the payment was verified, the settlement partner (simulation) gives the full converted amount to the vault with test tokens. That gift is the partner&apos;s, not yours, and it is never counted as a second payment of yours. This payment is linked to a zakat period only if you count it toward your practice period below.</div> : <div className="note">AED only: not a Solana donation. It is not in the campaign&apos;s vault or its totals on Solana, and it is not linked to a zakat period unless you count it toward your practice period below.</div>}
+          {v.duplicateOf && <div className="note" style={{ color: "var(--warn)" }}>A second real charge of the same donation: kept, in the review queue, and never funded.</div>}
         </aside>
       </div>
       {v.receiptNo && (
@@ -121,6 +143,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => print()}>Print or save as PDF</button>
         </section>
       )}
+      {v.timeline && <SettlementPanel sim={v.settlement ?? null} timeline={v.timeline} busy={busy} requote={requote} />}
       {v.mine && v.terms.purpose === "zakat" && <PracticeMatch id={v.id} completed={v.state === "succeeded"} />}
       {paidOk && origin && (
         <section className="card pad grid" style={{ gap: 10, marginTop: 16 }}>

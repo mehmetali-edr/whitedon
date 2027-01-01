@@ -61,7 +61,8 @@ async function periodNow(p: Parsed) {
   const s: ZakatState = await zakatState(p.wallet, p.person);
   const v = await withGuest(hawlView(s), p.wallet, p.person);
   const gate = periodGate(v);
-  if (!gate.ok) throw new Error(gate.reason);
+  // someone else's period: the same reasons, about their period
+  if (!gate.ok) throw new Error(p.choice === "other" ? gate.reason.replace(/\byour period\b/g, "their period").replace(/^There is no zakat period\b/, "They have no zakat period") : gate.reason);
   if (p.period && p.period !== v.hawl!.startTx) throw new Error("This period has changed since you chose it. Check the review again.");
   const history = v.history.find((h) => h.current);
   return { s, v, n: history?.n ?? 1, remainingCents: centsOf(v.period.remaining) };

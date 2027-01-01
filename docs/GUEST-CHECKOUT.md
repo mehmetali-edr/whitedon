@@ -182,3 +182,7 @@ Then `POST /api/payments/[id]/zakat-match` stores one match record: the payment 
 **Corrections.** A partial refund, a full refund or a chargeback appends a correction, once per event. The correction puts back the right part of what is left, and nothing is overwritten or deleted.
 
 **Where it is stored.** Keys `<GUEST_STORE_PREFIX>zmatch:<payment>` and `zmatch-idx:<wallet>:demo`, with the same 90-day expiry as the payment. Code: `lib/zakatLink.ts` (rules) and `lib/zakatLinkServer.ts`.
+
+## Settlement simulation (test)
+
+A guest payment can be confirmed as **AED only** (the default: nothing on Solana changes) or as a **settlement simulation**, where a separate partner test key funds the campaign vault once with test tokens on a test program after the payment is verified. It is refused in today's production configuration. See [SETTLEMENT-SIMULATION.md](SETTLEMENT-SIMULATION.md).

@@ -8,21 +8,25 @@ import { AANI_FEE_NOTE, MIN_FILS, MAX_FILS, methodName, methodProblem, type Meth
 import { EXAMPLE_FEE_NOTE, exampleFee, joinAmounts, aedToFils, filsText, type Purpose, type Terms } from "@/lib/payments/model";
 
 import { metaBySlug } from "@/lib/catalog";
+import type { Mode, SynthQuote } from "@/lib/settlement/model";
 
 export default function PayCard() {
   const [slug, setSlug] = useState("");
   const [campaigns, setCampaigns] = useState<string[] | null>(null);
+  // R03: the accounting mode; AED only unless the person picks the simulation (and it can run here)
+  const [mode, setMode] = useState<Mode>("aed_only");
+  const [simInfo, setSimInfo] = useState<{ available: boolean; reason: string | null; partner: string } | null>(null);
   const allowed = campaigns?.includes(slug);
   const recipient = allowed ? metaBySlug(slug) : undefined;
   useEffect(() => {
     fetch("/api/payments/status", {cache:"no-store"}).then(r => r.json())
-      .then(j => setCampaigns(j.enabled ? j.campaigns : [])).catch(() => setCampaigns([]));
+      .then(j => { setCampaigns(j.enabled ? j.campaigns : []); setSimInfo(j.settlementSim ?? null); }).catch(() => setCampaigns([]));
   }, []);
   const [purpose, setPurpose] = useState<Purpose | null>(null);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<Method>("card");
   const prov = useCardProvider();
-  const [q, setQ] = useState<{ quoteId: string; terms: Terms } | null>(null);
+  const [q, setQ] = useState<{ quoteId: string; terms: Terms; settleQuote?: SynthQuote } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [fallback, setFallback] = useState(false);
@@ -43,10 +47,10 @@ export default function PayCard() {
 
   const review = async () => {
     setErr(null); setBusy(true);
-    const j = await fetch("/api/payments/quote", { method: "POST", body: JSON.stringify({ slug, purpose, amount, method }) }).then((r) => r.json()).catch(() => ({ error: "The server could not be reached." }));
+    const j = await fetch("/api/payments/quote", { method: "POST", body: JSON.stringify({ slug, purpose, amount, method, mode }) }).then((r) => r.json()).catch(() => ({ error: "The server could not be reached." }));
     setBusy(false);
     if (j.error) return setErr(j.error);
-    if (j.terms?.slug !== slug || j.terms.purpose !== purpose || j.terms.amountFils !== fils || j.terms.method !== method) return setErr("Payment details changed. Please review them again.");
+    if (j.terms?.slug !== slug || j.terms.purpose !== purpose || j.terms.amountFils !== fils || j.terms.method !== method || (j.terms.mode ?? "aed_only") !== mode) return setErr("Payment details changed. Please review them again.");
     setQ(j);
   };
   const pay = async (useSimulated = sim) => {
@@ -69,7 +73,7 @@ export default function PayCard() {
       </div>
       <div className="card pad grid" style={{ gap: 14, maxWidth: 640 }}>
         <div className="note" style={{ borderLeft: "3px solid var(--warn)", paddingLeft: 10 }}>
-          <b>Test payment.</b> {prov?.name === "tap" && !sim ? "Card payments go to Tap's test page, where you type a test card." : "The payment page is a simulation and asks for no card or bank details."} WhiteDon never sees a card number, a CVV or a bank login: a real provider takes them on its own page, and Aani is approved in your own bank app. The Aani option here is simulated and not connected to Aani. A payment here is <b>not</b> a Solana donation: it does not show in the campaign&apos;s vault or totals on Solana, and it is not linked to a zakat period in your zakat wallet. You get a test payment record, not the charity&apos;s official receipt.
+          <b>Test payment.</b> {prov?.name === "tap" && !sim ? "Card payments go to Tap's test page, where you type a test card." : "The payment page is a simulation and asks for no card or bank details."} WhiteDon never sees a card number, a CVV or a bank login: a real provider takes them on its own page, and Aani is approved in your own bank app. The Aani option here is simulated and not connected to Aani. With <b>AED only</b> a payment here is <b>not</b> a Solana donation: it does not show in the campaign&apos;s vault or totals on Solana. With the <b>settlement simulation</b>, a separate partner test key gives test tokens to the vault after the payment is verified; that gift is the partner&apos;s, labelled “Simulation”. Neither is linked to a zakat period unless you count it toward your practice period. You get a test payment record, not the charity&apos;s official receipt.
         </div>
         {!q ? (
           <>
@@ -109,6 +113,11 @@ export default function PayCard() {
               {method === "card" && sim && <span className="note">Simulated card chosen: a made-up page, no Tap, no card details.</span>}
               {fils && methodProblem("aani", fils) && <span className="note">{methodProblem("aani", fils)}</span>}
             </div>
+            <div className="grid" style={{ gap: 6 }} role="radiogroup" aria-label="How this payment is accounted for">
+              <span>How is this payment accounted for?</span>
+              <label className="row" style={{ gap: 8, alignItems: "flex-start" }}><input type="radio" name="mode" checked={mode === "aed_only"} onChange={() => setMode("aed_only")} /><span><b>AED only</b> (default). The payment stays in dirhams; no Solana vault changes.</span></label>
+              <label className="row" style={{ gap: 8, alignItems: "flex-start", opacity: simInfo?.available ? 1 : 0.6 }}><input type="radio" name="mode" disabled={!simInfo?.available} checked={mode === "settlement_sim"} onChange={() => setMode("settlement_sim")} /><span><b>Settlement simulation</b> <span className="chip warn">Simulation</span> After the payment is verified, {simInfo?.partner || "a settlement partner (simulation)"} gives the converted amount to the campaign vault with test tokens, on a test program.{simInfo && !simInfo.available && simInfo.reason ? <> <br /><span className="note">Not available here: {simInfo.reason}</span></> : null}</span></label>
+            </div>
             {recipient && <div className="note">Recipient · {recipient.org} (sample) · {recipient.title}</div>}
             <button className="btn" disabled={!recipient || !purpose || !fils || !inLimits(fils) || busy || !!(fils && methodProblem(method, fils))} onClick={review}>{busy ? "Checking…" : "Review the payment"}</button>
           </>
@@ -123,7 +132,13 @@ export default function PayCard() {
                 <tr><td>Paid with</td><td style={{ textAlign: "right" }}>{methodName(q.terms.method ?? "card")} (test)</td></tr>
                 <tr><td>Amount</td><td style={{ textAlign: "right" }}><b>{filsText(q.terms.amountFils)}</b></td></tr>
                 <tr><td>Possible fee: {joinAmounts(q.terms.feeNote)}</td><td style={{ textAlign: "right" }}>{q.terms.method === "aani" ? "not known yet" : filsText(q.terms.feeFils)}</td></tr>
-                <tr><td>Would reach the charity</td><td style={{ textAlign: "right" }}>{filsText(q.terms.amountFils - q.terms.feeFils)}</td></tr>
+                <tr><td>Accounted for as</td><td style={{ textAlign: "right" }}>{q.terms.mode === "settlement_sim" ? "Settlement simulation" : "AED only"}</td></tr>
+                {q.settleQuote ? <>
+                  <tr><td>Provider cost (example), borne by {q.settleQuote.costBorneBy}</td><td style={{ textAlign: "right" }}>{filsText(q.settleQuote.providerCostFils)}</td></tr>
+                  <tr><td>Conversion cost (example)</td><td style={{ textAlign: "right" }}>{filsText(q.settleQuote.conversionCostFils)}</td></tr>
+                  <tr><td><b>To the campaign vault</b> (the full amount, test tokens)</td><td style={{ textAlign: "right" }}><b>${(Number(q.settleQuote.units) / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })}</b></td></tr>
+                  <tr><td colSpan={2}>Rate {q.settleQuote.rate} AED per test dollar · {q.settleQuote.source} · version {q.settleQuote.version} · rounded {q.settleQuote.rounding} · valid until {new Date(q.settleQuote.expiresAt * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</td></tr>
+                </> : <tr><td>Would reach the charity</td><td style={{ textAlign: "right" }}>{filsText(q.terms.amountFils - q.terms.feeFils)}</td></tr>}
               </tbody>
             </table>
             <div className="note">These terms are fixed on the server. To change the amount or the purpose, go back and review again.</div>

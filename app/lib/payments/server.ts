@@ -11,6 +11,7 @@ import { EXAMPLE_FEE_NOTE, MAX_FILS, MIN_FILS, aedToFils, applyOrder, exampleFee
 import { demoControlsOn, paymentsOn, usdCentsToFils } from "./prefill";
 import { isOwner } from "./owner";
 import { provider, providerFor, readSim, updateSim } from "./providers";
+import { PARTNER_LABEL, markPaid, quoteProblem, retryProblem, synthQuote, type Intent, type Mode, type SynthQuote } from "../settlement/model";
 
 /** Payment pages are off in production unless GUEST_PAYMENTS=on; on in previews and locally unless =off. */
 export const paymentsEnabled = () => paymentsOn({ GUEST_PAYMENTS: process.env.GUEST_PAYMENTS, VERCEL_ENV: process.env.VERCEL_ENV });
@@ -38,10 +39,13 @@ const id = (n = 18) => randomBytes(n).toString("base64url");
 const recKey = (pid: string) => WORK_PREFIX + "pay:" + pid;
 const quoteKey = (q: string) => WORK_PREFIX + "pay-quote:" + q;
 const orderKey = (ref: string) => WORK_PREFIX + "pay-order:" + ref;
+const intentKey = (i: string) => WORK_PREFIX + "pay-intent:" + i;
+const DUPES = WORK_PREFIX + "pay-dupes";
 const QUOTE_SECONDS = 30 * 60;
-type Quote = { terms: Terms; expiresAt: number; used?: string };
+type Quote = { terms: Terms; expiresAt: number; used?: string; settleQuote?: SynthQuote };
 
-export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown, method: unknown = "card"): Terms {
+export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown, method: unknown = "card", mode: unknown = "aed_only"): Terms {
+  if (mode !== "aed_only" && mode !== "settlement_sim") throw new Error("Choose how this payment is accounted for.");
   if (method !== "card" && method !== "aani") throw new Error("Choose card or Aani.");
   const meta = typeof slug === "string" && CARD_CAMPAIGNS.includes(slug) ? metaBySlug(slug) : undefined;
   if (!meta) throw new Error("This campaign is unavailable for test payments.");
@@ -52,16 +56,30 @@ export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown, me
   if (fils < MIN_FILS || fils > MAX_FILS) throw new Error(`The amount must be between ${filsText(MIN_FILS)} and ${filsText(MAX_FILS)}.`);
   const problem = methodProblem(method, fils);
   if (problem) throw new Error(problem);
-  return { campaign: meta.id, slug: meta.slug, title: meta.title, recipient: meta.org, purpose: purpose as Purpose, method, amountFils: fils, currency: "AED", ...(method === "aani" ? { feeFils: 0, feeNote: AANI_FEE_NOTE } : { feeFils: exampleFee(fils), feeNote: EXAMPLE_FEE_NOTE }) };
+  return { campaign: meta.id, slug: meta.slug, title: meta.title, recipient: meta.org, purpose: purpose as Purpose, method, amountFils: fils, currency: "AED", ...(method === "aani" ? { feeFils: 0, feeNote: AANI_FEE_NOTE } : { feeFils: exampleFee(fils), feeNote: EXAMPLE_FEE_NOTE }), mode: mode as Mode };
+}
+
+/** R03: whether the settlement simulation can run here, and why not (shown before the person chooses). */
+export async function simStatus() {
+  const { simUnavailable } = await import("../settlement/server");
+  const why = await simUnavailable();
+  return { available: !why, reason: why, partner: PARTNER_LABEL };
 }
 
 /** Step 1: the server fixes the terms. The person confirms these, and only these. */
-export async function quote(slug: unknown, purpose: unknown, amountAed: unknown, method: unknown = "card", now = Math.floor(Date.now() / 1000)) {
-  const terms = termsFor(slug, purpose, amountAed, method);
+export async function quote(slug: unknown, purpose: unknown, amountAed: unknown, method: unknown = "card", now = Math.floor(Date.now() / 1000), mode: unknown = "aed_only") {
+  const terms = termsFor(slug, purpose, amountAed, method, mode);
   await checkRecipient(terms);
+  // the simulation is refused, with the reason, wherever it cannot run (production today, the live program, mainnet…)
+  let settleQuote: SynthQuote | undefined;
+  if (terms.mode === "settlement_sim") {
+    const s = await simStatus();
+    if (!s.available) throw new Error(s.reason ?? "The settlement simulation is not available here.");
+    settleQuote = synthQuote(terms.amountFils, terms.feeFils, now);
+  }
   const q = id(16);
-  await store.set<Quote>(quoteKey(q), { terms, expiresAt: now + QUOTE_SECONDS }, demoTtl(quoteKey(q)));
-  return { quoteId: q, terms, expiresAt: now + QUOTE_SECONDS };
+  await store.set<Quote>(quoteKey(q), { terms, expiresAt: now + QUOTE_SECONDS, ...(settleQuote ? { settleQuote } : {}) }, demoTtl(quoteKey(q)));
+  return { quoteId: q, terms, expiresAt: now + QUOTE_SECONDS, ...(settleQuote ? { settleQuote } : {}) };
 }
 
 /** Step 2: the confirmed quote becomes one payment and one provider order. A quote is used once. */
@@ -72,27 +90,44 @@ export async function createPayment(quoteId: unknown, origin: string, ownerHash?
   if (typeof quoteId !== "string" || !/^[A-Za-z0-9_-]{20,30}$/.test(quoteId)) throw new Error("Confirm the payment again.");
   const pid = id();
   let terms: Terms | null = null;
+  let sq: SynthQuote | undefined;
   await update<Quote | null>(quoteKey(quoteId), null, (q) => {
     if (!q || q.used || now >= q.expiresAt) return q;
     terms = q.terms;
+    sq = q.settleQuote;
     q.used = pid;
     return q;
   }, demoTtl(quoteKey(quoteId)));
   if (!terms) throw new Error("This confirmation has expired or was already used. Confirm the payment again.");
   const t: Terms = terms;
   await checkRecipient(t);
+  // R03: one donation intent per confirmed quote; this payment is its first attempt
+  const { environment } = await envOf();
+  const intent: Intent = { id: id(), institution: t.recipient, campaign: t.campaign, environment, fund: t.purpose, amountFils: t.amountFils, currency: "AED", quoteId, quoteVersion: sq?.version ?? 0, mode: t.mode ?? "aed_only", attempts: [pid], ...(ownerHash ? { ownerHash } : {}), createdAt: now };
+  await store.set(intentKey(intent.id), intent, demoTtl(intentKey(intent.id)));
+  return openAttempt(pid, t, intent, sq, origin, ownerHash, now, useSimulated, quoteId);
+}
+
+async function envOf() {
+  const [{ PROGRAM_ID }, { simEnv }, { clusterOf }] = await Promise.all([import("../chain"), import("../settlement/server"), import("../settlement/model")]);
+  const e = await simEnv();
+  return { environment: { program: PROGRAM_ID.toBase58(), cluster: clusterOf(e.genesis, e.rpc) } };
+}
+
+/** One provider order for one attempt of an intent. */
+async function openAttempt(pid: string, t: Terms, intent: Intent, sq: SynthQuote | undefined, origin: string, ownerHash: string | undefined, now: number, useSimulated: boolean, quoteId?: string) {
   // the simulated card only when the person asks for it, never on its own
   const p = useSimulated ? providerFor("simulated") : provider(t.method ?? "card");
   let order: Awaited<ReturnType<typeof p.createOrder>>;
   try {
     order = await p.createOrder(t, pid, `${origin}/pay-card/return?ref=${pid}`, `${origin}/pay-card/return?ref=${pid}&cancelled=1`);
   } catch (e) {
-    if (p.name !== "tap") throw e;
+    if (p.name !== "tap" || !quoteId) throw e;
     // no Tap order was opened for this quote: release it for a second choice
     await update<Quote | null>(quoteKey(quoteId), null, (q) => { if (q && q.used === pid) delete q.used; return q; }, demoTtl(quoteKey(quoteId)));
     throw new ProviderDown((e as Error).message);
   }
-  const rec: PaymentRecord = { id: pid, provider: p.name, providerOrder: order.reference, outlet: p.outlet, ...(order.merchantOrder ? { merchantOrder: order.merchantOrder } : {}), terms: t, ...(ownerHash ? { ownerHash } : {}), state: "pending", refundedFils: 0, events: [{ at: now, source: "create", state: "pending", note: `order ${order.reference} created for ${filsText(t.amountFils)}` }], createdAt: now, updatedAt: now };
+  const rec: PaymentRecord = { id: pid, provider: p.name, providerOrder: order.reference, outlet: p.outlet, ...(order.merchantOrder ? { merchantOrder: order.merchantOrder } : {}), terms: t, ...(ownerHash ? { ownerHash } : {}), intent: intent.id, ...(sq ? { settleQuote: sq } : {}), state: "pending", refundedFils: 0, events: [{ at: now, source: "create", state: "pending", note: `order ${order.reference} created for ${filsText(t.amountFils)}` }], createdAt: now, updatedAt: now };
   await store.set(recKey(pid), rec, demoTtl(recKey(pid)));
   await store.set(orderKey(order.reference), pid, demoTtl(orderKey(order.reference)));
   return { id: pid, payUrl: order.payUrl };
@@ -113,9 +148,77 @@ export async function verify(pid: string, source: PayEvent["source"]): Promise<P
   const order = await providerFor(cur.provider).getOrder(cur.providerOrder);
   const now = Math.floor(Date.now() / 1000);
   // the record and its order index are kept alive together: both expire 90 days after the last change
-  const out = await update<PaymentRecord | null>(recKey(pid), null, (r) => (r ? applyOrder(r, order, source, now, receiptNo) : r), demoTtl(recKey(pid)));
+  let out = await update<PaymentRecord | null>(recKey(pid), null, (r) => (r ? applyOrder(r, order, source, now, receiptNo) : r), demoTtl(recKey(pid)));
   if (out?.providerOrder) await store.set(orderKey(out.providerOrder), pid, demoTtl(orderKey(out.providerOrder)));
+  if (out) out = await afterVerified(out, now);
   return out;
+}
+
+/**
+ * R03, after every verification: the intent learns which attempt paid it (a later real charge is kept as
+ * a possible duplicate, in the review queue, and never funded), then the settlement runs or resumes.
+ */
+async function afterVerified(r: PaymentRecord, now: number): Promise<PaymentRecord> {
+  const ik = r.intent;
+  if (!ik || !r.paidAt) return r;
+  let dup = false, paidBy: string | undefined;
+  await update<Intent | null>(intentKey(ik), null, (i) => {
+    if (!i || !i.attempts.includes(r.id)) return i;
+    const m = markPaid(i, r.id);
+    dup = m.duplicate;
+    paidBy = m.intent.paidBy;
+    return m.intent;
+  }, demoTtl(intentKey(ik)));
+  if (dup && !r.duplicateOf) {
+    r = (await update<PaymentRecord | null>(recKey(r.id), null, (x) => (x && !x.duplicateOf ? { ...x, duplicateOf: paidBy, events: [...x.events, { at: now, source: "poll", state: x.state, note: `possible duplicate of ${paidBy}: kept for review, never funded` }] } : x), demoTtl(recKey(r.id)))) ?? r;
+    await update<{ payment: string; intent: string; of?: string; at: number }[]>(DUPES, [], (q) => (q.some((x) => x.payment === r.id) ? q : [...q, { payment: r.id, intent: r.intent!, of: paidBy, at: now }]), demoTtl(DUPES));
+  }
+  if (r.duplicateOf || paidBy !== r.id || (r.terms.mode ?? "aed_only") !== "settlement_sim") return r;
+  try {
+    const { settleAfter } = await import("../settlement/server");
+    await settleAfter({ id: r.id, key: ik, state: r.state, fund: r.terms.purpose, campaign: r.terms.campaign, grossFils: r.terms.amountFils, quote: r.settleQuote ?? null, mode: r.terms.mode, refundedFils: r.refundedFils });
+  } catch {
+    // the payment's own record is never lost to a settlement problem: the next poll resumes it
+  }
+  return r;
+}
+
+export const readIntent = (i: string) => store.get<Intent>(intentKey(i));
+
+/**
+ * R03 A2: a second attempt of the same donation. The last attempt is checked with the provider FIRST;
+ * only a failed or cancelled one frees a new charge.
+ */
+export async function retryPayment(pid: string, owner: string | null, origin: string, ownerHash: string, useSimulated = false) {
+  const r = await readPayment(pid);
+  if (!r || !isOwner(r, owner)) throw new Error("Only the browser that started this payment can try it again.");
+  if (!r.intent) throw new Error("This older payment cannot be retried here. Start a new one.");
+  const i = await readIntent(r.intent);
+  if (!i) throw new Error("This donation is no longer open. Start a new one.");
+  const lastId = i.attempts[i.attempts.length - 1];
+  const last = (await verify(lastId, "poll")) ?? (await readPayment(lastId));
+  const problem = retryProblem(i.paidBy ? "succeeded" : (last?.state ?? null));
+  if (problem) throw new Error(problem);
+  const now = Math.floor(Date.now() / 1000);
+  const next = id();
+  // a fresh synthetic quote for the new attempt (the person sees it on the payment page)
+  const sq = i.mode === "settlement_sim" ? synthQuote(r.terms.amountFils, r.terms.feeFils, now) : undefined;
+  await update<Intent | null>(intentKey(i.id), null, (x) => (x ? { ...x, attempts: [...x.attempts, next] } : x), demoTtl(intentKey(i.id)));
+  return openAttempt(next, r.terms, i, sq, origin, ownerHash, now, useSimulated);
+}
+
+/** R03 A3: an expired conversion quote stops the settlement; the owner confirms a new one here. */
+export async function requote(pid: string, owner: string | null) {
+  const r = await readPayment(pid);
+  if (!r || !isOwner(r, owner)) throw new Error("Only the browser that made this payment can confirm a new quote.");
+  if (r.terms.mode !== "settlement_sim" || !r.intent) throw new Error("This payment is AED only.");
+  const now = Math.floor(Date.now() / 1000);
+  if (!quoteProblem(r.settleQuote, r.terms.amountFils, now)) return verify(pid, "poll");
+  const q = synthQuote(r.terms.amountFils, r.terms.feeFils, now);
+  await update<PaymentRecord | null>(recKey(pid), null, (x) => (x ? { ...x, settleQuote: q, events: [...x.events, { at: now, source: "poll", state: x.state, note: `new synthetic quote confirmed: ${q.units} token units` }] } : x), demoTtl(recKey(pid)));
+  const { setQuote } = await import("../settlement/server");
+  await setQuote(r.intent, q);
+  return verify(pid, "poll");
 }
 
 // ---------------------------------------------------------------- simulated page and test controls

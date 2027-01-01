@@ -17,6 +17,7 @@ import CampaignShelf from "@/components/CampaignShelf";
 import { IconCalc, IconShield } from "@/components/Icons";
 import ReceiptPath from "@/components/ReceiptPath";
 import CardPayButton from "@/components/CardPayButton";
+import { donorLabel } from "@/lib/settlement/label";
 
 const SHOW = SHOWCASE_IDS.map((id) => metaById(id)) as CampaignMeta[];
 
@@ -144,7 +145,7 @@ export default function Home() {
                     <div>
                       <b>{hidden(quiet, d, me) ? "A gift" : usd(d.amount)}</b> to {campaignName(d.campaign)}
                       <div className="note mono">
-                        {hidden(quiet, d, me) ? QUIET_NAME : short(d.donor)} ({ago(d.time)})
+                        {hidden(quiet, d, me) ? QUIET_NAME : donorLabel(d.donor)} ({ago(d.time)})
                       </div>
                     </div>
                     <span className="chip ok">Receipt #{d.index + 1}</span>

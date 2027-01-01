@@ -29,6 +29,7 @@ import QuietToggle from "@/components/QuietToggle";
 import ShareTrack from "@/components/ShareTrack";
 import CardPayButton from "@/components/CardPayButton";
 import { markQuiet } from "@/lib/quiet";
+import { donorLabel, isPartner } from "@/lib/settlement/label";
 
 const PRESETS = [10, 25, 50, 100];
 
@@ -153,7 +154,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
             <h3 style={{ fontSize: 16, marginBottom: 6 }}>Recent donors</h3>
             {donations.slice(0, 6).map((d) => (
               <div className="li" key={d.pda}>
-                {hidden(quiet, d, viewer) ? <><span>{QUIET_NAME}</span><span className="note">amount not shown</span></> : <><span className="mono">{short(d.donor)}</span><b>{usd(d.amount)}</b></>}
+                {hidden(quiet, d, viewer) ? <><span>{QUIET_NAME}</span><span className="note">amount not shown</span></> : <><span className={isPartner(d.donor) ? "" : "mono"}>{donorLabel(d.donor)}</span><b>{usd(d.amount)}</b></>}
               </div>
             ))}
             {donations.length === 0 && <div className="note">{old ? "No gifts." : "Be the first."}</div>}
