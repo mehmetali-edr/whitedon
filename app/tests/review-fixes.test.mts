@@ -59,3 +59,34 @@ test("an EVM address is one wallet in any letter case; a Solana address is not c
   // a list saved before this fix
   assert.equal(normalList([{ address: a, net: "evm", share: 5 }, { address: a.toLowerCase(), net: "evm" }]).length, 1);
 });
+
+test("an unpaid order gives the day's total back after 15 minutes; a late payment still counts once", async () => {
+  const { reserve, countPaid, openFils, UNPAID_SECS, DEFAULT_LIMITS, VAULT_MAX_FILS } = await import("../lib/settlement/limits.ts");
+  const NOW = 1_800_000_000, l = { ...DEFAULT_LIMITS, siteFils: 200_000 };
+  const r = (cur: Parameters<typeof reserve>[0], key: string, now: number, who = key) => reserve(cur, { key, browser: who, ip: who, fils: VAULT_MAX_FILS, now }, l);
+  let u = r(r(null, "a", NOW).use, "b", NOW).use;
+  assert.match(r(u, "judge", NOW + 60).problem!, /AED 0 is left/);
+  const later = r(u, "judge", NOW + UNPAID_SECS);
+  assert.equal(later.problem, null, "two unpaid orders no longer close the day");
+  u = later.use;
+  assert.equal(u.byBrowser.a, 1, "attempts are not given back");
+  u = countPaid(u, "judge")!;
+  assert.equal(u.fils, VAULT_MAX_FILS); assert.equal(openFils(u), 0);
+  u = countPaid(u, "a")!; // paid after its hold ended
+  u = countPaid(u, "a")!;
+  assert.equal(u.fils, 2 * VAULT_MAX_FILS);
+  assert.equal(countPaid(u, "nobody")!.fils, u.fils);
+  // a record saved before this change still reads
+  const old = { day: new Date(NOW * 1000).toISOString().slice(0, 10), fils: 150_000, byBrowser: {}, byIp: {}, keys: ["o"] };
+  assert.match(r(old, "x", NOW).problem!, /AED 500 is left/);
+  assert.equal(countPaid(old, "o")!.fils, 150_000);
+});
+
+test("the partner's wallet is checked before payment, with the open orders on top", async () => {
+  const { fundsProblem, MIN_PARTNER_LAMPORTS: L } = await import("../lib/settlement/limits.ts");
+  const b = BigInt;
+  assert.equal(fundsProblem({ units: b(100), lamports: L }, b(60), b(40)), null);
+  assert.match(fundsProblem({ units: b(100), lamports: L }, b(61), b(40))!, /top-up/);
+  assert.match(fundsProblem({ units: b(100), lamports: L - 1 }, b(1), b(0))!, /top-up/);
+  assert.equal(fundsProblem(null, b(1), b(0)), null, "an unreadable balance is checked again before signing");
+});

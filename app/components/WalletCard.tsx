@@ -2,7 +2,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
-import { tokenBalance } from "@/lib/donate";
+import { tokenBalanceOrNull } from "@/lib/tokenBalance";
 import { short, usd } from "@/lib/chain";
 
 export function useTokenBalance(mint?: string) {
@@ -11,7 +11,7 @@ export function useTokenBalance(mint?: string) {
   const [bal, setBal] = useState<number | null>(null);
   const refresh = useCallback(async () => {
     if (!publicKey) return setBal(null);
-    setBal(await tokenBalance(connection, publicKey, mint));
+    setBal(await tokenBalanceOrNull(connection, publicKey, mint));
   }, [connection, publicKey, mint]);
   useEffect(() => {
     refresh();

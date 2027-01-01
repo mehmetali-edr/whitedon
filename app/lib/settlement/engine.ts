@@ -2,6 +2,7 @@
 // imports here: the store, the chain and the partner's signature come in as ports, so the same code
 // runs on the server and in the tests (against a fake chain).
 import { createHash, randomBytes } from "node:crypto";
+import { MIN_PARTNER_LAMPORTS } from "./limits";
 import { type ChainSeen, MAX_TX_ATTEMPTS, giftProblems, holds, kindOf, memoOf, nextForTx, quoteProblem, takeLease, withBankEvent, type BankEvent, type GiftExpect, type GiftSeen, type Settlement, type SynthQuote, type TxAttempt } from "./model";
 
 export type StorePort = {
@@ -32,8 +33,7 @@ export type PaymentFacts = { id: string; key: string; state: string; fund: "zaka
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const FINAL = new Set(["verified", "needs_review"]);
 const FUNDABLE = new Set(["succeeded"]);
-/** fees and the donation record's rent, with room: 0.005 SOL */
-const MIN_LAMPORTS = 5_000_000;
+const MIN_LAMPORTS = MIN_PARTNER_LAMPORTS;
 
 export function settler(store: StorePort, chain: ChainPort, now: () => number = () => Math.floor(Date.now() / 1000)) {
   const note = (s: Settlement, text: string): Settlement => ({ ...s, events: [...s.events, { at: now(), note: text }], updatedAt: now() });

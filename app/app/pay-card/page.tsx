@@ -17,7 +17,7 @@ export default function PayCard() {
   const [campaigns, setCampaigns] = useState<string[] | null>(null);
   // R03: the accounting mode; AED only unless the person picks the simulation (and it can run here)
   const [mode, setMode] = useState<Mode>("aed_only");
-  const [simInfo, setSimInfo] = useState<{ available: boolean; reason: string | null; partner: string } | null>(null);
+  const [simInfo, setSimInfo] = useState<{ available: boolean; reason: string | null; partner: string; maxFils?: number } | null>(null);
   const allowed = campaigns?.includes(slug);
   const recipient = allowed ? metaBySlug(slug) : undefined;
   useEffect(() => {
@@ -36,6 +36,8 @@ export default function PayCard() {
   useEffect(() => { setSim(new URLSearchParams(location.search).get("sim") === "1"); }, []);
   const fils = aedToFils(amount);
   const [from, setFrom] = useState<Prefill | null>(null);
+  // a larger amount than one vault payment may send stays in dirhams, and the page says so
+  const tooBigForVault = !!fils && !!simInfo?.maxFils && fils > simInfo.maxFils;
   // a handover from the calculator, the zakat wallet or a campaign: read once, then removed
   useEffect(() => {
     const p = readPrefill(sessionStorage.getItem(PREFILL_KEY), Math.floor(Date.now() / 1000));
@@ -121,10 +123,11 @@ export default function PayCard() {
             <div className="grid" style={{ gap: 6 }} role="radiogroup" aria-label="How this payment is accounted for">
               <span>How is this payment accounted for?</span>
               <label className="row" style={{ gap: 8, alignItems: "flex-start" }}><input type="radio" name="mode" checked={mode === "aed_only"} onChange={() => setMode("aed_only")} /><span><b>Keep it in dirhams</b> (default). No Solana vault changes.</span></label>
-              <label className="row" style={{ gap: 8, alignItems: "flex-start", opacity: simInfo?.available ? 1 : 0.6 }}><input type="radio" name="mode" disabled={!simInfo?.available} checked={mode === "settlement_sim"} onChange={() => setMode("settlement_sim")} /><span><b>Send it to the campaign vault on Solana</b> Test money on Solana devnet, not real money. After the payment is confirmed, {simInfo?.partner || "the WhiteDon settlement partner (test)"} sends the amount at a test rate to the campaign vault.{simInfo && !simInfo.available && simInfo.reason ? <> <br /><span className="note">Not available here: {simInfo.reason}</span></> : null}</span></label>
+              <label className="row" style={{ gap: 8, alignItems: "flex-start", opacity: simInfo?.available && !tooBigForVault ? 1 : 0.6 }}><input type="radio" name="mode" disabled={!simInfo?.available || (tooBigForVault && mode !== "settlement_sim")} checked={mode === "settlement_sim"} onChange={() => setMode("settlement_sim")} /><span><b>Send it to the campaign vault on Solana</b> Test money on Solana devnet, not real money. After the payment is confirmed, {simInfo?.partner || "the WhiteDon settlement partner (test)"} sends the amount at a test rate to the campaign vault.{simInfo?.available && simInfo.maxFils ? <> Up to {filsText(simInfo.maxFils)} per payment.</> : null}{simInfo && !simInfo.available && simInfo.reason ? <> <br /><span className="note">Not available here: {simInfo.reason}</span></> : null}</span></label>
             </div>
+            {mode === "settlement_sim" && tooBigForVault && <span role="alert">At most {filsText(simInfo!.maxFils!)} can go to the vault in one payment. Lower the amount or keep it in dirhams.</span>}
             {recipient && <div className="note">Recipient · {recipient.org} (sample) · {recipient.title}</div>}
-            <button className="btn" disabled={!recipient || !purpose || !fils || !inLimits(fils) || busy || !!(fils && methodProblem(method, fils))} onClick={review}>{busy ? "Checking…" : "Review the payment"}</button>
+            <button className="btn" disabled={!recipient || !purpose || !fils || !inLimits(fils) || busy || (mode === "settlement_sim" && tooBigForVault) || !!(fils && methodProblem(method, fils))} onClick={review}>{busy ? "Checking…" : "Review the payment"}</button>
           </>
         ) : (
           <>
