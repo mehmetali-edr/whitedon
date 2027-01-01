@@ -1,6 +1,7 @@
 "use client";
 // "Whose zakat?": Me, or someone the donor pays zakat for. Names stay in this browser (lib/people).
 import { useEffect, useState } from "react";
+import { normalList } from "@/lib/walletZakat";
 import { makeBackup, planRestore, restoreWrites } from "@/lib/backup";
 import { ME, PEOPLE_KEY, WAKALAH_NOTE, addPerson, emptyPeople, personName, removePerson, type People } from "@/lib/people";
 
@@ -41,7 +42,7 @@ export function allLists(p: People | null, base: string): { person: string; list
   return [ME, ...p.list.map((x) => x.id)].map((person) => {
     try {
       const s = JSON.parse(localStorage.getItem(person === ME ? base : `${base}:${person}`) ?? "null");
-      return { person, list: Array.isArray(s?.list) ? s.list : [] };
+      return { person, list: Array.isArray(s?.list) ? normalList(s.list) : [] };
     } catch {
       return { person, list: [] };
     }

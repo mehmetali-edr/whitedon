@@ -11,6 +11,7 @@ import { campaignName, metaById, SIGNER_ROLES } from "./catalog";
 import { deliveryPhoto, invoiceFile } from "./samples";
 import { KIND_LABEL } from "./faith";
 import { conn, getState } from "./server";
+import { PARTNER_LABEL } from "./settlement/model";
 import { listEvidence } from "./evidence";
 import { listOrders } from "./orders";
 import { listHandoffs } from "./lastmile";
@@ -33,7 +34,7 @@ export type Step = {
 export type Track = {
   ref: string;
   donor: string;
-  parts: { campaign: number; title: string; slug: string; vault: string; amount: number; kind: string; fund: "zakat" | "general"; used: number | null; left: number | null; estimateNote?: string; receipt: string; steps: Step[]; quiet?: boolean; privateLink?: boolean }[];
+  parts: { campaign: number; title: string; slug: string; vault: string; amount: number; kind: string; fund: "zakat" | "general"; used: number | null; left: number | null; estimateNote?: string; receipt: string; steps: Step[]; card?: boolean; quiet?: boolean; privateLink?: boolean }[];
 };
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -65,6 +66,10 @@ async function donationSig(pda: string) {
 
 export async function track(ref: string): Promise<Track | null> {
   const state = await getState();
+  // card payments (test) that the settlement partner put into a vault: kept out of every total, but followed here
+  const cards = state.simDonations ?? [];
+  const cardSet = new Set(cards.map((d) => d.pda));
+  const all = [...state.donations, ...cards];
   const reg = state.registry;
   const supplierName = (k: string) => {
     const s = reg?.suppliers.find((x) => x.wallet === k);
@@ -76,10 +81,10 @@ export async function track(ref: string): Promise<Track | null> {
     const tx = await conn.getTransaction(ref, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }).catch(() => null);
     if (!tx) return null;
     const keys = new Set(tx.transaction.message.getAccountKeys().staticAccountKeys.map((k) => k.toBase58()));
-    found = state.donations.filter((d) => keys.has(d.pda));
+    found = all.filter((d) => keys.has(d.pda));
     sig = ref;
   } else if (isAddress(ref)) {
-    found = state.donations.filter((d) => d.pda === ref);
+    found = all.filter((d) => d.pda === ref);
     if (found.length) sig = await donationSig(ref);
   }
   if (!found.length) return null;
@@ -95,10 +100,11 @@ export async function track(ref: string): Promise<Track | null> {
     const kind = KIND_LABEL[d.kindId]?.en ?? "Gift";
     const f = fundTotals(c, state.donations);
     const use = giftUses({ campaigns: [c], donations: state.donations.filter((x) => x.campaign === c.id), invoices: state.invoices.filter((i) => i.campaign === c.id) }).find((u) => u.d.pda === d.pda);
-    const isZakat = d.kindId === 1 && c.zakatRaised > 0;
+    const card = cardSet.has(d.pda);
+    const isZakat = d.kindId === 1 && (card || c.zakatRaised > 0);
     const money = (n: number | null) => (n === null ? "not known (the zakat ledger could not be read)" : usd(n));
     const steps: Step[] = [
-      { kind: "donation", title: `${kind} of ${usd(d.amount)} donated`, detail: d.kindId === 1 && meta && asnafOf(meta).length ? `Zakat, with the niyyah recorded on chain. Asnaf: ${asnafLong(asnafOf(meta))}. ${ELIGIBILITY_NOTE}` : undefined, who: d.donor, tx: sig, addr: sig ? undefined : d.pda, at: d.time, tone: "ok" },
+      { kind: "donation", title: card ? `Card payment (test): ${usd(d.amount)} of ${d.kindId === 1 ? "zakat" : "sadaqah"} put into the vault` : `${kind} of ${usd(d.amount)} donated`, detail: card ? "Someone paid by card or Aani in test mode. Once the payment was confirmed, the settlement partner sent the amount here with test tokens. Who paid is not on Solana, and this is not counted as a donor or in the campaign's gift totals." : d.kindId === 1 && meta && asnafOf(meta).length ? `Zakat, with the niyyah recorded on chain. Asnaf: ${asnafLong(asnafOf(meta))}. ${ELIGIBILITY_NOTE}` : undefined, who: card ? PARTNER_LABEL : d.donor, tx: sig, addr: sig ? undefined : d.pda, at: d.time, tone: "ok" },
       {
         kind: "vault",
         title: "Held in the campaign vault on Solana",
@@ -200,6 +206,7 @@ export async function track(ref: string): Promise<Track | null> {
       left: use?.left ?? null,
       ...(use?.reason ? { estimateNote: use.reason } : {}),
       receipt: d.pda,
+      ...(card ? { card: true } : {}),
       steps,
     });
   }

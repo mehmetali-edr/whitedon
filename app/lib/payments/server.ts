@@ -12,7 +12,8 @@ import { EXAMPLE_FEE_NOTE, MAX_FILS, MIN_FILS, aedToFils, applyOrder, exampleFee
 import { demoControlsOn, paymentsOn, usdCentsToFils } from "./prefill";
 import { isOwner } from "./owner";
 import { provider, providerFor, readSim, updateSim } from "./providers";
-import { PARTNER_LABEL, appendAttempt, openingState, markPaid, quoteProblem, retryProblem, synthQuote, type Intent, type Mode, type SynthQuote } from "../settlement/model";
+import { VAULT_MAX_FILS, countPaid, dayOf, fundsProblem, openFils, releaseUnpaid } from "../settlement/limits";
+import { unitsOfFils, PARTNER_LABEL, appendAttempt, openingState, markPaid, quoteProblem, retryProblem, synthQuote, type Intent, type Mode, type SynthQuote } from "../settlement/model";
 
 /** Payment pages are off in production unless GUEST_PAYMENTS=on; on in previews and locally unless =off. */
 export const paymentsEnabled = () => paymentsOn({ GUEST_PAYMENTS: process.env.GUEST_PAYMENTS, VERCEL_ENV: process.env.VERCEL_ENV });
@@ -55,6 +56,7 @@ export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown, me
   const fils = aedToFils(amountAed);
   if (fils === null) throw new Error("Enter an amount in dirhams, with at most two decimals.");
   if (fils < MIN_FILS || fils > MAX_FILS) throw new Error(`The amount must be between ${filsText(MIN_FILS)} and ${filsText(MAX_FILS)}.`);
+  if (mode === "settlement_sim" && fils > VAULT_MAX_FILS) throw new Error(`At most ${filsText(VAULT_MAX_FILS)} can be sent to the campaign vault in one payment. Choose “Keep it in dirhams” for a larger amount.`);
   const problem = methodProblem(method, fils);
   if (problem) throw new Error(problem);
   return { campaign: meta.id, slug: meta.slug, title: meta.title, recipient: meta.org, purpose: purpose as Purpose, method, amountFils: fils, currency: "AED", ...(method === "aani" ? { feeFils: 0, feeNote: AANI_FEE_NOTE } : { feeFils: exampleFee(fils), feeNote: EXAMPLE_FEE_NOTE }), mode: mode as Mode };
@@ -63,8 +65,19 @@ export function termsFor(slug: unknown, purpose: unknown, amountAed: unknown, me
 /** R03: whether the settlement simulation can run here, and why not (shown before the person chooses). */
 export async function simStatus() {
   const { simUnavailable } = await import("../settlement/server");
-  const why = await simUnavailable();
-  return { available: !why, reason: why, partner: PARTNER_LABEL };
+  // also closed, before anyone pays, when the partner could not fund even the smallest payment
+  const why = (await simUnavailable()) ?? (await vaultFundsProblem(MIN_FILS, null));
+  return { available: !why, reason: why, partner: PARTNER_LABEL, maxFils: VAULT_MAX_FILS };
+}
+
+/** Whether the partner's test wallet can fund this amount now, on top of the orders still open today. */
+async function vaultFundsProblem(fils: number, campaign: number | null, now = Math.floor(Date.now() / 1000), own?: string) {
+  const [{ partnerFunds }, { getState }, { MINT }] = await Promise.all([import("../settlement/server"), import("../server"), import("../chain")]);
+  const mint = (campaign === null ? undefined : (await getState().catch(() => null))?.campaigns.find((c) => c.id === campaign)?.mint) ?? MINT.toBase58();
+  const day = await store.get<DayUse>(DAY_KEY);
+  const open = day && day.day === dayOf(now) ? releaseUnpaid(day, now) : null;
+  const held = open ? openFils(open) - (own ? open.open?.[own]?.fils ?? 0 : 0) : 0;
+  return fundsProblem(await partnerFunds(mint), unitsOfFils(fils), held > 0 ? unitsOfFils(held) : BigInt(0));
 }
 
 /** Step 1: the server fixes the terms. The person confirms these, and only these. */
@@ -76,6 +89,8 @@ export async function quote(slug: unknown, purpose: unknown, amountAed: unknown,
   if (terms.mode === "settlement_sim") {
     const s = await simStatus();
     if (!s.available) throw new Error(s.reason ?? "Sending to the vault is not available here.");
+    const low = await vaultFundsProblem(terms.amountFils, terms.campaign, now);
+    if (low) throw new Error(low);
     settleQuote = synthQuote(terms.amountFils, terms.feeFils, now);
   }
   const q = id(16);
@@ -91,7 +106,12 @@ export async function createPayment(quoteId: unknown, origin: string, ownerHash?
   if (typeof quoteId !== "string" || !/^[A-Za-z0-9_-]{20,30}$/.test(quoteId)) throw new Error("Confirm the payment again.");
   // R03 live: a payment to a campaign vault is reserved in today's limits before anything is opened or signed
   const peek = await store.get<Quote>(quoteKey(quoteId));
-  if (peek && !peek.used && now < peek.expiresAt && peek.terms.mode === "settlement_sim") await reserveToday(quoteId, ownerHash ?? "none", ipHash, peek.terms.amountFils, now);
+  if (peek && !peek.used && now < peek.expiresAt && peek.terms.mode === "settlement_sim") {
+    // the partner's test wallet is looked at again, before the person is sent to a payment page
+    const low = await vaultFundsProblem(peek.terms.amountFils, peek.terms.campaign, now, quoteId);
+    if (low) throw new Error(low);
+    await reserveToday(quoteId, ownerHash ?? "none", ipHash, peek.terms.amountFils, now);
+  }
   const pid = id();
   let terms: Terms | null = null;
   let sq: SynthQuote | undefined;
@@ -189,12 +209,13 @@ export async function verify(pid: string, source: PayEvent["source"]): Promise<P
 async function afterVerified(r: PaymentRecord, now: number): Promise<PaymentRecord> {
   const ik = r.intent;
   if (!ik || !r.paidAt) return r;
-  let dup = false, paidBy: string | undefined;
+  let dup = false, paidBy: string | undefined, quoteId: string | undefined;
   await update<Intent | null>(intentKey(ik), null, (i) => {
     if (!i || !i.attempts.includes(r.id)) return i;
     const m = markPaid(i, r.id);
     dup = m.duplicate;
     paidBy = m.intent.paidBy;
+    quoteId = i.quoteId;
     return m.intent;
   }, demoTtl(intentKey(ik)));
   if (dup && !r.duplicateOf) {
@@ -202,6 +223,8 @@ async function afterVerified(r: PaymentRecord, now: number): Promise<PaymentReco
     await update<{ payment: string; intent: string; of?: string; at: number }[]>(DUPES, [], (q) => (q.some((x) => x.payment === r.id) ? q : [...q, { payment: r.id, intent: r.intent!, of: paidBy, at: now }]), demoTtl(DUPES));
   }
   if (r.duplicateOf || paidBy !== r.id || (r.terms.mode ?? "aed_only") !== "settlement_sim") return r;
+  // paid: its amount now counts for the day it was opened on, once
+  if (quoteId) await update<DayUse | null>(DAY_KEY, null, (d) => countPaid(d, quoteId!), 3 * 86400).catch(() => {});
   try {
     const { settleAfter } = await import("../settlement/server");
     await settleAfter({ id: r.id, key: ik, state: r.state, fund: r.terms.purpose, campaign: r.terms.campaign, grossFils: r.terms.amountFils, quote: r.settleQuote ?? null, mode: r.terms.mode, refundedFils: r.refundedFils });
@@ -337,5 +360,7 @@ export async function readShare(token: string) {
   const s = await store.get<{ token: string; payment: string; previewConsent: boolean; revoked?: boolean }>(shareKey(token));
   if (!s || s.revoked) return null;
   const r = await readPayment(s.payment);
-  return r ? { share: s, payment: r } : null;
+  if (!r) return null;
+  const settlement = r.terms.mode === "settlement_sim" && r.intent && !r.duplicateOf ? (await (await import("../settlement/server")).readSettlement(r.intent))?.state ?? null : null;
+  return { share: s, payment: r, settlement };
 }

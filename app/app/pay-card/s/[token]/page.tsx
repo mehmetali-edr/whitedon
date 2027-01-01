@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { paymentsEnabled, readShare } from "@/lib/payments/server";
 import { filsText, methodName, methodOf } from "@/lib/payments/model";
-import { previewText, publicRef } from "@/lib/payments/share";
+import { previewText, publicRef, vaultLine } from "@/lib/payments/share";
 
 export const dynamic = "force-dynamic";
 
@@ -34,15 +34,15 @@ export default async function SharedReceipt({ params }: { params: Promise<{ toke
     <div className="card pad grid" style={{ gap: 10, maxWidth: 620, margin: "40px auto" }}>
       <div className="row between"><h1 style={{ fontSize: 24 }}>{t.purpose === "zakat" ? "Zakat" : "Sadaqah"} for “{t.title}”</h1></div>
       <div className="note">Test payment · Solana devnet</div>
-      <div className="note">{filsText(t.amountFils)} by {methodName(methodOf(t))} to {t.recipient} (sample){r.paidAt ? `, ${when(r.paidAt)}` : ""}. {(t.mode ?? "aed_only") === "settlement_sim" ? "Sent to the campaign vault by the WhiteDon settlement partner (test) with test tokens." : "Kept in dirhams: not a Solana donation."}</div>
+      <div className="note">{filsText(t.amountFils)} by {methodName(methodOf(t))} to {t.recipient} (sample){r.paidAt ? `, ${when(r.paidAt)}` : ""}. {vaultLine(t.mode, s.settlement)}</div>
       <div className="note">State: {r.state.replace("_", " ")}{ref ? ` · public reference ${ref}` : ""}</div>
       <ol className="note" style={{ paddingLeft: 18, margin: 0 }}>
         <li>Paid: {r.paidAt ? "yes" : "not yet"}</li>
-        <li>Settled to the charity: {r.settled ? r.settled.evidence : "waiting"}</li>
-        <li>Allocated to the campaign: {r.allocated ? r.allocated.evidence : "waiting"}</li>
+        <li>Settled to the charity: {r.settled ? r.settled.evidence : s.settlement === "verified" ? "test settlement by the partner" : "waiting"}</li>
+        <li>Allocated to the campaign: {r.allocated ? r.allocated.evidence : s.settlement === "verified" ? "in the campaign vault" : "waiting"}</li>
         <li>Delivered: {r.delivered ? r.delivered.evidence : "waiting"}</li>
       </ol>
-      <div className="note">Shared by the person who paid. It shows no wallet, contact, wealth or other gifts. This is a test payment record, not the charity&apos;s official receipt.</div>
+      <div className="note">Shared by the person who paid. It shows no wallet, contact or other gifts. A zakat amount can hint at the giver&apos;s wealth. This is a test payment record, not the charity&apos;s official receipt.</div>
       <Link className="btn ghost" href={`/campaign/${t.slug}`}>See the campaign</Link>
     </div>
   );

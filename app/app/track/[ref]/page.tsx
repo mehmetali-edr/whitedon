@@ -44,8 +44,8 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
             From the gift to the vault, the supplier&apos;s invoice and the AI Auditor, the signers, the payout and who confirmed the delivery. Test dollars on Solana devnet. Every step links to the Solana explorer, so you don&apos;t have to take our word for it.
           </p>
-          <div className="note mono" style={{ marginTop: 8, color: "#8ae8bc" }}>
-            {isSig ? "tx" : "receipt"} <a className="x" style={{ color: "#8ae8bc" }} href={explorer(isSig ? "tx" : "address", ref)} target="_blank" rel="noreferrer">{ref.slice(0, 10)}…{ref.slice(-6)}</a>
+          <div className="note mono" style={{ marginTop: 8 }}>
+            {isSig ? "tx" : "receipt"} <a className="x" href={explorer(isSig ? "tx" : "address", ref)} target="_blank" rel="noreferrer">{ref.slice(0, 10)}…{ref.slice(-6)}</a>
           </div>
         </div>
       </div>
@@ -57,7 +57,7 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
         <div key={p.receipt} className="card pad grid" style={{ gap: 12, marginBottom: 16 }}>
           <div className="row between wrap" style={{ gap: 8 }}>
             <h2 style={{ fontSize: 20 }}>{p.slug ? <Link className="x" href={`/campaign/${p.slug}`}>{p.title}</Link> : p.title}</h2>
-            {p.quiet && !p.privateLink && !giver ? <span className="note">{p.kind} · given quietly, amount not shown</span> : <span className="note">{p.kind} ${p.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{p.used === null ? ` · no spending estimate (${p.estimateNote ?? "not known"})` : ` · about ${p.used.toFixed(2)} spent so far (an estimate), ${(p.left ?? 0).toFixed(2)} still in the vault`}</span>}
+            {p.quiet && !p.privateLink && !giver ? <span className="note">{p.kind} · given quietly, amount not shown</span> : p.card ? <span className="note">Card payment (test) ${p.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · {p.fund === "zakat" ? "zakat" : "sadaqah"} · no spending estimate for card payments</span> : <span className="note">{p.kind} ${p.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{p.used === null ? ` · no spending estimate (${p.estimateNote ?? "not known"})` : ` · about $${p.used.toFixed(2)} spent so far (an estimate), $${(p.left ?? 0).toFixed(2)} still in the vault`}</span>}
           </div>
           <ol className="track">
             {p.steps.map((s, i) => (
@@ -69,9 +69,9 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
                   {s.file && <div className="row wrap note" style={{ gap: 10 }}><a className="x" href={s.file.href} target="_blank" rel="noreferrer">{s.file.label}</a><FingerprintCheck href={s.file.href} onChain={s.file.hash} /></div>}
                   <div className="note">
                     {s.who && <>by {/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s.who) ? <span className="mono">{short(s.who)}</span> : s.who} · </>}
-                    {s.at ? ago(s.at) : ""}
-                    {s.tx && <> · <a className="x" href={explorer("tx", s.tx)} target="_blank" rel="noreferrer">✓ on Solana</a></>}
-                    {!s.tx && s.addr && <> · <a className="x" href={explorer("address", s.addr)} target="_blank" rel="noreferrer">✓ on Solana</a></>}
+                    {s.at ? ago(s.at) + " · " : ""}
+                    {s.tx && <><a className="x" href={explorer("tx", s.tx)} target="_blank" rel="noreferrer">✓ on Solana</a></>}
+                    {!s.tx && s.addr && <><a className="x" href={explorer("address", s.addr)} target="_blank" rel="noreferrer">✓ on Solana</a></>}
                   </div>
                 </div>
               </li>
@@ -79,7 +79,7 @@ export default function TrackPage({ params }: { params: Promise<{ ref: string }>
           </ol>
           <div className="row between wrap note" style={{ fontSize: 12, gap: 8 }}>
             <span>Vault <a className="x mono" href={explorer("address", p.vault)} target="_blank" rel="noreferrer">{short(p.vault)}</a>. {p.fund === "zakat" ? "Zakat is kept apart in the vault: only invoices tagged for zakat recipients can use it." : "Money in a vault is pooled with the other general gifts: untagged invoices are paid from them."}</span>
-            {(!p.quiet || giver) && <ReceiptButton receipt={p.receipt} tx={isSig ? ref : p.steps[0]?.tx} />}
+            {!p.card && (!p.quiet || giver) && <ReceiptButton receipt={p.receipt} tx={isSig ? ref : p.steps[0]?.tx} />}
           </div>
           {!p.privateLink && <ShareTrack path={isSig ? ref : p.receipt} title={p.title} quiet={!!p.quiet} receipt={p.receipt} giver={giver} />}
         </div>

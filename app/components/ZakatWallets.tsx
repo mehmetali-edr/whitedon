@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { allLists, usePeople } from "./People";
 import { ME, overAllocated, ownedValue, personKey, personName, sharedConflicts } from "@/lib/people";
-import { addWallet, addressKind, classify, coinKey, coinUsd, walletTotals, type Coin, type Net, type WalletEntry, type WalletRead } from "@/lib/walletZakat";
+import { addWallet, normalAddress, normalList, addressKind, classify, coinKey, coinUsd, walletTotals, type Coin, type Net, type WalletEntry, type WalletRead } from "@/lib/walletZakat";
 
 const KEY = "whitedon-zakat-wallets";
 const $ = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -18,9 +18,10 @@ const coinName = (c: Coin) => (c.symbol || c.name || short(c.mint.split(":").pop
 const WHY = { unpriced: "no price found", spam: "possible spam: not verified or very little trading", dust: "worth less than $1", nft: "NFT" } as const;
 
 /** conflicts: shared wallets whose parts do not add up across people; no final summary until fixed */
+/** unread: wallets still loading, failed, or read only in part */
 /** unpriced: coins with no price that the person has not picked; listed as "needs review" */
-export type WalletSum = { real: number; test: number; counted: number; includeTest: boolean; entries: string[]; conflicts: number; unpriced?: number };
-export const NO_WALLETS: WalletSum = { real: 0, test: 0, counted: 0, includeTest: false, entries: [], conflicts: 0, unpriced: 0 };
+export type WalletSum = { real: number; test: number; counted: number; includeTest: boolean; entries: string[]; conflicts: number; unpriced?: number; unread?: number };
+export const NO_WALLETS: WalletSum = { real: 0, test: 0, counted: 0, includeTest: false, entries: [], conflicts: 0, unpriced: 0, unread: 1 };
 type Pick = "auto" | Net;
 
 async function read(w: WalletEntry): Promise<WalletRead> {
@@ -50,7 +51,7 @@ export default function ZakatWallets({ onChange, step = 1, person = ME }: { onCh
   useEffect(() => {
     try {
       const s = JSON.parse(localStorage.getItem(KEYP) ?? "null");
-      if (Array.isArray(s?.list)) setList(s.list);
+      if (Array.isArray(s?.list)) setList(normalList(s.list));
       if (s?.picked && typeof s.picked === "object") setPicked(s.picked);
       if (s?.includeTest === true) setIncludeTest(true);
     } catch {}
@@ -88,11 +89,13 @@ export default function ZakatWallets({ onChange, step = 1, person = ME }: { onCh
   };
   const conflicts = sharedConflicts(list.map((w) => ({ wallet: id(w), value: fullOf(w), owners: [{ person, share: w.share }, ...sharesElsewhere(w)] }))).length;
   const unpriced = shown.reduce((n, w) => n + (reads[id(w)]?.coins ?? []).filter((c) => classify(c) === "unpriced" && !(picked[coinKey(reads[id(w)]!.net, c.mint)] === true && coinUsd(c) > 0)).length, 0);
-  useEffect(() => { onChange({ real: t.real, test: t.test, counted: t.counted, includeTest, entries: list.map(id), conflicts, unpriced }); }, [t.real, t.test, t.counted, includeTest, list.length, conflicts, unpriced]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the saved list itself not loaded yet counts as unread too
+  const unread = (loaded ? 0 : 1) + shown.filter((w) => !reads[id(w)]?.ok || !reads[id(w)]?.coins || !!reads[id(w)]?.failed?.length).length;
+  useEffect(() => { onChange({ real: t.real, test: t.test, counted: t.counted, includeTest, entries: list.map(id), conflicts, unpriced, unread }); }, [t.real, t.test, t.counted, includeTest, list.length, conflicts, unpriced, unread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const kind = addressKind(addr);
   const add = async () => {
-    const a = addr.trim();
+    const a = normalAddress(addr);
     if (!kind) return;
     setNote("");
     let entry: WalletEntry;

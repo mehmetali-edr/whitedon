@@ -15,7 +15,7 @@ The pages read the live devnet program. On the public RPC the first load is slow
 
 ## Tests
 
-281 tests: 235 for the app and 46 for the program, all passing on 30 December 2026 (main at 939d255).
+353 tests: 307 for the app and 46 for the program. The app tests passed on 2 January 2027; the program was not changed since its tests passed on 30 December 2026.
 
 ```bash
 cd app && npm test                    # app

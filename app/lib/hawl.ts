@@ -16,7 +16,8 @@ import { checkWalletMemo, readMemo } from "./memoServer";
 import { conn, keys, programAs } from "./server";
 import { store, update, withKeyLock } from "./store";
 import { fxRates } from "./fx";
-import { payOutcome, recordTimeProblem } from "./zakatLink";
+import { directClassOf, payOutcome, recordTimeProblem } from "./zakatLink";
+import { endsHawl } from "./checkpoint";
 import { ZAKAT_SCOPE } from "./programScope";
 import type { FxTable } from "./currency";
 
@@ -200,7 +201,7 @@ export async function classifyDirect(wallet: string, pdas: string[]): Promise<Re
   const intents = (await store.get<Intent[]>(intentKey(wallet))) ?? [];
   const out: Record<string, DirectClass> = {};
   for (const pda of pdas.slice(0, 30)) {
-    const ck = ZAKAT_SCOPE + "zakat-class:" + pda;
+    const ck = ZAKAT_SCOPE + "zakat-class2:" + pda;
     const known = await store.get<DirectClass>(ck);
     if (known) { out[pda] = known; continue; }
     const sigs = await conn.getSignaturesForAddress(new PublicKey(pda), { limit: 10 }).catch(() => null);
@@ -208,12 +209,9 @@ export async function classifyDirect(wallet: string, pdas: string[]): Promise<Re
     if (!first) continue; // not readable now: the statement keeps it out of the total
     const m = await readMemo(first);
     if (!m) continue;
-    const memos = m.memos.filter((x) => x.startsWith("whitedon:zakat:"));
-    if (!memos.length) { out[pda] = "page"; await store.set(ck, "page"); continue; }
-    const i = intents.find((x) => memos.includes(x.memo));
-    const cls: DirectClass = !i ? "pending" : i.demo || i.track === DEMO_TRACK ? "demo" : i.track === "me" ? "pending" : "other";
+    const cls = directClassOf(m.memos, intents, DEMO_TRACK);
     out[pda] = cls;
-    if (cls === "demo" || cls === "other") await store.set(ck, cls);
+    if (cls !== "pending") await store.set(ck, cls);
   }
   return out;
 }
@@ -250,7 +248,7 @@ export async function commit(b: { record?: Rec; sig?: unknown }) {
     if (!s.hawl) throw new Error("No hawl running.");
     // Shafi'i and Hanbali: dropping below nisab during the year stops the hawl.
     // Hanafi: only the start and end of the year matter; only a total loss stops it.
-    const broke = s.hawl.madhhab === "hanafi" ? r.balance <= 0 : r.balance < r.nisab;
+    const broke = endsHawl(s.hawl.madhhab, r.balance, r.nisab);
     s.hawl.checks.push({ at: m.at, balance: r.balance, nisab: r.nisab, tx: sig, broke });
     if (broke) {
       s.ended = { at: m.at, reason: s.hawl.madhhab === "hanafi" ? "All zakatable wealth was lost, so the hawl ended." : "Wealth fell below nisab during the year, so the hawl ended (Shafi'i / Hanbali rule)." };

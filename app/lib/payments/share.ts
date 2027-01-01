@@ -22,5 +22,13 @@ export function previewText(p: { title: string; amount: string; purpose: string 
     : { title: "A test payment record on WhiteDon", description: "Open the link to see the payment and each step with its evidence." };
 }
 
+/** What a shared receipt says about the vault, from the settlement's own state: never "sent" before Solana shows it. */
+export function vaultLine(mode: string | undefined, state: string | null | undefined): string {
+  if ((mode ?? "aed_only") !== "settlement_sim") return "Kept in dirhams: not a Solana donation.";
+  if (state === "verified") return "In the campaign vault: the WhiteDon settlement partner (test) sent it with test tokens, checked on Solana.";
+  if (state === "needs_review") return "Chosen for the campaign vault, and kept for review: not confirmed there.";
+  return "Chosen for the campaign vault with test tokens: it has not been confirmed there yet.";
+}
+
 export const payLink = (origin: string, slug: string) => `${origin}/pay-card?campaign=${encodeURIComponent(slug)}`;
 export const shareLink = (origin: string, token: string) => `${origin}/pay-card/s/${token}`;

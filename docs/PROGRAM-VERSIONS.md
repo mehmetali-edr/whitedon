@@ -18,7 +18,7 @@ The code on `zakat-fixes` needs v9: approvals are records per signer, `execute` 
 refunds read the zakat ledger, receipts carry the asnaf tag. Against v7 or v8 those calls fail. The 45
 Anchor tests run on a local validator; passing them is not a deployment.
 
-To test it on devnet, one of these is needed (each needs Mali's approval, and devnet SOL for the deploy):
+To test it on devnet, one of these is needed (and devnet SOL for the deploy):
 
 1. Upgrade the test program `4Tdr…` to v9 and set `NEXT_PUBLIC_PROGRAM_ID=4Tdr…` on a preview, or
 2. Upgrade `Gu1y…` in place (the earlier go-live plan, on hold), after a backup of the v7 binary.

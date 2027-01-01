@@ -2,7 +2,8 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
-import { Keypair } from "@solana/web3.js";
+import { Keypair, PublicKey } from "@solana/web3.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import cfg from "../chain-config.json";
 import { PROGRAM_ID, RPC } from "../chain";
 import { conn } from "../server";
@@ -56,6 +57,22 @@ async function chainPort(): Promise<ChainPort> {
   const kp = partnerKey();
   if (!kp) throw new Error("The settlement partner's test key is not set here.");
   return makeChainPort(conn, kp, clusterOf(await genesisHash(), RPC));
+}
+
+/** The partner's test tokens and SOL, read now (kept 15 s); null when Solana cannot be read. */
+let fundsSeen: { mint: string; at: number; v: { units: bigint; lamports: number } } | null = null;
+export async function partnerFunds(mint: string): Promise<{ units: bigint; lamports: number } | null> {
+  const kp = partnerKey();
+  if (!kp) return null;
+  if (fundsSeen && fundsSeen.mint === mint && Date.now() - fundsSeen.at < 15_000) return fundsSeen.v;
+  try {
+    const ata = getAssociatedTokenAddressSync(new PublicKey(mint), kp.publicKey);
+    const [t, lamports] = await Promise.all([conn.getTokenAccountBalance(ata, "confirmed").then((r) => BigInt(r.value.amount)).catch((e) => { if (/could not find account/i.test(String((e as Error)?.message))) return BigInt(0); throw e; }), conn.getBalance(kp.publicKey, "confirmed")]);
+    fundsSeen = { mint, at: Date.now(), v: { units: t, lamports } };
+    return fundsSeen.v;
+  } catch {
+    return null;
+  }
 }
 
 export const readSettlement = (k: string) => store.get<Settlement>(key(k));
