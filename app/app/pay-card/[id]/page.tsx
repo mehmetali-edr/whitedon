@@ -141,6 +141,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
               {a.refunded > 0 && <tr><td>Refunded</td><td style={{ textAlign: "right" }}>{"−\u00a0" + filsText(a.refunded)}</td></tr>}
               {simMode ? <>
                 <tr><td>Provider cost, borne by the sample charity (example, not taken from the gift)</td><td style={{ textAlign: "right" }}>{v.method === "aani" ? "not known yet" : filsText(a.fee)}</td></tr>
+                <tr><td>Conversion cost (example)</td><td style={{ textAlign: "right" }}>{v.settlement?.quote ? filsText(v.settlement.quote.conversionCostFils) : "—"}</td></tr>
                 <tr><td><b>To the campaign vault</b> (the full amount, test tokens)</td><td style={{ textAlign: "right" }}><b>{v.settlement?.quote ? "$" + (Number(v.settlement.quote.units) / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 }) : "—"}</b></td></tr>
               </> : <>
                 <tr><td>Fee: {joinAmounts(v.terms.feeNote)}</td><td style={{ textAlign: "right" }}>{v.method === "aani" ? "not known yet" : `−\u00a0${filsText(a.fee)}`}</td></tr>

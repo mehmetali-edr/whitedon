@@ -29,17 +29,8 @@ export default function SettlementPanel({ sim, timeline, busy, requote }: { sim:
           {sim.state && <div className={`verdict ${sim.state === "verified" ? "fair" : "hold"}`} role="status"><b>{STATE[sim.state] ?? sim.state}</b>{sim.blocked ? ` · ${sim.blocked}` : ""}</div>}
           {sim.blocked && /quote/i.test(sim.blocked) && <button className="btn sm" style={{ justifySelf: "start" }} disabled={busy} onClick={requote}>Confirm a new synthetic quote</button>}
           {sim.review && <div className="note" style={{ color: "var(--warn)" }}>Kept for review: {sim.review}.</div>}
-          {q && (
-            <table className="note" style={{ width: "100%" }}>
-              <tbody>
-                <tr><td>You paid</td><td style={{ textAlign: "right" }}>{filsText(q.grossFils)}</td></tr>
-                <tr><td>Provider cost, borne by {q.costBorneBy}</td><td style={{ textAlign: "right" }}>{filsText(q.providerCostFils)}</td></tr>
-                <tr><td>Conversion cost (example)</td><td style={{ textAlign: "right" }}>{filsText(q.conversionCostFils)}</td></tr>
-                <tr><td><b>To the campaign vault</b> (the full amount)</td><td style={{ textAlign: "right" }}><b>{tokens(q.units)}</b></td></tr>
-                <tr><td colSpan={2}>Rate {q.rate} AED per test dollar · source: {q.source} · version {q.version} · rounded {q.rounding} · quoted {when(q.at)}, valid until {when(q.expiresAt)}</td></tr>
-              </tbody>
-            </table>
-          )}
+          {/* fix 7: the amounts are in the one money table ("The money"); only the quote's terms here */}
+          {q && <div className="note">Quote: {tokens(q.units)} for {filsText(q.grossFils)} · rate {q.rate} AED per test dollar · source: {q.source} · version {q.version} · rounded {q.rounding} · quoted {when(q.at)}, valid until {when(q.expiresAt)}</div>}
           {sim.sig && <div className="note">Vault gift: <a className="x" href={explorer("tx", sim.sig)} target="_blank" rel="noreferrer">transaction on Solana devnet</a>{sim.donation ? <> · donation record <span className="mono">{sim.donation.slice(0, 8)}…</span></> : null}. Only this browser sees this link.</div>}
           {!!sim.bank?.length && <div className="note">At the bank after this: {sim.bank.map((b) => `${b.kind.replace("_", " ")} ${filsText(b.fils)}`).join(", ")}. The gift on Solana is not reversed automatically.</div>}
           {!!sim.events?.length && (
