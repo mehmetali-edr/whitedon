@@ -20,6 +20,9 @@ export default function PracticeMatch({ id, completed }: { id: string; completed
   const [match, setMatch] = useState<Match | null | undefined>(undefined);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  // a payment larger than what is left of the practice period: said before signing, and confirmed
+  const [over, setOver] = useState<{ overCents: number; remainingCents: number } | null>(null);
+  const [overOk, setOverOk] = useState(false);
   const w = publicKey?.toBase58() ?? "";
 
   const call = useCallback(async (body: object) => {
@@ -37,9 +40,10 @@ export default function PracticeMatch({ id, completed }: { id: string; completed
     try {
       if (!sess.active) await sess.signIn();
       const d = await call({ action: "draft", wallet: w });
+      if (d.overCents > 0 && !overOk) { setOver({ overCents: d.overCents, remainingCents: d.remainingCents }); return; }
       if (!signMessage) throw new Error("This wallet cannot sign messages.");
       const signature = bs58.encode(await signMessage(new TextEncoder().encode(d.message)));
-      const j = await call({ action: "match", wallet: w, signature });
+      const j = await call({ action: "match", wallet: w, signature, overpay: overOk });
       setMatch(j.match);
     } catch (e) {
       setMsg((e as Error).message);
@@ -64,6 +68,7 @@ export default function PracticeMatch({ id, completed }: { id: string; completed
         <>
           <div className="note">This payment stays separate. It is test money, so it can count only toward your practice (demo) period in the zakat wallet, never a personal one. Your wallet signs the match; this receipt is not changed.</div>
           <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={busy || !completed} onClick={count}>{!w ? "Connect wallet" : busy ? "Waiting for your wallet…" : "Count it toward my practice period"}</button>
+          {over && <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={overOk} onChange={(e) => setOverOk(e.target.checked)} /><span className="note">Only {usd(over.remainingCents / 100, 2)} is left of the practice period, so this payment is {usd(over.overCents / 100, 2)} more than that. Count it anyway.</span></label>}
           {!completed && <div className="note">Only a completed payment can count toward a period.</div>}
           {msg && <p role="alert" className="note" style={{ color: "var(--warn)" }}>{msg}</p>}
         </>

@@ -282,6 +282,16 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
     setMsg({ ok: true, text: `Zakat of ${usd(zakatTotal, 2)} paid in one signature and checked against the donation records on Solana. Left for this period: ${usd(nv.period.remaining, 2)}. Start the next period yourself when it begins.${quietNote}`, sig });
   });
 
+  // R02: fixes the period's amount without paying (one signed memo, no receipt), so a payment made on
+  // /zakat/pay can count toward the period from its first payment on
+  const fixAmount = () => run("fix", async () => {
+    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "fix", wallet: w, balance, nisab, person: ph, estimate: due, basis, prices: { gold: goldState, silver: silverState }, valuation: valuationOk ? "complete" : "incomplete" });
+    const sig = await sendMemo(connection, wallet, memo);
+    const nv = await api<View>({ action: "commit", record, sig });
+    setV(nv);
+    setMsg({ ok: true, text: `This period's amount is fixed at ${usd(nv.period.estimate, 2)}. Nothing was paid. Payments here or on the one-time page can now count toward it.`, sig });
+  });
+
   const declare = () => run("declare", async () => {
     const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "declare", wallet: w, balance, nisab, amount: declared.amount, note: declared.note, niyyah: declared.niyyah, person: ph, onBehalf: forOther ? onBehalf : undefined, estimate: periodDue, basis, prices: { gold: goldState, silver: silverState }, valuation: valuationOk ? "complete" : "incomplete" });
     const sig = await sendMemo(connection, wallet, memo);
@@ -468,6 +478,12 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
                   <div><span className="note">Declared · paid outside WhiteDon</span><b>{usd(v.period.declared, 2)}</b></div>
                   {v.guest && <div><span className="note">Card or Aani test payments · practice only{v.guest.correctedCents ? ` · ${usd(v.guest.correctedCents / 100, 2)} put back by refunds` : ""}</span><b>{usd(v.guest.netCents / 100, 2)}</b></div>}
                   <div><span className="note">Left to pay</span><b style={{ color: remaining ? "var(--brand)" : undefined }}>{usd(remaining, 2)}</b></div>
+                </div>
+              )}
+              {v?.hawl && complete && !fixed && valuationOk && due > 0 && !blocked && (
+                <div className="row wrap" style={{ gap: 8 }}>
+                  <button className="btn ghost sm" disabled={!!busy} onClick={fixAmount}>{busy === "fix" ? "Waiting for your wallet…" : `Fix this period's amount at ${usd(due, 2)}`}</button>
+                  <span className="note">One signature, no payment. Then you can pay it here or on the one-time page, in parts.</span>
                 </div>
               )}
 

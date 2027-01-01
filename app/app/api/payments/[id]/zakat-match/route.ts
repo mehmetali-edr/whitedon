@@ -15,11 +15,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const rl = limited(req, "pay-match", 20, 60);
   if (rl) return rl;
   const { id } = await ctx.params;
-  const b = (await req.json().catch(() => null)) as { action?: unknown; wallet?: unknown; signature?: unknown } | null;
+  const b = (await req.json().catch(() => null)) as { action?: unknown; wallet?: unknown; signature?: unknown; overpay?: unknown } | null;
   if (!b || typeof b !== "object") return Response.json({ error: "Bad request." }, { status: 400 });
   const owner = ownerToken(req.headers.get("cookie"));
   const session = sessionAddress(req);
-  const input = { payment: id, wallet: typeof b.wallet === "string" ? b.wallet.slice(0, 44) : "", track: "demo", signature: typeof b.signature === "string" ? b.signature.slice(0, 120) : "" };
+  const input = { payment: id, wallet: typeof b.wallet === "string" ? b.wallet.slice(0, 44) : "", track: "demo", signature: typeof b.signature === "string" ? b.signature.slice(0, 120) : "", overpay: b.overpay === true };
   try {
     if (b.action === "status") return Response.json(await matchStatus(id, owner));
     if (b.action === "draft") return Response.json(await matchDraft(input, owner, session));

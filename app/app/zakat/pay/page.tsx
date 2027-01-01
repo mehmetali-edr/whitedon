@@ -27,7 +27,8 @@ import CardPayButton, { useCardPayments } from "@/components/CardPayButton";
 
 /** a signed payment whose receipt is not saved yet: kept in this tab so it can be saved, never paid twice */
 const PENDING = "whitedon-zakat-pending";
-type Pending = { record: object; sig: string; label: string; at: number };
+/** record: the signed record to save (none for a separate payment for oneself); lastValid: its blockhash limit */
+type Pending = { record: object | null; sig: string; label: string; at: number; lastValid?: number };
 type Review = {
   campaign: { id: number; title: string; remainingCents: number }; problem: string | null; cents: number; choice: Choice; toPeriod: boolean;
   period?: { id: string; n: number; startedAt: number; dueAt: number; estimateCents: number; demo: boolean; nowCents: number; afterCents: number; overCents: number };
@@ -84,7 +85,7 @@ export default function Checkout() {
     fetch("/api/zakat-review", { cache: "no-store" }).then((r) => r.json())
       .then((j) => setReviewed((j.reviews ?? []).map((r: { campaign: number }) => r.campaign)))
       .catch(() => setNotice("Could not load eligibility reviews. Only sample campaigns are available."));
-    try { const p = JSON.parse(sessionStorage.getItem(PENDING) ?? "null"); if (p?.sig && p?.record) setPending(p); } catch {}
+    try { const p = JSON.parse(sessionStorage.getItem(PENDING) ?? "null"); if (p?.sig) setPending(p); } catch {}
     return () => clearTimeout(timer);
   }, []);
   useEffect(() => {
@@ -165,8 +166,28 @@ export default function Checkout() {
     } catch (e) { setReviewErr((e as Error).message); }
   }, [wallet, sess, linkBody, draft, program, setVisible]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /**
+   * A payment waiting for its receipt: what the chain says about it. Landed: its receipt is saved (or, for
+   * a separate payment for oneself, nothing more is needed). Failed, or never landed and expired: the
+   * page is free again. Unknown: it keeps waiting, and no new payment can start.
+   */
+  async function check(p: Pending) {
+    const j = await fetch(`/api/tx-status?sig=${p.sig}${p.lastValid ? "&lastValid=" + p.lastValid : ""}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({ state: "unknown" }));
+    if (j.state === "landed") {
+      if (p.record) return save(p);
+      sessionStorage.removeItem(PENDING); setPending(null);
+      return setNotice("That payment is on Solana and recorded as a separate payment.");
+    }
+    if (j.state === "failed" || j.state === "expired") {
+      sessionStorage.removeItem(PENDING); setPending(null);
+      return setNotice(j.state === "failed" ? "That transaction failed on Solana: nothing was paid. You can pay again." : "That transaction never reached Solana and can no longer: nothing was paid. You can pay again.");
+    }
+    setNotice("Solana has no answer for that transaction yet. Check again in a minute before paying again.");
+  }
+
   /** saves the receipt of a signed payment; a failure keeps it here to try again, never a second payment */
   async function save(p: Pending) {
+    if (!p.record) return;
     try {
       const v = await zakatApi<{ receipts: { tx: string; review?: string }[] }>({ action: "commit", record: p.record, sig: p.sig });
       const mine = v.receipts.find((r) => r.tx === p.sig);
@@ -181,6 +202,8 @@ export default function Checkout() {
 
   async function pay() {
     if (lock.current || !canPay || !publicKey || !selected?.c || ended(selected.c)) return;
+    // one payment at a time: a signed one still waiting for its receipt blocks a new one
+    if (pending) return setNotice("A payment is still waiting for its receipt. Check it first.");
     lock.current = true;
     setBusy(true);
     setNotice("");
@@ -196,15 +219,21 @@ export default function Checkout() {
       if (problem) { setNotice(problem.reason); return; }
       // the last check, just before the signature
       if (needsServer) await zakatApi({ action: "link-recheck", ...linkBody, overpay: over && overpay === approval });
+      // its own blockhash, so the page can later tell a transaction that can no longer land
+      const bh = await connection.getLatestBlockhash();
+      tx.recentBlockhash = bh.blockhash;
+      tx.lastValidBlockHeight = bh.lastValidBlockHeight;
       sig = await sendTransaction(tx, connection);
       setSent(sig);
-      const p: Pending | null = prep.record ? { record: prep.record, sig, label: selected.m.title, at: Date.now() } : null;
-      if (p) { sessionStorage.setItem(PENDING, JSON.stringify(p)); setPending(p); }
+      // kept in this tab until the chain settles it, also for a separate payment (so a reload cannot pay twice)
+      const p: Pending = { record: prep.record, sig, label: selected.m.title, at: Date.now(), lastValid: bh.lastValidBlockHeight };
+      sessionStorage.setItem(PENDING, JSON.stringify(p)); setPending(p);
       sessionStorage.removeItem(DRAFT);
       await confirmTx(connection, sig);
       setConfirmed(true);
       refreshChain();
-      if (p) await save(p);
+      if (p.record) await save(p);
+      else { sessionStorage.removeItem(PENDING); setPending(null); }
     } catch (e) {
       setNotice(sig ? "Confirmation unavailable. Check this transaction and save its receipt below before making another payment." : programError(e));
     } finally {
@@ -232,7 +261,7 @@ export default function Checkout() {
     <h1>{confirmed ? "Zakat payment confirmed" : "Payment submitted"}</h1>
     <p>{selected?.m.title ?? pending?.label} · {usd(cents / 100, 2)} · Solana devnet</p>
     <p role="status">{notice || (confirmed ? (saved === "saved" ? (toPeriod ? "Your test transaction is recorded and counted toward the period you chose." : "Your test transaction is recorded as a separate payment for " + (who || "you") + ".") : saved === "review" ? "Recorded, but kept for review and not counted." : needsServer ? "Saving the receipt…" : "Your test transaction is recorded as a separate payment.") : "Waiting for confirmation…")}</p>
-    {pending && <button className="btn ghost" disabled={busy} onClick={() => save(pending)}>Check this transaction and save the receipt</button>}
+    {pending && <button className="btn ghost" disabled={busy} onClick={() => check(pending)}>{pending.record ? "Check this transaction and save the receipt" : "Check this transaction"}</button>}
     <Link className="btn" href={"/track/" + sent}>Track this transaction</Link>
     {confirmed && <Link className="x" href="/zakat/statement">View statement</Link>}
   </section>;
@@ -240,12 +269,12 @@ export default function Checkout() {
   return <div className="z-calc checkout">
     <header><h1>Give zakat</h1><p>Choose what this payment counts toward · Test funds only</p></header>
     {pending && <section className="card pad" role="alert">
-      <b>A payment is waiting for its receipt.</b> {pending.label}: the transaction is signed, but its receipt was not saved. Save it before you pay again.
+      <b>A payment is waiting{pending.record ? " for its receipt" : " for Solana"}.</b> {pending.label}: the transaction is signed{pending.record ? ", but its receipt was not saved" : ", but this page did not see it confirmed"}. A new payment starts only after it is checked.
       <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
-        <button className="btn ghost sm" disabled={busy || !wallet} onClick={() => { setBusy(true); save(pending).finally(() => setBusy(false)); }}>Check this transaction and save the receipt</button>
+        <button className="btn ghost sm" disabled={busy || (!!pending.record && !wallet)} onClick={() => { setBusy(true); check(pending).finally(() => setBusy(false)); }}>{pending.record ? "Check this transaction and save the receipt" : "Check this transaction"}</button>
         <Link className="x" href={"/track/" + pending.sig}>Check it on Solana</Link>
       </div>
-      {!wallet && <p className="note">Connect and sign in with the wallet that paid to save it.</p>}
+      {!wallet && pending.record && <p className="note">Connect and sign in with the wallet that paid to save it.</p>}
     </section>}
     <div className="checkout-grid">
       <section className="card pad">
@@ -324,7 +353,7 @@ export default function Checkout() {
               <label className="cause-choice"><input type="checkbox" disabled={busy} checked={intent === approval} onChange={(e) => setIntent(e.target.checked ? approval : "")} /><span>{choice === "other" ? "Their zakat is due and I intend this payment as their zakat." : "My zakat is due and I intend this payment as zakat."}</span></label>
               <p className="note">Solana devnet · {tokenName(selected?.c?.mint)}. Your address, amount, campaign and zakat designation will be public. The amount may reveal your wealth.{needsServer ? " The person and the period stay in your private records, not on Solana." : ""}</p>
               {!publicKey ? <button className="btn" disabled={busy} onClick={() => setVisible(true)}>Connect wallet</button> :
-                <button className="btn" onClick={pay} disabled={busy || !canPay}>{busy ? "Waiting for wallet…" : "Pay " + usd(cents / 100, 2) + " with " + wallet.slice(0, 4) + "…" + wallet.slice(-4)}</button>}
+                <button className="btn" onClick={pay} disabled={busy || !canPay || !!pending}>{busy ? "Waiting for wallet…" : "Pay " + usd(cents / 100, 2) + " with " + wallet.slice(0, 4) + "…" + wallet.slice(-4)}</button>}
               {choice === "separate" && <>
                 {!card && <p className="note">Only wallet payments are currently available for this campaign.</p>}
                 {card && <p className="note">Card or Aani · Separate AED test payment without a wallet. No Solana receipt. You can count it toward your practice period from its receipt page.</p>}

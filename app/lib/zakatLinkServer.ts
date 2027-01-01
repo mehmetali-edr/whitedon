@@ -159,9 +159,10 @@ export async function guestSums(wallet: string, track: string, period: string | 
 
 /** The text to sign for a match, with the numbers the server fixed. */
 export async function matchDraft(b: { payment?: unknown; wallet?: unknown; track?: unknown }, owner: string | null, session: string | null) {
-  const { pay, wallet, track, period } = await matchInputs(b, owner, session);
+  const { pay, wallet, track, period, remainingCents } = await matchInputs(b, owner, session);
   const m = { payment: pay.id, wallet, track, period, aedFils: pay.terms.amountFils, usdCents: usdCentsOfFils(pay.terms.amountFils), peg: PEG };
-  return { ...m, campaign: pay.terms.campaign, message: matchMessage(m) };
+  // what is left of the practice period before this match: a larger payment is said before signing
+  return { ...m, campaign: pay.terms.campaign, message: matchMessage(m), remainingCents, overCents: Math.max(0, m.usdCents - remainingCents) };
 }
 
 async function matchInputs(b: { payment?: unknown; wallet?: unknown; track?: unknown }, owner: string | null, session: string | null) {
@@ -171,19 +172,26 @@ async function matchInputs(b: { payment?: unknown; wallet?: unknown; track?: unk
   const pay = /^[A-Za-z0-9_-]{24}$/.test(id) ? await readPayment(id) : null;
   let period: string | undefined;
   let periodOk = false;
+  let remainingCents = 0;
   if (track === DEMO_TRACK && session === wallet) {
     const v = await withGuest(hawlView(await zakatState(wallet, DEMO_TRACK)), wallet, DEMO_TRACK);
     period = v.hawl?.startTx;
     periodOk = periodGate(v).ok;
+    remainingCents = Math.round(v.period.remaining * 100);
   }
   const problem = matchProblem({ payment: pay, owner: !!pay && isOwner(pay, owner), session, wallet, track, periodOk });
   if (problem) throw new Error(problem);
-  return { pay: pay!, wallet, track, period: period! };
+  return { pay: pay!, wallet, track, period: period!, remainingCents };
 }
 
 /** G: this browser owns the payment AND the signed-in wallet signed the match: one match per payment. */
-export async function matchGuest(b: { payment?: unknown; wallet?: unknown; track?: unknown; signature?: unknown }, owner: string | null, session: string | null) {
+export async function matchGuest(b: { payment?: unknown; wallet?: unknown; track?: unknown; signature?: unknown; overpay?: unknown }, owner: string | null, session: string | null) {
   const d = await matchDraft(b, owner, session);
+  // the same match again (a retry) is the stored one; it is not counted against what is left twice
+  const had = await store.get<GuestMatch>(matchKey(d.payment));
+  if (had && had.wallet === d.wallet && had.track === d.track && had.period === d.period) return had;
+  const over = overpayProblem(d.remainingCents, d.usdCents, b.overpay === true);
+  if (over) throw new Error(over);
   let sig: Uint8Array;
   try { sig = bs58.decode(String(b.signature ?? "")); } catch { throw new Error("Bad signature."); }
   if (sig.length !== 64 || !ed25519Ok(d.wallet, d.message, sig)) throw new Error("The wallet's signature does not match this match record.");

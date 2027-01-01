@@ -65,7 +65,7 @@ const WALLET_LINK = "Open the zakat wallet to start or finish your period.";
 export function periodGate(v: PeriodView): { ok: true; reason?: undefined } | { ok: false; reason: string } {
   if (!v?.hawl) return { ok: false, reason: `There is no zakat period to count this toward. ${WALLET_LINK}` };
   if (!v.complete) return { ok: false, reason: "This period is not due yet: its lunar year (hawl) is still running. WhiteDon has no rule for paying early, so record it as a separate payment or pay when the year is complete." };
-  if (!(v.period.estimate > 0)) return { ok: false, reason: `This period has no fixed estimate yet. Make its first payment or declaration in the zakat wallet, where the estimate is calculated and fixed.` };
+  if (!(v.period.estimate > 0)) return { ok: false, reason: `This period has no fixed estimate yet. In the zakat wallet, use “Fix this period's amount” (one signature, no payment), or make its first payment there.` };
   if (!(v.period.remaining > 0)) return { ok: false, reason: "Nothing is left to pay for this period. Record it as a separate payment instead." };
   return { ok: true };
 }
@@ -177,4 +177,32 @@ export async function claimOnce(io: { get(k: string): Promise<GuestMatch | null>
     await io.set(key, m);
     return m;
   });
+}
+
+// ---------------------------------------------------------------- saving a receipt late
+/** a record must be signed on chain within this many seconds of being prepared */
+export const RECORD_WINDOW = 900;
+/**
+ * Whether a signed record is too old to save. A payment, a separate payment or a declaration is on
+ * chain with its record's hash in the memo, so its record is compared with the transaction's own
+ * block time: saving it a day later still works. Anything else is compared with now.
+ */
+export function recordTimeProblem(kind: string, recordAt: number, blockAt: number | null | undefined, now: number): string | null {
+  const onChain = kind === "pay" || kind === "once" || kind === "declare" || kind === "fix";
+  const ref = onChain ? blockAt : now;
+  if (ref === null || ref === undefined) return "The transaction's time is not known yet. Try again in a moment.";
+  return Math.abs(ref - recordAt) > RECORD_WINDOW ? "This record is too old; start again." : null;
+}
+
+// ---------------------------------------------------------------- a payment waiting for its receipt
+export type PendingState = "landed" | "failed" | "expired" | "unknown";
+/**
+ * What happened to a signed transaction: landed (save its receipt), failed on chain, expired (never
+ * landed and its blockhash can no longer land), or unknown (wait). Only failed and expired free the
+ * page for a new payment.
+ */
+export function pendingState(status: { err: unknown } | null, blockHeight: number | null, lastValid: number | undefined): PendingState {
+  if (status) return status.err ? "failed" : "landed";
+  if (blockHeight !== null && lastValid !== undefined && blockHeight > lastValid) return "expired";
+  return "unknown";
 }

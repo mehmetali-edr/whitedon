@@ -8,7 +8,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { PublicKey } from "@solana/web3.js";
 import { campaignPda } from "./chain";
-import { CALC_VERSION, lockEstimate, matchSplits, periodHistory, periodSums, type DonationRec } from "./zakatMatch";
+import { CALC_VERSION, FIXED_ESTIMATE, lockEstimate, matchSplits, periodHistory, periodSums, type DonationRec } from "./zakatMatch";
 export { periodSums };
 import type { DirectClass } from "./statement";
 import { canonical, memoText } from "./memo";
@@ -16,7 +16,7 @@ import { checkWalletMemo, readMemo } from "./memoServer";
 import { conn, keys, programAs } from "./server";
 import { store, update, withKeyLock } from "./store";
 import { fxRates } from "./fx";
-import { payOutcome } from "./zakatLink";
+import { payOutcome, recordTimeProblem } from "./zakatLink";
 import { ZAKAT_SCOPE } from "./programScope";
 import type { FxTable } from "./currency";
 
@@ -41,6 +41,8 @@ export type Assessment = {
   madhhab: Madhhab; result: number; rate: "2.5%"; version: string;
   /** where each metal price came from when it was made (lib/metalPricing) */
   prices?: { gold: string; silver: string };
+  /** R02: the signed transaction that fixed it without a payment (kind "fix") */
+  fixTx?: string;
 };
 /** donation: the on-chain donation record this split created (read from the verified transaction);
  *  mint: the asset it was paid in. Older receipts have neither. campaign 0 = paid outside WhiteDon. */
@@ -56,7 +58,7 @@ export type ZakatState = { hawl: Hawl | null; receipts: ZakatReceipt[]; periods?
 /** person: zakat paid for someone else (wakalah) is kept apart under an anonymous hash (lib/people);
  *  onBehalf: the donor confirmed it is given with that person's permission and intention. */
 /** once: a separate zakat payment made for someone else on /zakat/pay, tied to no period (R02) */
-type Kind = "start" | "check" | "pay" | "declare" | "once";
+type Kind = "start" | "check" | "pay" | "declare" | "once" | "fix";
 type Rec = { kind: Kind; wallet: string; at: number; madhhab: Madhhab; balance: number; nisab: number; splits?: Split[]; year?: number; niyyah?: true; demo?: true; person?: string; onBehalf?: true; estimate?: number; startAt?: number; period?: string; note?: string; basis?: "gold" | "goldTr" | "silver"; prices?: { gold: string; silver: string } };
 
 const PERSON = /^[0-9a-f]{64}$/;
@@ -69,7 +71,7 @@ const isOther = (p?: string) => !!p && p !== DEMO_TRACK;
 const key = (w: string, person?: string) => ZAKAT_SCOPE + "zakat:" + w + (person ? ":" + person : "");
 const txKey = (sig: string) => ZAKAT_SCOPE + "zakat-tx:" + sig;
 const sha = (r: Rec) => createHash("sha256").update(canonical(r)).digest("hex");
-const tag = { start: "hawl-start", check: "hawl-check", pay: "zakat", declare: "zakat-declared", once: "zakat-once" } as const;
+const tag = { start: "hawl-start", check: "hawl-check", pay: "zakat", declare: "zakat-declared", once: "zakat-once", fix: "zakat-fixed" } as const;
 export const memoFor = (r: Rec) => memoText(tag[r.kind], sha(r));
 
 export async function zakatState(wallet: string, person?: string): Promise<ZakatState> {
@@ -88,7 +90,7 @@ const num = (x: unknown) => Math.max(0, Math.round(Number(x) * 100) / 100 || 0);
 export async function prepare(b: { kind?: string; wallet?: string; madhhab?: string; balance?: unknown; nisab?: unknown; splits?: Split[]; niyyah?: boolean; demo?: boolean; person?: unknown; onBehalf?: boolean; estimate?: unknown; startAt?: unknown; amount?: unknown; note?: unknown; basis?: unknown; prices?: { gold?: unknown; silver?: unknown } | null; valuation?: unknown }) {
   const wallet = String(b.wallet ?? "");
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) throw new Error("Connect your wallet.");
-  const kind: Kind = b.kind === "check" ? "check" : b.kind === "pay" ? "pay" : b.kind === "declare" ? "declare" : b.kind === "once" ? "once" : "start";
+  const kind: Kind = b.kind === "check" ? "check" : b.kind === "pay" ? "pay" : b.kind === "declare" ? "declare" : b.kind === "once" ? "once" : b.kind === "fix" ? "fix" : "start";
   const person = personOf(b.person);
   if (b.person !== undefined && b.person !== null && !person) throw new Error("Unknown person.");
   const s = await zakatState(wallet, person);
@@ -121,6 +123,19 @@ export async function prepare(b: { kind?: string; wallet?: string; madhhab?: str
     const t = Math.floor(Number(b.startAt));
     if (!(t > rec.at - HAWL_SECS && t <= rec.at)) throw new Error("Pick a start date within the last year.");
     rec.startAt = t;
+  }
+  if (kind === "fix") {
+    // fixes the period's amount without paying: one signed memo, no receipt (then /zakat/pay can count toward it)
+    if (!hawlView(s).complete) throw new Error("Your hawl is not complete yet.");
+    if (s.hawl!.estimate && s.hawl!.estimate > 0) throw new Error(FIXED_ESTIMATE(s.hawl!.estimate));
+    if (b.valuation !== "complete") throw new Error("Some prices are missing, so this estimate is not complete. It cannot be fixed as the period's amount: wait for live prices or enter the price yourself.");
+    const est = lockEstimate(undefined, num(b.estimate), rec.balance);
+    if (est === undefined) throw new Error("There is no zakat to fix for this period.");
+    rec.estimate = est;
+    if (b.basis === "gold" || b.basis === "goldTr" || b.basis === "silver") rec.basis = b.basis;
+    if (b.prices && typeof b.prices === "object") rec.prices = { gold: String(b.prices.gold ?? "unknown").slice(0, 20), silver: String(b.prices.silver ?? "unknown").slice(0, 20) };
+    rec.period = s.hawl!.startTx;
+    return { record: rec, memo: memoFor(rec) };
   }
   if (kind === "pay" || kind === "declare") {
     // the first estimate of a period is checked against the declared wealth and then fixed: later
@@ -206,14 +221,17 @@ export async function classifyDirect(wallet: string, pdas: string[]): Promise<Re
 /** Step 2: the donor's wallet signed it; we read the transaction from Solana and apply the rule. */
 export async function commit(b: { record?: Rec; sig?: unknown }) {
   const r = b.record;
-  if (!r || !r.wallet || !["start", "check", "pay", "declare", "once"].includes(r.kind)) throw new Error("No record.");
+  if (!r || !r.wallet || !["start", "check", "pay", "declare", "once", "fix"].includes(r.kind)) throw new Error("No record.");
   const sig = String(b.sig);
   const person = personOf(r.person);
   // saving the same signed transaction again changes nothing (one payment, one record)
   const before = await zakatState(r.wallet, person);
-  if (before.receipts.some((x) => x.tx === sig) || before.hawl?.startTx === sig || before.hawl?.checks.some((x) => x.tx === sig) || before.periods?.some((p) => p.startTx === sig)) return hawlView(before);
-  if (Math.abs(Date.now() / 1000 - r.at) > 900) throw new Error("This record is too old; start again.");
+  if (before.receipts.some((x) => x.tx === sig) || before.hawl?.startTx === sig || before.hawl?.checks.some((x) => x.tx === sig) || before.periods?.some((p) => p.startTx === sig) || before.hawl?.assessment?.fixTx === sig) return hawlView(before);
   const m = await checkWalletMemo(b.sig, r.wallet, memoFor(r));
+  // R02: a payment's record is timed by its own block (its hash is in the signed memo), so a receipt
+  // saved late is still kept; other records keep the check against now
+  const late = recordTimeProblem(r.kind, r.at, m.at, Math.floor(Date.now() / 1000));
+  if (late) throw new Error(late);
   // one writer per transaction and per donor + person at a time: two saves cannot overwrite each
   // other, and one transaction is never recorded for two people
   return withLock(txKey(sig), () => withLock(key(r.wallet, person), async () => {
@@ -244,6 +262,12 @@ export async function commit(b: { record?: Rec; sig?: unknown }) {
     const amount = r.splits?.[0]?.amount ?? 0;
     const fx = await fxRates();
     s.receipts.push({ year: periodYear(s), zakat: amount, sadaqah: 0, splits: r.splits ?? [], madhhab: s.hawl.madhhab, tx: sig, at: m.at, niyyah: true, period: r.period, declared: true, ...(fx ? { fx } : {}), ...(r.note ? { note: r.note } : {}), ...(r.onBehalf ? { onBehalf: true as const } : {}), ...(s.hawl.demo ? { demo: true as const } : {}) });
+  } else if (r.kind === "fix") {
+    if (s.hawl?.assessment?.fixTx === sig) return hawlView(s);
+    if (!s.hawl || s.hawl.startTx !== r.period) throw new Error("This period has changed; start again.");
+    if (s.hawl.estimate && s.hawl.estimate > 0) throw new Error(FIXED_ESTIMATE(s.hawl.estimate));
+    fixAssessment(s.hawl, r, person, m.at);
+    if (s.hawl.assessment) s.hawl.assessment.fixTx = sig;
   } else if (r.kind === "once") {
     const splits = await verifiedSplits(sig, r.wallet, r.splits ?? []);
     const fx = await fxRates();

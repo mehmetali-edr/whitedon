@@ -49,6 +49,25 @@ Ownership is the signed-in wallet.
 
 The program itself still refuses zakat for campaigns outside the zakat categories and for closed campaigns.
 
+## Fixing the period's amount without paying
+
+"Count it toward my period" needs the period's amount fixed first. When the year is complete and every
+price is known, the zakat wallet offers "Fix this period's amount": one signed memo
+(`whitedon:zakat-fixed:<sha>`), no payment and no receipt. It fixes the same estimate and assessment a
+first payment would; saving the same transaction again changes nothing. After that, 500 due and 200
+counted from the one-time page leaves 300, from the first payment on.
+
+## A payment waiting for its receipt
+
+Every signed payment on the one-time page, a separate one for yourself included, is kept in the tab
+with its signature and blockhash limit until the chain settles it. While it waits, no new payment can
+start. "Check this transaction" asks the chain: landed (the receipt is saved), failed, or never landed
+and its blockhash has expired (finalized block height past the limit). Only the last two free the page.
+
+A payment, a separate payment for someone else, a declaration or a fixed amount is timed by its own
+block: its record's hash is in the signed memo, so a receipt saved a day later is still kept, as long
+as the transaction was signed within 15 minutes of the record. Other records keep the check against now.
+
 ## Data
 
 - **New optional fields.** Receipts gain `once`, `review` and `reviewPeriod`, all optional. The code on `main` reads the same records.

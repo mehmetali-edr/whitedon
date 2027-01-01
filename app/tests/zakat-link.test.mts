@@ -219,3 +219,25 @@ test("zakat records of a preview on a test program never share keys with the liv
   assert.equal(programScope(live, live), "");
   assert.equal(programScope("4Tdr913yzFNB2XS9vbdLEVqGttYYgNwQHhbePNqhPxDX", live), "prog-4Tdr913y:");
 });
+
+test("a receipt saved a day later is kept: on-chain records are timed by their block, not by now", async () => {
+  const { recordTimeProblem } = await import("../lib/zakatLink.ts");
+  const at = 1_800_000_000, day = 86400;
+  for (const k of ["pay", "once", "declare", "fix"]) {
+    assert.equal(recordTimeProblem(k, at, at + 20, at + day), null, k);
+    assert.match(recordTimeProblem(k, at, at + 2000, at + day)!, /too old/, k + ": signed long after it was prepared");
+    assert.match(recordTimeProblem(k, at, null, at + 10)!, /not known/);
+  }
+  assert.match(recordTimeProblem("start", at, at + 20, at + day)!, /too old/, "the now check stays for other records");
+  assert.equal(recordTimeProblem("start", at, at + 20, at + 100), null);
+});
+
+test("a waiting payment frees the page only when it failed or can no longer land", async () => {
+  const { pendingState } = await import("../lib/zakatLink.ts");
+  assert.equal(pendingState({ err: null }, 100, 150), "landed");
+  assert.equal(pendingState({ err: { InstructionError: [0, "x"] } }, 100, 150), "failed");
+  assert.equal(pendingState(null, 151, 150), "expired");
+  assert.equal(pendingState(null, 150, 150), "unknown");
+  assert.equal(pendingState(null, null, 150), "unknown");
+  assert.equal(pendingState(null, 999, undefined), "unknown", "without its blockhash limit it is never taken as expired");
+});
