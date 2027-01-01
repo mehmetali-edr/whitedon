@@ -7,10 +7,10 @@ payment's terms.
 | Mode | What happens on Solana |
 | --- | --- |
 | **AED only** (default) | Nothing. The payment stays in dirhams. Records made before the modes are AED only. |
-| **Settlement simulation** | After the payment is verified with the provider, a separate test key, “WhiteDon settlement partner (simulation)”, runs the real `donate` instruction once, with test tokens, into the campaign's vault on a test program. |
+| **Settlement simulation** | After the payment is verified with the provider, a separate test key, “WhiteDon settlement partner (test)”, runs the real `donate` instruction once, with test tokens, into the campaign's vault on Solana devnet. |
 
 It rehearses what a licensed partner would do: take the dirhams, convert them and fund the vault.
-No real money is converted and every page says “Simulation”.
+No real money is converted and every page says “Test payment · Solana devnet”.
 
 ## Where it can run
 
@@ -18,13 +18,13 @@ All of these must hold, when the person confirms and again before anything is si
 (`lib/settlement/model.ts` `simProblem`):
 
 - `GUEST_SETTLEMENT_SIM=on`
-- the program is not the live program (`chain-config.json`)
+- the program is not the live program (`chain-config.json`), unless the second switch `GUEST_SETTLEMENT_LIVE=on` is set (see "On the live site")
 - the cluster's genesis hash is devnet, or the RPC is a local validator that is neither mainnet nor testnet
 - the payment provider is in test mode (the simulated provider, a Tap `sk_test_` key, the N-Genius sandbox)
-- the partner's test key is set (`GUEST_SETTLEMENT_KEY` on a preview, `../.keys/settlement-partner.json` locally)
+- the partner's test key is set (`GUEST_SETTLEMENT_KEY` on a preview, a local key file in development)
 
-In today's production configuration the flag is off and the program is the live one, so the option is
-shown disabled with the reason, and the server refuses it.
+Both switches are on in production since 1 January 2027. Without them the option is shown disabled with
+the reason, and the server refuses it.
 
 ## The quote
 
@@ -64,7 +64,7 @@ signature, signer (the partner), the donation record and the memo. Any differenc
 
 - The link between the AED record and the vault gift (signature, donation record) is shown only to the
   browser that owns the payment.
-- On chain the donor is the partner, labelled “Settlement partner (simulation)” in donor lists, never
+- On chain the donor is the partner, labelled “Settlement partner (test)” in donor lists, never
   as the guest. No identity, contact, wealth or private receipt key goes on chain.
 - The gift is counted once: the guest's statement and practice period count the AED payment (when the
   person counts it, see `ZAKAT-PERIOD-LINK.md`); the partner's gift never appears there.
@@ -132,7 +132,9 @@ attempt can be opened. If a provider later offers a lookup by merchant reference
 
 Before signing, the engine reads the partner's test-token account and SOL. Too little of either sets
 "blocked" with a plain reason ("The settlement partner's test wallet has $X in test tokens and this
-settlement needs $Y…") and waits; no attempt is used up. The partner on the preview was topped up to
+settlement needs $Y…") and waits; no attempt is used up. The same balance, less what other open payments
+will need, is also read before the vault option is offered and before an order is opened, so nobody pays
+for a transfer the wallet cannot make. The partner on the preview was topped up to
 3,428.18 test dollars and 0.068 SOL (at least 12 payments of AED 1,000).
 
 ## On the live site (devnet, test tokens)
@@ -160,7 +162,7 @@ second switch the live program is refused as before.
 Places that read raised, donationCount or the donation list, all through the split snapshot: home
 (`publicTotals`: raised, donors, zakat, feed), campaign page (stats, progress bar, donor list), campaign
 shelf and cards, impact, ledger, org page, badges, zakat wallet / statement / pay, track (a partner gift is
-not found by track: it is not a guest's gift), receipts and PDF (`ReceiptButton`, `ReceiptPath`), the
+found by its donation record or transaction and marked as a card payment (test), with no spending estimate), receipts and PDF (`ReceiptButton`, `ReceiptPath`), the
 assistant (remaining need), remaining need for card and zakat payments (`checkRecipient`,
 `zakatAllocation.remainingNeed`), the activity feed (`Motion`), `/api/state`. `donateTx` and the settlement
 engine read the chain accounts directly (they need the real on-chain index).
@@ -175,10 +177,11 @@ campaign for real givers.
 ### Daily limits
 
 Reserved under one store key per UTC day, before any order is opened (`lib/settlement/limits.ts`,
-`createPayment`): 3 payments per browser, 6 per network (hashed IP), and a site total of
+`createPayment`): at most AED 1,000 per payment into the vault, 3 payments per browser, 6 per network (hashed IP), and a site total of
 `GUEST_SETTLEMENT_DAILY_AED` (default AED 20,000). A payment is counted once (by its confirmed quote), also
 when it is retried. Over a limit the person is told plainly and can choose "Keep it in dirhams". A reserved
-payment that is never paid still counts for the day. The partner balance check before signing stays.
+payment that is not paid within 15 minutes gives its amount back to the site total; if it is paid later it is
+counted again. It still counts as one of the browser's and network's payments for the day. The partner balance check before signing stays.
 
 ### Store safety on production
 
@@ -196,7 +199,7 @@ payment that is never paid still counts for the day. The partner balance check b
 
 1. Tag the main before the merge (`pre-card-to-vault` at `78cf297`) and note the current production
    deployment for `vercel promote`.
-2. Make a NEW partner key for production (never the preview's), kept in `.keys/` (gitignored). Fund it with
+2. Make a NEW partner key for production (never the preview's), kept outside the repo. Fund it with
    test tokens (the org key is the tUSD mint authority) and a little devnet SOL from the org wallet (keep
    at least 0.6 SOL there).
 3. Production variables: `GUEST_SETTLEMENT_SIM=on`, `GUEST_SETTLEMENT_LIVE=on`, `GUEST_SETTLEMENT_KEY`

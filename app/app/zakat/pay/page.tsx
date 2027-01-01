@@ -21,6 +21,7 @@ import { zakatEligible } from "@/lib/zakat";
 import { parseCents, remainingNeed } from "@/lib/zakatAllocation";
 import { checkoutProblem, DRAFT } from "@/lib/zakatCheckout";
 import { confirmKey, readLinkDraft, type Choice, type LinkDraft, type Target, LINK_DRAFT_VERSION } from "@/lib/zakatLink";
+import { NOT_COLLECTOR } from "@/lib/zakatLabel";
 import { ME, WAKALAH_NOTE, addPerson, personHash, personName } from "@/lib/people";
 import { usePeople } from "@/components/People";
 import { PENDING_TEXT, askPending, clearPending, pendingKey, readPending, savePending, type Pending } from "@/lib/zakatPending";
@@ -275,7 +276,7 @@ export default function Checkout() {
   </section>;
 
   return <div className="z-calc checkout">
-    <header><h1>Give zakat</h1><p>Choose what this payment counts toward · Test funds only</p></header>
+    <header><h1>Give zakat</h1><p>Choose what this payment counts toward · Test funds only</p><p className="note">{NOT_COLLECTOR}</p></header>
     {pending && <section className="card pad" role="alert">
       <b>A payment is waiting{pending.record ? " for its receipt" : " for Solana"}.</b> {pending.label}: the transaction is signed{pending.record ? ", but its receipt was not saved" : ", but this page did not see it confirmed"}. A new payment starts only after it is checked.
       <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>

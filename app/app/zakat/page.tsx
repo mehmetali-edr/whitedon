@@ -8,6 +8,7 @@ import ZakatPayLink from "@/components/ZakatPayLink";
 import { CAMPAIGNS, CATEGORIES, SHOWCASE_IDS } from "@/lib/catalog";
 import { useChain } from "@/lib/useChain";
 import { ASNAF, ELIGIBILITY_NOTE, SADAQAH_WHY, asnafOf, zakatEligible, type AsnafKey } from "@/lib/zakat";
+import { NOT_COLLECTOR } from "@/lib/zakatLabel";
 import { CampaignCard } from "@/components/Bits";
 
 export default function Zakat() {
@@ -36,7 +37,7 @@ export default function Zakat() {
         </div>
         <a href="#asnaf">Who qualifies for zakat? ↓</a>
       </div>
-      <p className="note">{ELIGIBILITY_NOTE}</p>
+      <p className="note">{NOT_COLLECTOR} {ELIGIBILITY_NOTE}</p>
       <div className="z-campaigns">
         {zakat.map((m) => <CampaignCard goalOnlyWhenMissing key={m.id} meta={m} c={state?.campaigns.find((c) => c.id === m.id)} />)}
       </div>

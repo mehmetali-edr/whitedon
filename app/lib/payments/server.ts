@@ -360,5 +360,7 @@ export async function readShare(token: string) {
   const s = await store.get<{ token: string; payment: string; previewConsent: boolean; revoked?: boolean }>(shareKey(token));
   if (!s || s.revoked) return null;
   const r = await readPayment(s.payment);
-  return r ? { share: s, payment: r } : null;
+  if (!r) return null;
+  const settlement = r.terms.mode === "settlement_sim" && r.intent && !r.duplicateOf ? (await (await import("../settlement/server")).readSettlement(r.intent))?.state ?? null : null;
+  return { share: s, payment: r, settlement };
 }

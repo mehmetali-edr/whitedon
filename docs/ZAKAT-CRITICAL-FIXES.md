@@ -1,6 +1,6 @@
 # Zakat critical fixes (v9.1 review)
 
-Branch `zakat-critical-fixes`, cut from `zakat-demo` on 28 December 2026. Local only: nothing was pushed, merged or deployed, and the program was not changed or upgraded.
+Branch `zakat-critical-fixes`, cut from `zakat-demo` on 28 December 2026. The fixes were merged later; the program was not changed or upgraded for them.
 
 The review looked at commit b40a71d. These fixes sit on top of the later `zakat-demo` work (the zakat demo, goods proofs, Give quietly, the design pass, the phone and dark-theme fixes), so none of that work is lost.
 

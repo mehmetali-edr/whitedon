@@ -30,7 +30,7 @@ import ZakatWallets, { NO_WALLETS, type WalletSum } from "@/components/ZakatWall
 import { ASSETS_KEY, NISAB_METHODS, calcZakat, cents, methodOf, readSaved, remainingOf, usdOf, type Basis, type Saved } from "@/lib/zakatCalc";
 import PeopleBar, { usePeople } from "@/components/People";
 import { ME, WAKALAH_NOTE, personHash, personKey, personName } from "@/lib/people";
-import { ZAKAT_REFUND_NOTE } from "@/lib/zakatLabel";
+import { NOT_COLLECTOR, ZAKAT_REFUND_NOTE } from "@/lib/zakatLabel";
 import { periodReminder } from "@/lib/backup";
 import type { Review } from "@/lib/zakatReport";
 import QuietToggle from "@/components/QuietToggle";
@@ -722,7 +722,7 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
               <button className="btn" disabled={!!pending || !complete || !niyyah || (forOther && !onBehalf) || busy !== null || plan.errors.length > 0 || payBlocked || blocked || !chosen} onClick={pay}>
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(centsToUsd(plan.total), 2)} in one signature`}
               </button>
-              <div className="note">Devnet: you pay in test dollars, which have no real value.</div>
+              <div className="note">{NOT_COLLECTOR}</div>
               {singleCause && !demoTrack && !forOther && !blocked && !payBlocked && <CardPayButton purpose="zakat" from="wallet" slug={singleCause.slug} usdCents={plan.totalZakat} label="Give separately by card or Aani" note="Test only · This will not reduce your yearly balance." />}
               {complete && usdcShort && <div className="note">This plan needs devnet USDC. Get free test USDC at faucet.circle.com (Solana Devnet); WhiteDon never swaps tUSD for USDC.</div>}
               {complete && short > 0 && (

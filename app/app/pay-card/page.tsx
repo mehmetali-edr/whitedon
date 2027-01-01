@@ -10,6 +10,7 @@ import { EXAMPLE_FEE_NOTE, exampleFee, joinAmounts, aedToFils, filsText, type Pu
 import { metaBySlug } from "@/lib/catalog";
 import PayWays from "@/components/PayWays";
 import Link from "next/link";
+import { NOT_COLLECTOR } from "@/lib/zakatLabel";
 import type { Mode, SynthQuote } from "@/lib/settlement/model";
 
 export default function PayCard() {
@@ -74,6 +75,7 @@ export default function PayCard() {
           <h1 style={{ fontSize: 30 }}>Give by card or Aani</h1>
           <div className="note">Test payment · Solana devnet</div>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>Give in dirhams to a sample campaign without a wallet. No real money moves.</p>
+          <p className="note" style={{ maxWidth: 700 }}>{NOT_COLLECTOR}</p>
         </div>
       </div>
       <div className="card pad grid" style={{ gap: 14, maxWidth: 640 }}>

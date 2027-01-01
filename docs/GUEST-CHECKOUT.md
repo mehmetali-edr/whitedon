@@ -1,6 +1,6 @@
 # Card giving without a wallet (test)
 
-Branch `dubai-pay`. **This is a preview only. No real money moves.**
+**On the live site in test mode. No real money moves.**
 
 ## What is in it
 

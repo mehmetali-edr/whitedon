@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NOT_COLLECTOR } from "@/lib/zakatLabel";
 import Team from "@/components/Team";
 
 export const metadata: Metadata = { title: "About · WhiteDon", description: "Who is behind WhiteDon, and what is real and what is a sample in this devnet demo." };
@@ -11,7 +12,7 @@ export default function About() {
         <div>
           <h1 style={{ fontSize: 30 }}>Who is behind WhiteDon</h1>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>
-            WhiteDon is a donation platform on Solana where a gift is paid out only against an invoice, only with an independent signer&apos;s approval, and where a witness confirms the delivery.
+            WhiteDon helps licensed charities show zakat givers what their zakat paid for: each payment is tied to a supplier&apos;s invoice, an independent approval and a delivery confirmation that anyone can check. {NOT_COLLECTOR}
           </p>
         </div>
       </div>

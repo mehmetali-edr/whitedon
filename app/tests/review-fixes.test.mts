@@ -90,3 +90,10 @@ test("the partner's wallet is checked before payment, with the open orders on to
   assert.match(fundsProblem({ units: b(100), lamports: L - 1 }, b(1), b(0))!, /top-up/);
   assert.equal(fundsProblem(null, b(1), b(0)), null, "an unreadable balance is checked again before signing");
 });
+
+test("a shared receipt says the vault got it only once Solana shows it", async () => {
+  const { vaultLine } = await import("../lib/payments/share");
+  assert.match(vaultLine("settlement_sim", "verified"), /^In the campaign vault/);
+  for (const s of [null, undefined, "planned", "signed", "submitted", "confirmed", "needs_review"]) assert.doesNotMatch(vaultLine("settlement_sim", s), /^In the|sent it/);
+  assert.match(vaultLine(undefined, null), /not a Solana donation/);
+});

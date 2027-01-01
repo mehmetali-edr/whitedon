@@ -6,17 +6,17 @@ Status 2026-12-27: **a plan only. No key, authority or setting has been changed.
 
 | Role | Address | Who holds it | What it can do |
 | --- | --- | --- | --- |
-| Program upgrade authority (live `Gu1y…` and test `4Tdr…`) | `4X2L97kVPYt2kdfrMhZEjQFkFwCFsNiASZfAyom3BvYA` | one person (the WSL default keypair on the developer's PC) | replace the program's code: every rule (zakat ledger, asnaf tags, approvals, refunds) |
-| Verification desk (Config admin) | `3N3bxYx8GFfVL1wzyS8BKXmbYbHRebiCSASiJgDs91tR` | the same person (`.keys/desk.json`) | verify or revoke independent signers, suppliers and delivery witnesses |
+| Program upgrade authority (live `Gu1y…` and test `4Tdr…`) | `4X2L97kVPYt2kdfrMhZEjQFkFwCFsNiASZfAyom3BvYA` | one person (the developer) | replace the program's code: every rule (zakat ledger, asnaf tags, approvals, refunds) |
+| Verification desk (Config admin) | `3N3bxYx8GFfVL1wzyS8BKXmbYbHRebiCSASiJgDs91tR` | the same person | verify or revoke independent signers, suppliers and delivery witnesses |
 | AI Auditor | `FFJ4yWhrkjhzKfEco1ZjYDMky4bCh82KCBLwEumjcAqA` | the server (Vercel env) | score invoices and hold them; cannot pay |
-| WhiteDon org key, sample signers, sandbox desk | `.keys/*.json` | the same person / the server | run the sample campaigns and the sandbox |
+| WhiteDon org key, sample signers, sandbox desk | several test keys | the same person / the server | run the sample campaigns and the sandbox |
 
 So one person can change the rules and also decide who counts as independent. Nobody outside has
 reviewed the program. That is acceptable for a devnet demo with test money; it is not acceptable for real zakat.
 
-## Plan (in this order, each step needs Mali's own go-ahead)
+## Plan (in this order)
 
-1. **Upgrade authority to a multisig.** Create a Squads multisig (for example 2 of 3: Mali, a technical
+1. **Upgrade authority to a multisig.** Create a Squads multisig (for example 2 of 3: the founder, a technical
    co-maintainer, and an outside party such as the partner charity's IT lead), test it first on `4Tdr…`
    with `solana program set-upgrade-authority 4Tdr… --new-upgrade-authority <squads vault>`, run one
    upgrade through it, then do the same for the live program. Keep the old key offline as a backup until
@@ -35,4 +35,4 @@ reviewed the program. That is acceptable for a devnet demo with test money; it i
 
 ## Not decided here
 
-Who the multisig members are, the threshold, the audit firm and the budget: these are Mali's decisions.
+Who the multisig members are, the threshold, the audit firm and the budget: these are still open.

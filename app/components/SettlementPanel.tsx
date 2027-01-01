@@ -1,6 +1,7 @@
 "use client";
 // R03: the settlement simulation of one guest payment, and the separate events with their sources.
 // Only the browser that owns the payment sees the link to the vault gift.
+import Link from "next/link";
 import { explorer } from "@/lib/chain";
 import { filsText } from "@/lib/payments/model";
 import type { SynthQuote, TimelineEvent } from "@/lib/settlement/model";
@@ -32,7 +33,7 @@ export default function SettlementPanel({ sim, timeline, busy, requote }: { sim:
           {sim.review && <div className="note" style={{ color: "var(--warn)" }}>Kept for review: {sim.review}.</div>}
           {/* fix 7: the amounts are in the one money table ("The money"); only the quote's terms here */}
           {q && <div className="note">Quote: {tokens(q.units)} for {filsText(q.grossFils)} · rate {q.rate} AED per test dollar · test rate · version {q.version} · rounded {q.rounding} · quoted {when(q.at)}, valid until {when(q.expiresAt)}</div>}
-          {sim.sig && <div className="note">Vault gift: <a className="x" href={explorer("tx", sim.sig)} target="_blank" rel="noreferrer">transaction on Solana devnet</a>{sim.donation ? <> · donation record <span className="mono">{sim.donation.slice(0, 8)}…</span></> : null}. Only this browser sees this link.</div>}
+          {sim.sig && <div className="note">Vault gift: <a className="x" href={explorer("tx", sim.sig)} target="_blank" rel="noreferrer">transaction on Solana devnet</a>{sim.donation ? <> · <Link className="x" href={`/track/${sim.donation}`}>follow it from the vault to the delivery</Link> · donation record <span className="mono">{sim.donation.slice(0, 8)}…</span></> : null}. Only this browser sees this link.</div>}
           {!!sim.bank?.length && <div className="note">At the bank after this: {sim.bank.map((b) => `${b.kind.replace("_", " ")} ${filsText(b.fils)}`).join(", ")}. The gift on Solana is not reversed automatically.</div>}
           {!!sim.events?.length && (
             <details><summary className="x" style={{ cursor: "pointer" }}>Settlement steps</summary>

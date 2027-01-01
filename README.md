@@ -7,7 +7,7 @@
   <a href="https://explorer.solana.com/address/Gu1yUXDiByD1bJc32mCkzHESejatt8qFYgDcfuU3RGdu?cluster=devnet"><img alt="network: Solana devnet" src="https://img.shields.io/badge/network-Solana%20devnet-9945FF?style=flat-square&logo=solana&logoColor=white"></a>
   <a href="programs/whitedon/src/lib.rs"><img alt="program: Anchor / Rust" src="https://img.shields.io/badge/program-Anchor%20%2F%20Rust-B7410E?style=flat-square&logo=rust&logoColor=white"></a>
   <img alt="app: Next.js 16, TypeScript" src="https://img.shields.io/badge/app-Next.js%2016%20%2F%20TypeScript-000000?style=flat-square&logo=nextdotjs&logoColor=white">
-  <a href="docs/RUN.md#tests"><img alt="tests: 281 (235 app, 46 program)" src="https://img.shields.io/badge/tests-281-2EA44F?style=flat-square"></a>
+  <a href="docs/RUN.md#tests"><img alt="tests: 353 (307 app, 46 program)" src="https://img.shields.io/badge/tests-353-2EA44F?style=flat-square"></a>
   <img alt="status: devnet, unaudited" src="https://img.shields.io/badge/status-devnet%20%C2%B7%20unaudited-E3A008?style=flat-square">
   <a href="LICENSE"><img alt="license: MIT" src="https://img.shields.io/badge/license-MIT-3DA639?style=flat-square"></a>
 </p>
@@ -56,7 +56,7 @@ The rules about who can be paid should not depend on trusting our database. On S
 - **Zakat wallet.** Tracks the lunar year (hawl), splits a payment across campaigns in the zakat category and keeps a yearly statement. You can also pay for someone else; their name stays in your browser.
 - **A separate zakat ledger on chain.** The program accepts zakat only for disaster relief and scholarships. An invoice without an asnaf tag can be paid only from other gifts.
 - **Books for the charity.** [Zakat collected, paid out and still held](https://whitedon.vercel.app/org/zakat), by campaign and by class of recipient.
-- **Card and Aani, in test mode.** The card page is Tap Payments' test page. The Aani payment is a simulation. Neither one is a Solana donation, and the site says so.
+- **Card and Aani, in test mode.** The card page is Tap Payments' test page; the Aani payment is simulated. By default the payment stays in dirhams. If the giver chooses the vault, WhiteDon's test partner sends test tokens to it on Solana devnet, recorded as the partner's gift, not the giver's, and kept out of the site's totals.
 
 **What WhiteDon does not do.** It does not collect zakat, decide who is eligible or give a fatwa. In a real campaign the licensed charity and its scholars do that, and WhiteDon only records what happens. The sample campaigns have had no eligibility review. A lawyer still has to confirm this setup before any pilot.
 

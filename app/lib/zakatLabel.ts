@@ -13,3 +13,6 @@ export function zakatLabel(campaign: number, reviews: ZakatReview[] | null | und
 }
 
 export const ZAKAT_REFUND_NOTE = "General gifts are refundable. Unused zakat stays held; releasing it is not built yet.";
+
+/** Said on every page where zakat can be paid. */
+export const NOT_COLLECTOR = "Demo with test money. WhiteDon does not collect zakat or decide who is eligible. In a real campaign a licensed charity does both.";
