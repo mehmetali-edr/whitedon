@@ -1,4 +1,6 @@
 "use client";
+import { fundTotals } from "@/lib/fundAccounting";
+import SimLine from "@/components/SimLine";
 import { use, useState } from "react";
 import Link from "next/link";
 import ZakatPayLink from "@/components/ZakatPayLink";
@@ -29,6 +31,8 @@ import QuietToggle from "@/components/QuietToggle";
 import ShareTrack from "@/components/ShareTrack";
 import CardPayButton from "@/components/CardPayButton";
 import { markQuiet } from "@/lib/quiet";
+import { donorLabel, isPartner } from "@/lib/settlement/label";
+import PayWays from "@/components/PayWays";
 
 const PRESETS = [10, 25, 50, 100];
 
@@ -84,6 +88,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
               <div className="stat"><b>{usd(c ? fundOf(c).vault : 0)}</b><span>in the vault{c && fundOf(c).refunded ? ` (${usd(fundOf(c).refunded)} refunded)` : ""}</span></div>
               <div className="stat"><b>{donations.length}</b><span>donations</span></div>
             </div>
+            {c?.sim && c.sim.raised > 0 && <SimLine f={fundTotals(c, donations)} />}
             {c?.ext && (
               <div className="row wrap" style={{ gap: 8 }}>
                 {ended(c) ? (
@@ -153,7 +158,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
             <h3 style={{ fontSize: 16, marginBottom: 6 }}>Recent donors</h3>
             {donations.slice(0, 6).map((d) => (
               <div className="li" key={d.pda}>
-                {hidden(quiet, d, viewer) ? <><span>{QUIET_NAME}</span><span className="note">amount not shown</span></> : <><span className="mono">{short(d.donor)}</span><b>{usd(d.amount)}</b></>}
+                {hidden(quiet, d, viewer) ? <><span>{QUIET_NAME}</span><span className="note">amount not shown</span></> : <><span className={isPartner(d.donor) ? "" : "mono"}>{donorLabel(d.donor)}</span><b>{usd(d.amount)}</b></>}
               </div>
             ))}
             {donations.length === 0 && <div className="note">{old ? "No gifts." : "Be the first."}</div>}
@@ -258,7 +263,8 @@ function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { camp
           {result.ok && result.sig && result.text.startsWith("Thank") && !quiet && <div style={{ marginTop: 10 }}><ShareTrack path={result.sig} title={title} quiet={false} giver /></div>}
         </div>
       )}
-      <Link className="note x" href={`/give/${slug}`}><Glyph name="phone" size={14} /> Give from your phone: Solana Pay QR or Blink →</Link>
+      <Link className="note x" href={`/give/${slug}`}><Glyph name="phone" size={14} /> Give from your phone (general giving, not zakat): Solana Pay QR or Blink →</Link>
+      {!over && verified !== false && <PayWays here="wallet" slug={slug} />}
       <div className="note">
         {usdc
           ? "This campaign takes Circle's USDC on Solana devnet (test USDC, no real value). Your donation receipt is public on Solana."

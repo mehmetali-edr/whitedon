@@ -12,6 +12,7 @@
 //   and the base is the general gifts raised; without zakat, the pool is the vault and the base raised;
 // - a gift's share is amount x pool / base (gifts after the snapshot cutoff come back in full),
 //   never more than the vault holds now.
+import { chainOf } from "./simGifts";
 import type { CampaignView, DonationView } from "./chain";
 import { U, unitsOf, zakatSpentUnits } from "./fundAccounting";
 
@@ -20,7 +21,7 @@ export type Refund = { status: RefundStatus; amount: number | null; reason: stri
 
 export const HELD_TEXT = "Unused zakat stays held; releasing it is not built yet.";
 
-type C = Pick<CampaignView, "id" | "raised" | "spent" | "zakatRaised" | "zakatSpent" | "zakatLedger" | "donationCount" | "ext">;
+type C = Pick<CampaignView, "id" | "raised" | "spent" | "zakatRaised" | "zakatSpent" | "zakatLedger" | "donationCount" | "ext" | "sim">;
 type D = Pick<DonationView, "amount" | "index" | "kindId" | "refund">;
 
 const big = (usd: number) => BigInt(unitsOf(usd));
@@ -30,7 +31,9 @@ const dollars = (u: bigint) => Number(u) / U;
 /**
  * vaultNow: the vault's token balance if the caller read it; otherwise raised - spent - refunded.
  */
-export function refundStatus(c: C, d: D, now = Date.now() / 1000, vaultNow?: number): Refund {
+export function refundStatus(c0: C, d: D, now = Date.now() / 1000, vaultNow?: number): Refund {
+  // the chain's own figures: the refund snapshot and the vault count the simulated gifts too (lib/simGifts)
+  const c = chainOf(c0);
   const e = c.ext;
   const ended = !!e && (e.closed || (e.deadline > 0 && now >= e.deadline));
   if (!e || !ended) return { status: "campaign_active", amount: null, reason: "The campaign is still running: there is nothing to take back." };

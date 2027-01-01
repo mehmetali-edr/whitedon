@@ -17,6 +17,8 @@ import CampaignShelf from "@/components/CampaignShelf";
 import { IconCalc, IconShield } from "@/components/Icons";
 import ReceiptPath from "@/components/ReceiptPath";
 import CardPayButton from "@/components/CardPayButton";
+import { donorLabel } from "@/lib/settlement/label";
+import { SIM_LINE } from "@/lib/simGifts";
 
 const SHOW = SHOWCASE_IDS.map((id) => metaById(id)) as CampaignMeta[];
 
@@ -88,6 +90,7 @@ export default function Home() {
               </span>
             </div>
           )}
+          {state && totals.simulated > 0 && <div className="note">{SIM_LINE(usd(totals.simulated))} in test tokens, sent to the campaign vaults on Solana devnet by the WhiteDon settlement partner (test). Not in the figures above: no donor, gift or zakat is counted for them.</div>}
           <Link href="/review" className="giving-audit">
             <IconShield />
             AI Auditor
@@ -144,7 +147,7 @@ export default function Home() {
                     <div>
                       <b>{hidden(quiet, d, me) ? "A gift" : usd(d.amount)}</b> to {campaignName(d.campaign)}
                       <div className="note mono">
-                        {hidden(quiet, d, me) ? QUIET_NAME : short(d.donor)} ({ago(d.time)})
+                        {hidden(quiet, d, me) ? QUIET_NAME : donorLabel(d.donor)} ({ago(d.time)})
                       </div>
                     </div>
                     <span className="chip ok">Receipt #{d.index + 1}</span>

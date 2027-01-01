@@ -26,5 +26,5 @@ export async function GET(req: Request) {
   const ref = new URL(req.url).searchParams.get("ref") ?? "";
   if (!/^SIM-[A-Za-z0-9_-]{12}$/.test(ref)) return Response.json({ error: "Bad request" }, { status: 400 });
   const v = await simView(ref);
-  return v ? Response.json(v) : Response.json({ error: "No such simulated order." }, { status: 404 });
+  return v ? Response.json(v) : Response.json({ error: "No such test order." }, { status: 404 });
 }

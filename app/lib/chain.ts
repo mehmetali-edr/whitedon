@@ -124,6 +124,8 @@ export type CampaignView = {
   /** v6 new rules: a desk-verified independent signer must approve every payout, only verified
    *  suppliers can be paid. Absent = legacy rules. */
   rules?: RulesView;
+  /** R03: the settlement partner's simulated gifts, kept out of raised / zakatRaised / donationCount (lib/simGifts) */
+  sim?: { raised: number; zakat: number; count: number };
 };
 export type RulesView = { pda: string; independent: string; accepted: boolean; adoptedAt: number };
 /** v6 registries kept by the verification desk (a separate key from the AI Auditor). */
@@ -297,6 +299,8 @@ export type ChainState = {
   /** Campaigns opened by the campaign agent (presentation data, off chain). */
   extra: import("./catalog").CampaignMeta[];
   fetchedAt: number;
+  /** R03: gifts signed by the settlement partner (simulation), never in `donations` (lib/simGifts) */
+  simDonations?: DonationView[];
 };
 
 export function badgePda(owner: PublicKey, category: number) {

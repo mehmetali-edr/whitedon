@@ -42,13 +42,14 @@ export default function SimulatedProvider({ params }: { params: Promise<{ ref: s
 
   if (sim.method === "card") return (
     <div className="card pad grid" style={{ gap: 14, maxWidth: 520, margin: "40px auto" }}>
-      <div className="row between"><b>Simulated card payment page</b><span className="chip warn">Test</span></div>
-      <div className="note">This page stands in for the payment provider&apos;s page while none is connected. It is a simulation: it asks for no card details and no money moves. With a real provider, its own page takes the card, and WhiteDon never sees the card number or CVV.</div>
+      <b>Built-in test card page</b>
+      <div className="note">Test payment · Solana devnet</div>
+      <div className="note">This page stands in for the payment provider&apos;s page while none is connected. It asks for no card details and no money moves. With a real provider, its own page takes the card, and WhiteDon never sees the card number or CVV.</div>
       <div className="note mono">Order {ref} · {filsText(sim.amountFils)}</div>
       {sim.state === "STARTED" ? (
         <div className="row wrap" style={{ gap: 8 }}>
-          <button className="btn" disabled={busy} onClick={() => go("pay")}>Simulate a successful payment</button>
-          <button className="btn ghost" disabled={busy} onClick={() => go("decline")}>Simulate a declined card</button>
+          <button className="btn" disabled={busy} onClick={() => go("pay")}>Pay (test)</button>
+          <button className="btn ghost" disabled={busy} onClick={() => go("decline")}>Decline the card (test)</button>
           <button className="btn ghost" disabled={busy} onClick={() => go("cancel")}>Cancel</button>
         </div>
       ) : <Link className="btn" style={{ justifySelf: "start" }} href={sim.returnUrl}>This order is already answered: see it</Link>}
@@ -64,8 +65,9 @@ export default function SimulatedProvider({ params }: { params: Promise<{ ref: s
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   return (
     <div className="card pad grid" style={{ gap: 14, maxWidth: 560, margin: "40px auto" }}>
-      <div className="row between"><b>Aani request (simulated)</b><span className="chip warn">Test</span></div>
-      <div className="note">A simulation of Aani, the UAE&apos;s instant bank payment. It is <b>not connected to Aani</b> or to any bank. With the real service, you approve the request in your own bank&apos;s app; WhiteDon never sees your bank login. No money moves here.</div>
+      <b>Aani request (test page)</b>
+      <div className="note">Test payment · Solana devnet</div>
+      <div className="note">A test request page for Aani, the UAE&apos;s instant bank payment. It is <b>not connected to Aani</b> or to any bank. With the real service, you approve the request in your own bank&apos;s app; WhiteDon never sees your bank login. No money moves here.</div>
       <table className="note" style={{ width: "100%" }}>
         <tbody>
           <tr><td>Amount</td><td style={{ textAlign: "right" }}><b>{filsText(sim.amountFils)}</b></td></tr>
@@ -78,7 +80,7 @@ export default function SimulatedProvider({ params }: { params: Promise<{ ref: s
           <div className="verdict hold">No answer came in time, so this request has expired. Nothing was taken. Start a new payment if you still want to give.</div>
           <div className="row wrap" style={{ gap: 8 }}>
             <Link className="btn" href={sim.returnUrl}>See this payment</Link>
-            <button className="btn ghost" disabled={busy} onClick={() => go("approve")}>Simulate an approval after it expired</button>
+            <button className="btn ghost" disabled={busy} onClick={() => go("approve")}>Approve after it expired (test)</button>
           </div>
         </>
       ) : sim.state !== "STARTED" ? (
@@ -92,9 +94,9 @@ export default function SimulatedProvider({ params }: { params: Promise<{ ref: s
           </div>
           <div className="note">You can close this tab: the payment page picks up the same request, and no second charge is made.</div>
           <div className="row wrap" style={{ gap: 8 }}>
-            <button className="btn" disabled={busy} onClick={() => go("approve")}>{left > 0 ? "Simulate: approved in the bank app" : "Simulate a late approval"}</button>
-            <button className="btn ghost" disabled={busy} onClick={() => go("decline")}>Simulate: declined in the bank app</button>
-            <button className="btn ghost" disabled={busy} onClick={() => go("expire")}>Simulate: no answer (expire it)</button>
+            <button className="btn" disabled={busy} onClick={() => go("approve")}>{left > 0 ? "Approve, as in the bank app (test)" : "Approve late (test)"}</button>
+            <button className="btn ghost" disabled={busy} onClick={() => go("decline")}>Decline, as in the bank app (test)</button>
+            <button className="btn ghost" disabled={busy} onClick={() => go("expire")}>No answer: let it expire (test)</button>
           </div>
         </>
       )}

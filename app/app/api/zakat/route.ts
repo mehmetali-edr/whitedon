@@ -6,6 +6,7 @@ import { classifyDirect, commit, fastForward, hawlView, personOf, prepare, zakat
 import { limited } from "@/lib/ratelimit";
 import { sessionAddress } from "@/lib/auth";
 import { SCHEMAS, body } from "@/lib/validate";
+import { linkPrepare, linkRecheck, linkReview, withGuest } from "@/lib/zakatLinkServer";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,9 @@ export async function GET(req: Request) {
     const pdas = cl.split(",").filter((x) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(x));
     return Response.json({ classes: await classifyDirect(wallet, pdas) });
   }
-  return Response.json(hawlView(await zakatState(wallet, personOf(q.get("person")))));
+  const person = personOf(q.get("person"));
+  // the practice track also shows guest test payments counted toward it (lib/zakatLinkServer)
+  return Response.json(await withGuest(hawlView(await zakatState(wallet, person)), wallet, person));
 }
 
 /** Null when the request is signed in as this wallet; otherwise 401 (no session) or 403 (another wallet). */
@@ -43,6 +46,10 @@ export async function POST(req: Request) {
   try {
     if (b.action === "prepare") return Response.json(await prepare(b));
     if (b.action === "commit") return Response.json(await commit(b));
+    // R02: a payment on /zakat/pay, tied to a person and a period only as the giver chose
+    if (b.action === "link-review") return Response.json(await linkReview(b));
+    if (b.action === "link-prepare") return Response.json(await linkPrepare(b));
+    if (b.action === "link-recheck") return Response.json(await linkRecheck(b));
     if (b.action === "demo-forward") return Response.json(await fastForward(String(b.wallet ?? ""), personOf((b as { person?: unknown }).person)));
     return Response.json({ error: "Unknown action" }, { status: 400 });
   } catch (e) {

@@ -95,7 +95,7 @@ test("Tap down: every failure is a plain message, never a crash or a silent pass
 
 test("the provider is named from the record, and the raw reference is kept apart", async () => {
   const { providerLabel, steps } = await import("../lib/payments/model.ts");
-  assert.deepEqual(["tap", "ngenius", "simulated"].map((p) => providerLabel(p as "tap")), ["Tap test payment", "N-Genius order", "simulated provider"]);
+  assert.deepEqual(["tap", "ngenius", "simulated"].map((p) => providerLabel(p as "tap")), ["Tap test payment", "N-Genius order", "built-in test payment page"]);
   const paid = steps({ ...rec(), state: "succeeded", paidAt: 20, receiptNo: "TEST-1" })[0].done!;
   assert.equal(paid.source, "Tap test payment");
   assert.doesNotMatch(paid.evidence, /chg_|N-Genius/);

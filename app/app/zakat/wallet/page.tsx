@@ -45,7 +45,8 @@ const MADHHAB: { key: Madhhab; name: string; rule: string }[] = [
   { key: "hanbali", name: "Hanbali", rule: "Like Shafi'i: falling below nisab during the year stops the hawl." },
 ];
 type Sums = { estimate: number; verified: number; declared: number; remaining: number };
-type View = ZakatState & { hawlSecs: number; secondsLeft: number | null; complete: boolean; period: Sums; history?: (Sums & { n: number; period: string; startedAt: number; closedAt?: number; current: boolean; demo: boolean })[] };
+/** guest: card or Aani test payments counted toward the practice period (R02), with their corrections */
+type View = ZakatState & { guest?: { paidCents: number; correctedCents: number; netCents: number }; hawlSecs: number; secondsLeft: number | null; complete: boolean; period: Sums; history?: (Sums & { n: number; period: string; startedAt: number; closedAt?: number; current: boolean; demo: boolean })[] };
 
 async function api<T>(body: object): Promise<T> {
   const r = await fetch("/api/zakat", { method: "POST", body: JSON.stringify(body) });
@@ -179,7 +180,7 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
   // this period: the estimate, what was paid (verified through WhiteDon, or declared), what is left
   const [reviews, setReviews] = useState<Review[]>([]);
   useEffect(() => { fetch("/api/zakat-review", { cache: "no-store" }).then((r) => r.json()).then((j) => setReviews(j.reviews ?? [])).catch(() => {}); }, []);
-  const paidPeriod = (v?.period.verified ?? 0) + (v?.period.declared ?? 0);
+  const paidPeriod = (v?.period.verified ?? 0) + (v?.period.declared ?? 0) + (v?.guest?.netCents ?? 0) / 100;
   // once a payment or declaration is recorded, the period keeps the estimate it was made with:
   // paying from the wallet lowers its balance, and that must not move what was due
   const fixed = (v?.period.estimate ?? 0) > 0 ? v!.period.estimate : null;
@@ -279,6 +280,16 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
     setSadaqah({ campaign: 0, amount: "" });
     setOverpayOk(false);
     setMsg({ ok: true, text: `Zakat of ${usd(zakatTotal, 2)} paid in one signature and checked against the donation records on Solana. Left for this period: ${usd(nv.period.remaining, 2)}. Start the next period yourself when it begins.${quietNote}`, sig });
+  });
+
+  // R02: fixes the period's amount without paying (one signed memo, no receipt), so a payment made on
+  // /zakat/pay can count toward the period from its first payment on
+  const fixAmount = () => run("fix", async () => {
+    const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind: "fix", wallet: w, balance, nisab, person: ph, estimate: due, basis, prices: { gold: goldState, silver: silverState }, valuation: valuationOk ? "complete" : "incomplete" });
+    const sig = await sendMemo(connection, wallet, memo);
+    const nv = await api<View>({ action: "commit", record, sig });
+    setV(nv);
+    setMsg({ ok: true, text: `This period's amount is fixed at ${usd(nv.period.estimate, 2)}. Nothing was paid. Payments here or on the one-time page can now count toward it.`, sig });
   });
 
   const declare = () => run("declare", async () => {
@@ -465,7 +476,14 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
                 <div className="kpis">
                   <div><span className="note">Paid this period · verified on Solana</span><b>{usd(v.period.verified, 2)}</b></div>
                   <div><span className="note">Declared · paid outside WhiteDon</span><b>{usd(v.period.declared, 2)}</b></div>
+                  {v.guest && <div><span className="note">Card or Aani test payments · practice only{v.guest.correctedCents ? ` · ${usd(v.guest.correctedCents / 100, 2)} put back by refunds` : ""}</span><b>{usd(v.guest.netCents / 100, 2)}</b></div>}
                   <div><span className="note">Left to pay</span><b style={{ color: remaining ? "var(--brand)" : undefined }}>{usd(remaining, 2)}</b></div>
+                </div>
+              )}
+              {v?.hawl && complete && !fixed && valuationOk && due > 0 && !blocked && (
+                <div className="row wrap" style={{ gap: 8 }}>
+                  <button className="btn ghost sm" disabled={!!busy} onClick={fixAmount}>{busy === "fix" ? "Waiting for your wallet…" : `Fix this period's amount at ${usd(due, 2)}`}</button>
+                  <span className="note">One signature, no payment. Then you can pay it here or on the one-time page, in parts.</span>
                 </div>
               )}
 
@@ -660,7 +678,8 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
             {v?.receipts.slice().reverse().map((r) => (
               <div key={r.tx} className="li">
                 <div>
-                  <b>Period {r.year}: {usd(r.zakat, 2)} zakat</b>{r.sadaqah ? ` + ${usd(r.sadaqah, 2)} sadaqah` : ""} <span className={"chip " + (r.declared ? "" : r.splits.every((x) => x.donation) ? "ok" : "")}>{r.declared ? "declared" : r.splits.every((x) => x.donation) ? "verified" : "needs review"}</span>{r.demo && <span className="chip warn">demo</span>}
+                  <b>{r.once ? "Separate payment" : r.review ? "Not counted" : `Period ${r.year}`}: {usd(r.zakat, 2)} zakat</b>{r.sadaqah ? ` + ${usd(r.sadaqah, 2)} sadaqah` : ""} <span className={"chip " + (r.declared || r.review ? "" : r.splits.every((x) => x.donation) ? "ok" : "")}>{r.review ? "needs review" : r.declared ? "declared" : r.splits.every((x) => x.donation) ? "verified" : "needs review"}</span>{r.demo && <span className="chip warn">demo</span>}
+                  {(r.once || r.review) && <div className="note">{r.review ?? "made on the one-time page for this person: it does not change any period"}</div>}
                   <div className="note">{r.declared ? `paid outside WhiteDon${r.note ? " · " + r.note : ""}` : `${r.splits.length} campaign${r.splits.length === 1 ? "" : "s"}`} · {MADHHAB.find((m) => m.key === r.madhhab)?.name}{r.onBehalf ? ` · on behalf of ${name} (your statement of permission)` : ""} · <a className="x" href={explorer("tx", r.tx)} target="_blank" rel="noreferrer">tx ↗</a></div>
                 </div>
                 <button className="linkish x note" onClick={async () => {

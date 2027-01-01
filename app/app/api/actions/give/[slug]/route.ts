@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: Ctx) {
     type: "action",
     icon: meta.photo.startsWith("http") ? meta.photo : origin + meta.photo,
     title: `${meta.title} · WhiteDon`,
-    description: `${meta.blurb} ${isPublicId(meta.id) ? "Sample campaign, fictional organization. " : ""}The gift goes into an on-chain vault and is paid to a supplier only after independent signers approve an invoice. Devnet test dollars, no real money.`,
+    description: `${meta.blurb} ${isPublicId(meta.id) ? "Sample campaign, fictional organization. " : ""}The gift goes into an on-chain vault and is paid to a supplier only after independent signers approve an invoice. Devnet test dollars, no real money. This is general giving (sadaqah), not zakat: for zakat use the WhiteDon zakat page.`,
     label: "Give",
     ...(ok ? {} : { disabled: true, error: { message: old ? "This campaign is in the archive and takes no new gifts." : closed ? "This campaign is closed or past its deadline and takes no new gifts." : `${meta.org} is not verified yet.` } }),
     links: {

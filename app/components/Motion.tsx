@@ -8,6 +8,7 @@ import { useChain } from "@/lib/useChain";
 import { isPublicId } from "@/lib/publicTotals";
 import { campaignName } from "./Bits";
 import { QUIET_NAME, hidden, useQuiet } from "@/lib/quiet";
+import { donorLabel } from "@/lib/settlement/label";
 
 
 
@@ -47,7 +48,7 @@ export function ActivityFeed({ publicOnly = false }: { publicOnly?: boolean } = 
   const seen = useRef<Set<string> | null>(null);
   const items = state
     ? [
-        ...state.donations.filter((d) => !publicOnly || isPublicId(d.campaign)).slice(0, 14).map((d) => { const q = hidden(quiet, d); const amt = q ? "A" : usd(d.amount); return { id: d.pda, t: d.time, k: d.kindId > 0 ? "zakat" : "in", title: d.kindId > 0 ? `${amt} ${(KIND_LABEL[d.kindId]?.en ?? "faith gift").toLowerCase()}` : q ? "A gift" : `${amt} donated`, sub: campaignName(d.campaign), who: q ? QUIET_NAME : short(d.donor) }; }),
+        ...state.donations.filter((d) => !publicOnly || isPublicId(d.campaign)).slice(0, 14).map((d) => { const q = hidden(quiet, d); const amt = q ? "A" : usd(d.amount); return { id: d.pda, t: d.time, k: d.kindId > 0 ? "zakat" : "in", title: d.kindId > 0 ? `${amt} ${(KIND_LABEL[d.kindId]?.en ?? "faith gift").toLowerCase()}` : q ? "A gift" : `${amt} donated`, sub: campaignName(d.campaign), who: q ? QUIET_NAME : donorLabel(d.donor) }; }),
         ...state.invoices.filter((i) => !publicOnly || isPublicId(i.campaign)).slice(0, 10).map((i) => ({
           id: i.pda + i.status + i.approvals.length,
           t: i.time,

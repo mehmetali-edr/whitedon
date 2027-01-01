@@ -41,6 +41,7 @@ import {
 import { registerCampaigns, registerTitles, type CampaignMeta } from "./catalog";
 import { after } from "next/server";
 import seedCampaigns from "./seed-data/campaigns.json";
+import { partnerAddresses, splitSimulated } from "./simGifts";
 import seedNotes from "./seed-data/notes.json";
 
 const KEYS_DIR = path.resolve(process.cwd(), "..", ".keys");
@@ -313,7 +314,8 @@ async function fetchState(): Promise<ChainState> {
     return { pda: publicKey.toBase58(), campaign: idByPda.get(a.campaign.toBase58()) ?? 0, nonce: n(a.nonce), kind: a.kind === 1 ? "close" : "rotate", old: a.old.toBase58(), new: a.new.toBase58(), approvals: bits, done: a.done, time: n(a.createdAt) };
   });
   registerTitles(campaigns);
-  return { campaigns: campaigns.sort((a, b) => a.id - b.id), donations, invoices, badges, proposals, registry, extra: [], fetchedAt: Date.now() };
+  // R03: the settlement partner's simulated gifts never count as a guest's gift (lib/simGifts)
+  return splitSimulated({ campaigns: campaigns.sort((a, b) => a.id - b.id), donations, invoices, badges, proposals, registry, extra: [], fetchedAt: Date.now() }, partnerAddresses());
 }
 
 // ---------------------------------------------------------------- writes

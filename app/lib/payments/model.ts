@@ -26,6 +26,8 @@ export type Terms = {
   /** Example fee until the provider quotes one (labelled as an example everywhere). */
   feeFils: number;
   feeNote: string;
+  /** R03: fixed when the person confirms. Missing = "aed_only" (records made before the modes). */
+  mode?: import("../settlement/model").Mode;
 };
 
 /** The provider's order, read from the provider itself and normalised. Never taken from a request body. */
@@ -69,6 +71,14 @@ export type PaymentRecord = {
   settled?: Step;
   allocated?: Step;
   delivered?: Step;
+  /** R03: the donation intent this attempt belongs to (missing on older records) */
+  intent?: string;
+  /** R03: the synthetic conversion quote the person confirmed (settlement simulation only) */
+  settleQuote?: import("../settlement/model").SynthQuote;
+  /** R03: a second real charge of the same intent: kept, never funded, in the review queue */
+  duplicateOf?: string;
+  /** fix 3: recorded before the provider is called; cleared once its order is known */
+  opening?: { at: number; payUrlGiven: boolean };
   events: PayEvent[];
   createdAt: number;
   updatedAt: number;
@@ -164,7 +174,7 @@ export function amounts(r: PaymentRecord) {
 
 /** How a payment's provider is named on the page and the record. */
 export function providerLabel(p: ProviderName): string {
-  return p === "tap" ? "Tap test payment" : p === "ngenius" ? "N-Genius order" : "simulated provider";
+  return p === "tap" ? "Tap test payment" : p === "ngenius" ? "N-Genius order" : "built-in test payment page";
 }
 
 /** The four steps, each with its own evidence; a missing one says what it waits for and who gives it. */

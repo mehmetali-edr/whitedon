@@ -12,6 +12,7 @@
 // when it was paid, in proportion to what each still held. A later gift never takes a share of an
 // earlier payout, and new gifts never change the shares of payouts already made. When the zakat
 // ledger cannot be read, zakat figures are unknown (null), never a made-up zero.
+import { chainOf } from "./simGifts";
 import type { CampaignView, DonationView, InvoiceView } from "./chain";
 
 /** token base units per dollar (both tUSD and USDC have 6 decimals) */
@@ -23,7 +24,7 @@ export type Fund = "zakat" | "general";
 /** A donation's fund: zakat (kind 1) or the other gifts (general and the other faith gifts). */
 export const fundOfDonation = (d: Pick<DonationView, "kindId">): Fund => (d.kindId === 1 ? "zakat" : "general");
 
-type C = Pick<CampaignView, "id" | "raised" | "spent" | "zakatRaised" | "zakatSpent" | "zakatLedger" | "ext">;
+type C = Pick<CampaignView, "id" | "raised" | "spent" | "zakatRaised" | "zakatSpent" | "zakatLedger" | "ext" | "sim">;
 
 /** Zakat paid out so far, in base units: 0 when the campaign never held zakat or has no ledger
  *  account (a tagged payout cannot happen without one); null when the ledger could not be read. */
@@ -40,8 +41,9 @@ export type FundTotals = {
   /** dollars; null = unknown (the zakat ledger could not be read) */
   zakat: { raised: number; spent: number | null; refunded: number; left: number | null };
   general: { raised: number; spent: number | null; refunded: number; left: number | null };
-  raised: number; spent: number; refunded: number;
-  /** what the vault holds now: raised - spent - refunded */
+  /** raised: the real givers' gifts only; simulated: the settlement partner's test gifts (lib/simGifts) */
+  raised: number; spent: number; refunded: number; simulated: number;
+  /** what the vault holds now: raised + simulated - spent - refunded (the chain's own figures) */
   vault: number;
   /** "known": the zakat figures are read from the ledger (or there is no zakat) */
   ledger: "known" | "unknown";
@@ -57,7 +59,10 @@ export type FundTotals = {
  * before program v9 be counted against zakat; without them every refund counts against the general
  * gifts, which is the v9 rule (zakat is never refunded by formula).
  */
-export function fundTotals(c: C, donations: Pick<DonationView, "campaign" | "kindId" | "refund">[] = [], now = Date.now() / 1000): FundTotals {
+export function fundTotals(c0: C, donations: Pick<DonationView, "campaign" | "kindId" | "refund">[] = [], now = Date.now() / 1000): FundTotals {
+  // the vault and what is left are the chain's figures (simulated gifts are in the vault); raised is shown without them
+  const c = chainOf(c0);
+  const simU = unitsOf(c0.sim?.raised ?? 0), simZ = unitsOf(c0.sim?.zakat ?? 0);
   const raised = unitsOf(c.raised), spent = unitsOf(c.spent), zRaised = unitsOf(c.zakatRaised);
   const refunded = unitsOf(c.ext?.refunded ?? 0);
   const zRefunded = Math.min(refunded, donations.filter((d) => d.campaign === c.id && d.kindId === 1 && d.refund).reduce((t, d) => t + unitsOf(d.refund!.amount), 0));
@@ -72,9 +77,9 @@ export function fundTotals(c: C, donations: Pick<DonationView, "campaign" | "kin
   const mismatch = vaultRaw < 0 || (zLeft !== null && zLeft < 0) || (gLeft !== null && gLeft < 0);
   const d = (u: number | null) => (u === null ? null : usdOfUnits(Math.max(0, u)));
   return {
-    zakat: { raised: usdOfUnits(zRaised), spent: d(zSpent), refunded: usdOfUnits(zRefunded), left: d(zLeft) },
-    general: { raised: usdOfUnits(gRaised), spent: d(gSpent), refunded: usdOfUnits(gRefunded), left: d(gLeft) },
-    raised: usdOfUnits(raised), spent: usdOfUnits(spent), refunded: usdOfUnits(refunded),
+    zakat: { raised: usdOfUnits(zRaised - simZ), spent: d(zSpent), refunded: usdOfUnits(zRefunded), left: d(zLeft) },
+    general: { raised: usdOfUnits(gRaised - (simU - simZ)), spent: d(gSpent), refunded: usdOfUnits(gRefunded), left: d(gLeft) },
+    raised: usdOfUnits(raised - simU), spent: usdOfUnits(spent), refunded: usdOfUnits(refunded), simulated: usdOfUnits(simU),
     vault: usdOfUnits(Math.max(0, vaultRaw)),
     ledger: zSpent === null ? "unknown" : "known",
     ended,
