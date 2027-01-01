@@ -253,7 +253,7 @@ export async function requote(pid: string, owner: string | null) {
 // ---------------------------------------------------------------- simulated page and test controls
 export async function simulatedPay(ref: string, outcome: SimOutcome, owner: string | null) {
   const o = await readSim(ref);
-  if (!o) throw new Error("No such simulated order.");
+  if (!o) throw new Error("No such test order.");
   const r = await readPayment(o.merchantRef);
   if (!r || !isOwner(r, owner)) throw new Error("Only the browser that started this test payment can answer it.");
   const now = Math.floor(Date.now() / 1000);
