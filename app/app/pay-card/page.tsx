@@ -8,6 +8,7 @@ import { AANI_FEE_NOTE, MIN_FILS, MAX_FILS, methodName, methodProblem, type Meth
 import { EXAMPLE_FEE_NOTE, exampleFee, joinAmounts, aedToFils, filsText, type Purpose, type Terms } from "@/lib/payments/model";
 
 import { metaBySlug } from "@/lib/catalog";
+import PayWays from "@/components/PayWays";
 import type { Mode, SynthQuote } from "@/lib/settlement/model";
 
 export default function PayCard() {
@@ -77,6 +78,7 @@ export default function PayCard() {
         </div>
         {!q ? (
           <>
+            <PayWays here="card" />
             <div className="grid" style={{ gap: 6 }}>
               <label className="grid">Campaign
                 <select className="input" value={allowed ? slug : ""} disabled={busy} onChange={e => setSlug(e.target.value)}>
@@ -134,7 +136,7 @@ export default function PayCard() {
                 <tr><td>Possible fee: {joinAmounts(q.terms.feeNote)}</td><td style={{ textAlign: "right" }}>{q.terms.method === "aani" ? "not known yet" : filsText(q.terms.feeFils)}</td></tr>
                 <tr><td>Accounted for as</td><td style={{ textAlign: "right" }}>{q.terms.mode === "settlement_sim" ? "Settlement simulation" : "AED only"}</td></tr>
                 {q.settleQuote ? <>
-                  <tr><td>Provider cost (example), borne by {q.settleQuote.costBorneBy}</td><td style={{ textAlign: "right" }}>{filsText(q.settleQuote.providerCostFils)}</td></tr>
+                  <tr><td>Provider cost, borne by {q.settleQuote.costBorneBy}</td><td style={{ textAlign: "right" }}>{filsText(q.settleQuote.providerCostFils)}</td></tr>
                   <tr><td>Conversion cost (example)</td><td style={{ textAlign: "right" }}>{filsText(q.settleQuote.conversionCostFils)}</td></tr>
                   <tr><td><b>To the campaign vault</b> (the full amount, test tokens)</td><td style={{ textAlign: "right" }}><b>${(Number(q.settleQuote.units) / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })}</b></td></tr>
                   <tr><td colSpan={2}>Rate {q.settleQuote.rate} AED per test dollar · {q.settleQuote.source} · version {q.settleQuote.version} · rounded {q.settleQuote.rounding} · valid until {new Date(q.settleQuote.expiresAt * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</td></tr>

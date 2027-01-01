@@ -190,7 +190,8 @@ export function takeLease(s: Settlement, holder: string, now: number): Settlemen
 }
 export const holds = (s: Settlement | null, holder: string, now: number) => !!s?.lease && s.lease.holder === holder && s.lease.until > now;
 
-export type ChainSeen = { status: { err: unknown } | null; finalizedHeight: number | null; inHistory: boolean };
+/** confirmation: the commitment the RPC reports for the signature (processed, confirmed, finalized) */
+export type ChainSeen = { status: { err: unknown; confirmation?: string | null } | null; finalizedHeight: number | null; inHistory: boolean };
 /**
  * What to do with the last transaction, from what the chain shows:
  * - landed (no error) → confirmed
@@ -198,11 +199,37 @@ export type ChainSeen = { status: { err: unknown } | null; finalizedHeight: numb
  * - not found, finalized height past its limit and not in the signature history → a new one (expired)
  * - otherwise resend the same bytes while the blockhash is valid, and look again
  */
-export function nextForTx(a: TxAttempt, seen: ChainSeen): "confirmed" | "rebuild-failed" | "rebuild-expired" | "resend" {
-  if (seen.status) return seen.status.err ? "rebuild-failed" : "confirmed";
+export function nextForTx(a: TxAttempt, seen: ChainSeen): "confirmed" | "rebuild-failed" | "rebuild-expired" | "resend" | "wait" {
+  if (seen.status) {
+    const c = seen.status.confirmation ?? null;
+    // an error is proof only once finalized: one seen on a fork that is later dropped is not
+    if (seen.status.err) return c === "finalized" ? "rebuild-failed" : "wait";
+    return c === "confirmed" || c === "finalized" ? "confirmed" : "wait";
+  }
   if (seen.inHistory) return "resend";
   if (seen.finalizedHeight !== null && seen.finalizedHeight > a.lastValid) return "rebuild-expired";
   return "resend";
+}
+
+/** fix 3: a new attempt joins the intent only if the last attempt is still the one that was checked. */
+export function appendAttempt(i: Intent, checkedLast: string, next: string): Intent {
+  if (i.paidBy) throw new Error("This donation is already paid.");
+  if (i.attempts[i.attempts.length - 1] !== checkedLast) throw new Error("This donation is already being tried again. Open the newest attempt.");
+  return { ...i, attempts: [...i.attempts, next] };
+}
+
+/** How long an attempt whose order call never answered stays unclear when no payment page reached the person. */
+export const OPENING_WINDOW_SECS = 3600;
+/**
+ * An attempt is recorded BEFORE the provider is called. If the call never answered, the provider may
+ * still have opened an order. Without its payment page (which only that answer carries) nobody can pay
+ * it, so after the window it is treated as cancelled; once a page was shown, it stays unclear until the
+ * provider answers. null: the order is known and is asked of the provider as usual.
+ */
+export function openingState(a: { openedAt: number; payUrlGiven: boolean; providerOrder?: string }, now: number): "unknown" | "cancelled" | null {
+  if (a.providerOrder) return null;
+  if (!a.payUrlGiven && now - a.openedAt > OPENING_WINDOW_SECS) return "cancelled";
+  return "unknown";
 }
 
 // ---------------------------------------------------------------- A6: checking the gift before "done"

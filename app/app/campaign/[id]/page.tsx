@@ -30,6 +30,7 @@ import ShareTrack from "@/components/ShareTrack";
 import CardPayButton from "@/components/CardPayButton";
 import { markQuiet } from "@/lib/quiet";
 import { donorLabel, isPartner } from "@/lib/settlement/label";
+import PayWays from "@/components/PayWays";
 
 const PRESETS = [10, 25, 50, 100];
 
@@ -259,7 +260,8 @@ function DonateBox({ campaignId, title, org, slug, mint, over, zakatOk }: { camp
           {result.ok && result.sig && result.text.startsWith("Thank") && !quiet && <div style={{ marginTop: 10 }}><ShareTrack path={result.sig} title={title} quiet={false} giver /></div>}
         </div>
       )}
-      <Link className="note x" href={`/give/${slug}`}><Glyph name="phone" size={14} /> Give from your phone: Solana Pay QR or Blink →</Link>
+      <Link className="note x" href={`/give/${slug}`}><Glyph name="phone" size={14} /> Give from your phone (general giving, not zakat): Solana Pay QR or Blink →</Link>
+      {!over && verified !== false && <PayWays here="wallet" slug={slug} />}
       <div className="note">
         {usdc
           ? "This campaign takes Circle's USDC on Solana devnet (test USDC, no real value). Your donation receipt is public on Solana."

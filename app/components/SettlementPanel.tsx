@@ -33,7 +33,7 @@ export default function SettlementPanel({ sim, timeline, busy, requote }: { sim:
             <table className="note" style={{ width: "100%" }}>
               <tbody>
                 <tr><td>You paid</td><td style={{ textAlign: "right" }}>{filsText(q.grossFils)}</td></tr>
-                <tr><td>Provider cost (example), borne by {q.costBorneBy}</td><td style={{ textAlign: "right" }}>{filsText(q.providerCostFils)}</td></tr>
+                <tr><td>Provider cost, borne by {q.costBorneBy}</td><td style={{ textAlign: "right" }}>{filsText(q.providerCostFils)}</td></tr>
                 <tr><td>Conversion cost (example)</td><td style={{ textAlign: "right" }}>{filsText(q.conversionCostFils)}</td></tr>
                 <tr><td><b>To the campaign vault</b> (the full amount)</td><td style={{ textAlign: "right" }}><b>{tokens(q.units)}</b></td></tr>
                 <tr><td colSpan={2}>Rate {q.rate} AED per test dollar · source: {q.source} · version {q.version} · rounded {q.rounding} · quoted {when(q.at)}, valid until {when(q.expiresAt)}</td></tr>

@@ -2,7 +2,7 @@
 // imports here: the store, the chain and the partner's signature come in as ports, so the same code
 // runs on the server and in the tests (against a fake chain).
 import { createHash, randomBytes } from "node:crypto";
-import { MAX_TX_ATTEMPTS, giftProblems, holds, kindOf, memoOf, nextForTx, quoteProblem, takeLease, withBankEvent, type BankEvent, type GiftExpect, type GiftSeen, type Settlement, type SynthQuote, type TxAttempt } from "./model";
+import { type ChainSeen, MAX_TX_ATTEMPTS, giftProblems, holds, kindOf, memoOf, nextForTx, quoteProblem, takeLease, withBankEvent, type BankEvent, type GiftExpect, type GiftSeen, type Settlement, type SynthQuote, type TxAttempt } from "./model";
 
 export type StorePort = {
   get(key: string): Promise<Settlement | null>;
@@ -19,8 +19,11 @@ export type ChainPort = {
   /** builds the donate transaction for the plan, signed by the partner; nothing is sent */
   build(plan: Plan): Promise<Omit<TxAttempt, "at">>;
   send(bytes: string): Promise<void>;
-  seen(a: TxAttempt): Promise<{ status: { err: unknown } | null; finalizedHeight: number | null; inHistory: boolean }>;
-  read(sig: string): Promise<GiftSeen>;
+  seen(a: TxAttempt): Promise<ChainSeen>;
+  /** null while the RPC cannot show it yet (lagging or failed read): not a mismatch */
+  read(sig: string): Promise<GiftSeen | null>;
+  /** the partner's test tokens (units of the campaign's token) and SOL (lamports) */
+  balance(mint: string): Promise<{ units: bigint; lamports: number }>;
   /** waits a little for the chain (the tests pass a no-op) */
   pause(ms: number): Promise<void>;
 };
@@ -29,6 +32,8 @@ export type PaymentFacts = { id: string; key: string; state: string; fund: "zaka
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const FINAL = new Set(["verified", "needs_review"]);
 const FUNDABLE = new Set(["succeeded"]);
+/** fees and the donation record's rent, with room: 0.005 SOL */
+const MIN_LAMPORTS = 5_000_000;
 
 export function settler(store: StorePort, chain: ChainPort, now: () => number = () => Math.floor(Date.now() / 1000)) {
   const note = (s: Settlement, text: string): Settlement => ({ ...s, events: [...s.events, { at: now(), note: text }], updatedAt: now() });
@@ -83,6 +88,10 @@ export function settler(store: StorePort, chain: ChainPort, now: () => number = 
       if (!FUNDABLE.has(p.state)) return save(s.key, holder, (x) => note({ ...x, state: "needs_review", review: `the payment is ${p.state} before the vault was funded: nothing was sent` }, "stopped: the payment changed before settlement"));
       const qp = quoteProblem(s.quote, p.grossFils, now());
       if (qp) { await save(s.key, holder, (x) => note({ ...x, blocked: qp }, "stopped: " + qp)); return "wait"; }
+      // the partner's test wallet must hold the tokens and the fees first; a shortfall uses up no attempt
+      const bal = await chain.balance(s.mint);
+      const low = bal.units < BigInt(s.quote.units) ? `The settlement partner's test wallet has $${(Number(bal.units) / 1e6).toFixed(6)} in test tokens and this settlement needs $${(Number(s.quote.units) / 1e6).toFixed(6)}. It waits until the partner is topped up.` : bal.lamports < MIN_LAMPORTS ? "The settlement partner's test wallet is low on devnet SOL for fees. It waits until the partner is topped up." : null;
+      if (low) { await save(s.key, holder, (x) => (x.blocked === low ? x : note({ ...x, blocked: low }, "waiting: " + low))); return "wait"; }
       if (s.attempts.length >= MAX_TX_ATTEMPTS) return save(s.key, holder, (x) => note({ ...x, state: "needs_review", review: "too many transactions failed" }, "needs review: too many failed transactions"));
       const built = await chain.build({ campaign: s.campaign, kind: s.kind, units: s.quote.units, memo: memoOf(sha(s.id)) });
       // the signature, the blockhash limit and the signed bytes are saved BEFORE anything is sent
@@ -96,6 +105,7 @@ export function settler(store: StorePort, chain: ChainPort, now: () => number = 
       const a = s.attempts[s.attempts.length - 1];
       const seen = await chain.seen(a);
       const d = nextForTx(a, seen);
+      if (d === "wait") return "wait";
       if (d === "confirmed") return save(s.key, holder, (x) => note({ ...x, state: "confirmed", attempts: x.attempts.map((y) => (y.sig === a.sig ? { ...y, outcome: "landed" } : y)) }, `landed ${a.sig.slice(0, 8)}…`));
       if (d === "rebuild-failed" || d === "rebuild-expired") {
         // proven failed, or expired and never landed: only then a new transaction (e.g. another gift took the donation index)
@@ -112,7 +122,12 @@ export function settler(store: StorePort, chain: ChainPort, now: () => number = 
       const a = s.attempts.find((y) => y.outcome === "landed") ?? s.attempts[s.attempts.length - 1];
       const c = await chain.campaign(s.campaign);
       const x: GiftExpect = { program: s.program, cluster: s.cluster, mint: s.mint, campaignPda: c.pda, kind: s.kind, units: s.quote.units, signer: s.partner, memo: memoOf(sha(s.id)) };
+      // verified only once finalized; until then it stays confirmed and the next look finishes it
+      const fin = await chain.seen(a);
+      if (fin.status?.confirmation !== "finalized") return "wait";
       const seen = await chain.read(a.sig);
+      // not visible yet (lagging or failed RPC read, account not there yet): look again later
+      if (!seen || !seen.donation || !seen.vaultMint) return "wait";
       const problems = giftProblems(x, seen);
       if (problems.length) return save(s.key, holder, (y) => note({ ...y, state: "needs_review", review: problems.join("; ") }, "needs review: " + problems.join("; ")));
       return save(s.key, holder, (y) => note({ ...y, state: "verified", verified: { at: now(), donation: seen.donation!.pda, sig: a.sig } }, "verified on chain: program, cluster, token, campaign, kind, amount, signer, donation record and memo"));

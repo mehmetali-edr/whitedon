@@ -88,3 +88,49 @@ indexes, block heights, dropped and failed transactions): the success webhook th
 never returning, a process stopped right after the chain submit, two workers at once, wrong mint,
 campaign, program, kind, amount and cluster, AED only, an expired quote, a refund after settlement, and
 another gift taking the donation index.
+
+Also covered there: an error seen only at "processed" or "confirmed" waits (a rebuild needs the error
+to be finalized); a success counts as landed from "confirmed" and "verified" only once finalized; an
+RPC read that lags or fails, a vault that reads null and a donation account not visible yet all mean
+"wait", never needs_review; a partner with too few test tokens or too little SOL is "blocked" with the
+reason and uses up no attempt; two retries at once leave one new attempt (the other is told it is
+already being tried again).
+
+### Local validator run (the real program)
+
+`scripts/settlement-localnet.mts` runs the same engine with the real chain port against a local
+validator that loads the v9.1 program build. It holds no keys: every keypair is made in memory and
+funded by the validator. It refuses to run on anything but a local validator.
+
+```
+# WSL
+solana-test-validator --reset --ledger /tmp/wd-settle-ledger \
+  --bpf-program 4Tdr913yzFNB2XS9vbdLEVqGttYYgNwQHhbePNqhPxDX ~/wd-zakat/build/target/deploy/whitedon.so
+# app/
+npx tsx scripts/settlement-localnet.mts
+```
+
+Cases: the happy path with the real donate instruction (vault +272294077 for AED 1,000); a process
+stopped right after the send and restarted after the lease (the same transaction is found, one
+attempt, funded once); a record whose token differs from the vault's refused; a record expecting
+another campaign than the funded one refused. Last run: 6 of 6 passed.
+
+## An order call that never answered
+
+Each payment attempt is saved (state "unknown", with the time it was opened) **before** the provider
+is asked for an order. If the provider does not answer (time-out), the attempt stays "unknown" and
+the donation cannot be paid again: a second charge is refused until the first is settled.
+
+What cannot be checked: neither Tap nor N-Genius is looked up here by our own merchant reference, so an
+order the provider opened during a time-out is not found by the app. Why no money could be taken: the
+payment page's address only ever comes back in that same answer, so it never reached the person, and
+nobody could enter a card on it. After 60 minutes without a page the attempt is "cancelled" and a new
+attempt can be opened. If a provider later offers a lookup by merchant reference, ask it first
+(`openingState` in `lib/settlement/model.ts` is where that answer would go).
+
+## The partner's balance
+
+Before signing, the engine reads the partner's test-token account and SOL. Too little of either sets
+"blocked" with a plain reason ("The settlement partner's test wallet has $X in test tokens and this
+settlement needs $Y…") and waits; no attempt is used up. The partner on the preview was topped up to
+3,428.18 test dollars and 0.068 SOL (at least 12 payments of AED 1,000).

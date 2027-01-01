@@ -31,6 +31,10 @@ class FakeChain implements ChainPort {
   height = 1000; n = 0; sends = 0;
   beforeSend?: () => void;
   dropSends = false;
+  finality: "processed" | "confirmed" | "finalized" = "finalized";
+  forceErr = false; lag = false;
+  partnerUnits = BigInt(10) ** BigInt(15); partnerLamports = 10 ** 9;
+  async balance() { return { units: this.partnerUnits, lamports: this.partnerLamports }; }
   lie: Partial<{ mint: string; campaign: string; program: string; kind: number; units: string; cluster: string }> = {};
   async campaign(id: number) { return { pda: "CAMP-" + id, mint: "TUSD" }; }
   async build(plan: Plan) {
@@ -52,10 +56,11 @@ class FakeChain implements ChainPort {
   }
   async seen(a: { sig: string }) {
     const t = this.txs.get(a.sig);
-    return { status: t?.result ? { err: t.result === "err" ? { custom: 1 } : null } : null, finalizedHeight: this.height, inHistory: !!t?.result };
+    return { status: t?.result ? { err: t.result === "err" || this.forceErr ? { custom: 1 } : null, confirmation: this.finality } : null, finalizedHeight: this.height, inHistory: !!t?.result };
   }
-  async read(sig: string): Promise<GiftSeen> {
+  async read(sig: string): Promise<GiftSeen | null> {
     const t = this.txs.get(sig)!;
+    if (this.lag) return null;
     return { ok: t.result === "ok", cluster: this.lie.cluster ?? "devnet", programs: [this.lie.program ?? TESTP], signers: ["PARTNER"], memos: [t.plan.memo], donation: { pda: "DON-" + t.idx, campaign: this.lie.campaign ?? "CAMP-" + t.plan.campaign, donor: "PARTNER", amount: this.lie.units ?? t.plan.units, kind: this.lie.kind ?? t.plan.kind }, vaultMint: this.lie.mint ?? "TUSD" };
   }
   async pause() {}
@@ -281,4 +286,81 @@ test("A10: the partner's vault gift is never a second payment in the guest's sta
   const t = statementTotals(rows);
   assert.equal(t.verified + t.demo + t.declared + t.review, 272.29, "counted once, at the guest payment's amount");
   assert.equal(statementRows([], chainGifts, W, [], true, {}).length, 0, "the partner's gift is not the guest's on the personal statement either");
+});
+
+// ---------------------------------------------------------------- review fixes (finality, lag, balance)
+test("fix 1: an error seen before finality is not proof; success counts from confirmed, verified only when finalized", async () => {
+  const { nextForTx } = await import("../lib/settlement/model.ts");
+  const a = { sig: "s", blockhash: "b", lastValid: 100, bytes: "s", at: 0 };
+  assert.equal(nextForTx(a, { status: { err: { x: 1 }, confirmation: "processed" }, finalizedHeight: 50, inHistory: true }), "wait");
+  assert.equal(nextForTx(a, { status: { err: { x: 1 }, confirmation: "confirmed" }, finalizedHeight: 50, inHistory: true }), "wait");
+  assert.equal(nextForTx(a, { status: { err: { x: 1 }, confirmation: "finalized" }, finalizedHeight: 50, inHistory: true }), "rebuild-failed");
+  assert.equal(nextForTx(a, { status: { err: null, confirmation: "processed" }, finalizedHeight: 50, inHistory: true }), "wait");
+  assert.equal(nextForTx(a, { status: { err: null, confirmation: "confirmed" }, finalizedHeight: 50, inHistory: true }), "confirmed");
+  // the engine: landed at "confirmed" stays confirmed until the chain finalizes it
+  const st = memStore(), ch = new FakeChain();
+  ch.finality = "confirmed";
+  const e = settler(st, ch, () => NOW);
+  let s = await e.onPayment(pay());
+  assert.equal(s!.state, "confirmed");
+  ch.finality = "finalized";
+  s = await e.onPayment(pay());
+  assert.equal(s!.state, "verified");
+  assert.equal(ch.funded(3000000006), BigInt(272294077));
+});
+
+test("fix 1: a failure seen only before finality never builds a second transaction", async () => {
+  const st = memStore(), ch = new FakeChain();
+  ch.finality = "processed";
+  ch.forceErr = true; // the RPC shows an error on a fork that will be dropped
+  const e = settler(st, ch, () => NOW);
+  const s = await e.onPayment(pay());
+  assert.equal(s!.attempts.length, 1);
+  assert.ok(!["needs_review", "planned"].includes(s!.state));
+});
+
+test("fix 2: a lagging or failed RPC read waits and looks again; only a real mismatch is review", async () => {
+  const st = memStore(), ch = new FakeChain();
+  ch.lag = true;
+  const e = settler(st, ch, () => NOW);
+  let s = await e.onPayment(pay());
+  assert.equal(s!.state, "confirmed", "not visible yet: wait");
+  ch.lag = false;
+  s = await e.onPayment(pay());
+  assert.equal(s!.state, "verified");
+});
+
+test("fix 4: a partner low on test tokens or SOL is blocked with a plain reason and uses up no attempt", async () => {
+  const st = memStore(), ch = new FakeChain();
+  ch.partnerUnits = BigInt(1000);
+  const e = settler(st, ch, () => NOW);
+  let s = await e.onPayment(pay());
+  assert.equal(s!.state, "planned");
+  assert.match(s!.blocked!, /settlement partner's test wallet has \$0\.001000 .* needs \$272\.294077/);
+  assert.equal(s!.attempts.length, 0);
+  ch.partnerUnits = BigInt(10) ** BigInt(12);
+  ch.partnerLamports = 1000;
+  s = await e.onPayment(pay());
+  assert.match(s!.blocked!, /SOL/);
+  ch.partnerLamports = 10 ** 9;
+  s = await e.onPayment(pay());
+  assert.equal(s!.state, "verified");
+  assert.equal(s!.blocked, undefined);
+});
+
+test("fix 3: two retries at once open one new attempt; the other is told it is already being tried", async () => {
+  const { appendAttempt } = await import("../lib/settlement/model.ts");
+  const i: Intent = { id: "I1", institution: "x", campaign: 1, environment: { program: TESTP, cluster: "devnet" }, fund: "zakat", amountFils: 100_000, currency: "AED", quoteId: "q", quoteVersion: 1, mode: "aed_only", attempts: ["P1"], createdAt: NOW };
+  const a = appendAttempt(i, "P1", "P2");
+  assert.deepEqual(a.attempts, ["P1", "P2"]);
+  assert.throws(() => appendAttempt(a, "P1", "P3"), /already being tried again/);
+  assert.throws(() => appendAttempt({ ...i, paidBy: "P1" }, "P1", "P3"), /already paid/);
+});
+
+test("fix 3: an attempt whose order may exist at the provider stays unclear; it frees a retry only when no payment page ever reached the person and its window passed", async () => {
+  const { openingState } = await import("../lib/settlement/model.ts");
+  assert.equal(openingState({ openedAt: NOW, payUrlGiven: false, providerOrder: undefined }, NOW + 60), "unknown");
+  assert.equal(openingState({ openedAt: NOW, payUrlGiven: false, providerOrder: undefined }, NOW + 3601), "cancelled");
+  assert.equal(openingState({ openedAt: NOW, payUrlGiven: true, providerOrder: undefined }, NOW + 99999), "unknown", "a page was shown: it stays unclear until the provider answers");
+  assert.equal(openingState({ openedAt: NOW, payUrlGiven: true, providerOrder: "ord" }, NOW), null, "a known order is asked of the provider as usual");
 });

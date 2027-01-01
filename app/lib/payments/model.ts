@@ -77,6 +77,8 @@ export type PaymentRecord = {
   settleQuote?: import("../settlement/model").SynthQuote;
   /** R03: a second real charge of the same intent: kept, never funded, in the review queue */
   duplicateOf?: string;
+  /** fix 3: recorded before the provider is called; cleared once its order is known */
+  opening?: { at: number; payUrlGiven: boolean };
   events: PayEvent[];
   createdAt: number;
   updatedAt: number;

@@ -11,7 +11,7 @@ import { EXAMPLE_FEE_NOTE, MAX_FILS, MIN_FILS, aedToFils, applyOrder, exampleFee
 import { demoControlsOn, paymentsOn, usdCentsToFils } from "./prefill";
 import { isOwner } from "./owner";
 import { provider, providerFor, readSim, updateSim } from "./providers";
-import { PARTNER_LABEL, markPaid, quoteProblem, retryProblem, synthQuote, type Intent, type Mode, type SynthQuote } from "../settlement/model";
+import { PARTNER_LABEL, appendAttempt, openingState, markPaid, quoteProblem, retryProblem, synthQuote, type Intent, type Mode, type SynthQuote } from "../settlement/model";
 
 /** Payment pages are off in production unless GUEST_PAYMENTS=on; on in previews and locally unless =off. */
 export const paymentsEnabled = () => paymentsOn({ GUEST_PAYMENTS: process.env.GUEST_PAYMENTS, VERCEL_ENV: process.env.VERCEL_ENV });
@@ -118,17 +118,26 @@ async function envOf() {
 async function openAttempt(pid: string, t: Terms, intent: Intent, sq: SynthQuote | undefined, origin: string, ownerHash: string | undefined, now: number, useSimulated: boolean, quoteId?: string) {
   // the simulated card only when the person asks for it, never on its own
   const p = useSimulated ? providerFor("simulated") : provider(t.method ?? "card");
+  // fix 3: the attempt is recorded BEFORE the provider is called, so an order opened while our call
+  // timed out is never forgotten: the attempt stays unclear and blocks a second charge
+  const base: PaymentRecord = { id: pid, provider: p.name, outlet: p.outlet, terms: t, ...(ownerHash ? { ownerHash } : {}), intent: intent.id, ...(sq ? { settleQuote: sq } : {}), state: "unknown", refundedFils: 0, opening: { at: now, payUrlGiven: false }, events: [{ at: now, source: "create", state: "unknown", note: "asking the provider to open an order" }], createdAt: now, updatedAt: now };
+  await store.set(recKey(pid), base, demoTtl(recKey(pid)));
   let order: Awaited<ReturnType<typeof p.createOrder>>;
   try {
     order = await p.createOrder(t, pid, `${origin}/pay-card/return?ref=${pid}`, `${origin}/pay-card/return?ref=${pid}&cancelled=1`);
   } catch (e) {
+    const timedOut = ["TimeoutError", "AbortError"].includes((e as Error).name) || /timed? ?out|aborted|fetch failed/i.test((e as Error).message);
+    const at = Math.floor(Date.now() / 1000);
+    await update<PaymentRecord | null>(recKey(pid), null, (x) => (x ? timedOut
+      ? { ...x, review: "the provider did not answer when the order was opened; it may exist there", events: [...x.events, { at, source: "create", state: "unknown", note: "no answer from the provider: unclear until it is asked" }], updatedAt: at }
+      : { ...x, state: "failed", reason: "the provider refused to open an order", opening: undefined, events: [...x.events, { at, source: "create", state: "failed", note: `no order opened: ${(e as Error).message.slice(0, 120)}` }], updatedAt: at } : x), demoTtl(recKey(pid)));
+    if (timedOut) throw new Error("The payment provider did not answer. This attempt is kept as unclear; no second charge can start until it is checked.");
     if (p.name !== "tap" || !quoteId) throw e;
     // no Tap order was opened for this quote: release it for a second choice
     await update<Quote | null>(quoteKey(quoteId), null, (q) => { if (q && q.used === pid) delete q.used; return q; }, demoTtl(quoteKey(quoteId)));
     throw new ProviderDown((e as Error).message);
   }
-  const rec: PaymentRecord = { id: pid, provider: p.name, providerOrder: order.reference, outlet: p.outlet, ...(order.merchantOrder ? { merchantOrder: order.merchantOrder } : {}), terms: t, ...(ownerHash ? { ownerHash } : {}), intent: intent.id, ...(sq ? { settleQuote: sq } : {}), state: "pending", refundedFils: 0, events: [{ at: now, source: "create", state: "pending", note: `order ${order.reference} created for ${filsText(t.amountFils)}` }], createdAt: now, updatedAt: now };
-  await store.set(recKey(pid), rec, demoTtl(recKey(pid)));
+  await update<PaymentRecord | null>(recKey(pid), null, (x) => (x ? { ...x, providerOrder: order.reference, ...(order.merchantOrder ? { merchantOrder: order.merchantOrder } : {}), state: "pending", opening: undefined, events: [...x.events, { at: now, source: "create", state: "pending", note: `order ${order.reference} created for ${filsText(t.amountFils)}` }], updatedAt: now } : x), demoTtl(recKey(pid)));
   await store.set(orderKey(order.reference), pid, demoTtl(orderKey(order.reference)));
   return { id: pid, payUrl: order.payUrl };
 }
@@ -144,6 +153,13 @@ const receiptNo = () => "TEST-" + new Date().toISOString().slice(0, 10).replace(
  */
 export async function verify(pid: string, source: PayEvent["source"]): Promise<PaymentRecord | null> {
   const cur = await readPayment(pid);
+  if (cur && !cur.providerOrder && cur.opening) {
+    // an order call that never answered: cancelled only when no page could have reached the person
+    const now = Math.floor(Date.now() / 1000);
+    if (openingState({ openedAt: cur.opening.at, payUrlGiven: cur.opening.payUrlGiven }, now) === "cancelled")
+      return update<PaymentRecord | null>(recKey(pid), null, (x) => (x && !x.providerOrder && x.state === "unknown" ? { ...x, state: "cancelled", opening: undefined, reason: "no order reached the payment page", events: [...x.events, { at: now, source: "poll", state: "cancelled", note: "the provider never answered and no payment page was shown: nobody could pay it" }], updatedAt: now } : x), demoTtl(recKey(pid)));
+    return cur;
+  }
   if (!cur?.providerOrder) return cur;
   const order = await providerFor(cur.provider).getOrder(cur.providerOrder);
   const now = Math.floor(Date.now() / 1000);
@@ -203,7 +219,8 @@ export async function retryPayment(pid: string, owner: string | null, origin: st
   const next = id();
   // a fresh synthetic quote for the new attempt (the person sees it on the payment page)
   const sq = i.mode === "settlement_sim" ? synthQuote(r.terms.amountFils, r.terms.feeFils, now) : undefined;
-  await update<Intent | null>(intentKey(i.id), null, (x) => (x ? { ...x, attempts: [...x.attempts, next] } : x), demoTtl(intentKey(i.id)));
+  // fix 3: only one retry wins; the loser is told it is already being tried again
+  await update<Intent | null>(intentKey(i.id), null, (x) => (x ? appendAttempt(x, lastId, next) : x), demoTtl(intentKey(i.id)));
   return openAttempt(next, r.terms, i, sq, origin, ownerHash, now, useSimulated);
 }
 
@@ -269,4 +286,44 @@ export async function testControl(pid: string, action: "refund" | "refund_all" |
     x.updatedAt = now;
     return x;
   }, demoTtl(recKey(pid)));
+}
+
+// ---------------------------------------------------------------- B3: receipt share links
+const shareKey = (t: string) => WORK_PREFIX + "pay-share:" + t;
+const sharesKey = (pid: string) => WORK_PREFIX + "pay-shares:" + pid;
+
+/** The owner makes a share link for a finished payment; previews name it only with their consent. */
+export async function createShare(pid: string, owner: string | null, previewConsent: boolean) {
+  const r = await readPayment(pid);
+  if (!r || !isOwner(r, owner)) throw new Error("Only the browser that made this payment can share it.");
+  if (!r.receiptNo) throw new Error("Only a completed payment can be shared.");
+  const { shareToken } = await import("./share");
+  const s = { token: shareToken(), payment: pid, previewConsent, createdAt: Math.floor(Date.now() / 1000) };
+  await store.set(shareKey(s.token), s, demoTtl(shareKey(s.token)));
+  await update<string[]>(sharesKey(pid), [], (l) => [...l, s.token], demoTtl(sharesKey(pid)));
+  return s;
+}
+export async function revokeShare(pid: string, owner: string | null, token: string) {
+  const r = await readPayment(pid);
+  if (!r || !isOwner(r, owner)) throw new Error("Only the browser that made this payment can revoke its links.");
+  const l = (await store.get<string[]>(sharesKey(pid))) ?? [];
+  if (!l.includes(token)) throw new Error("No such share link.");
+  // no delete in the store: the token is kept as revoked, so the link stops working at once
+  await store.set(shareKey(token), { token, revoked: true }, 7 * 86400);
+  await update<string[]>(sharesKey(pid), [], (x) => x.filter((t) => t !== token), demoTtl(sharesKey(pid)));
+  return { ok: true };
+}
+export async function listShares(pid: string) {
+  const l = (await store.get<string[]>(sharesKey(pid))) ?? [];
+  const out = await Promise.all(l.map((t) => store.get<{ token: string; previewConsent: boolean; createdAt: number; revoked?: boolean }>(shareKey(t))));
+  return out.filter((x): x is { token: string; previewConsent: boolean; createdAt: number } => !!x && !x.revoked);
+}
+/** What a share link shows: the payment without its tracking id, owner controls or settlement link. */
+export async function readShare(token: string) {
+  const { validToken } = await import("./share");
+  if (!validToken(token)) return null;
+  const s = await store.get<{ token: string; payment: string; previewConsent: boolean; revoked?: boolean }>(shareKey(token));
+  if (!s || s.revoked) return null;
+  const r = await readPayment(s.payment);
+  return r ? { share: s, payment: r } : null;
 }

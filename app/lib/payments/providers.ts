@@ -21,6 +21,7 @@ import { store, update } from "../store";
 import { WORK_PREFIX, demoTtl } from "../workStore";
 import { AANI_EXPIRY_SECS, methodOf, simState, type Method, type ProviderName, type ProviderOrder, type Terms } from "./model";
 import { tapConfig, tapProvider } from "./tap";
+import { ngCreateAnswer, ngErrorText, ngOrderAnswer } from "./ngeniusModel";
 
 export interface Provider {
   name: ProviderName;
@@ -44,7 +45,7 @@ function ngenius(apiKey: string, outlet: string): Provider {
   const call = async (path: string, init: RequestInit = {}) => {
     const r = await fetch(NG_BASE + path, { ...init, headers: { Authorization: "Bearer " + (await auth()), "Content-Type": "application/vnd.ni-payment.v2+json", Accept: "application/vnd.ni-payment.v2+json" }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
     const j: unknown = await r.json().catch(() => null);
-    if (!r.ok || !j) throw new Error(`N-Genius answered HTTP ${r.status}`);
+    if (!r.ok || !j) throw new Error(ngErrorText(r.status, (j as Record<string, unknown> | null) ?? null));
     return j as Record<string, unknown>;
   };
   return {
@@ -57,27 +58,11 @@ function ngenius(apiKey: string, outlet: string): Provider {
         method: "POST",
         body: JSON.stringify({ action: "PURCHASE", amount: { currencyCode: t.currency, value: t.amountFils }, merchantOrderReference: merchantRef, merchantAttributes: { redirectUrl: returnUrl, cancelUrl, skipConfirmationPage: true } }),
       });
-      const reference = typeof j.reference === "string" ? j.reference : "";
-      const href = (j._links as { payment?: { href?: unknown } } | undefined)?.payment?.href;
-      if (!reference || typeof href !== "string" || !href.startsWith("https://")) throw new Error("N-Genius did not return a payment page.");
-      return { reference, payUrl: href };
+      return ngCreateAnswer(j);
     },
     async getOrder(reference) {
       const j = await call(`/transactions/outlets/${encodeURIComponent(outlet)}/orders/${encodeURIComponent(reference)}`);
-      const amount = j.amount as { currencyCode?: unknown; value?: unknown } | undefined;
-      const pay = ((j._embedded as { payment?: unknown[] } | undefined)?.payment ?? [])[0] as { state?: unknown; _embedded?: Record<string, unknown[]> } | undefined;
-      // ASSUMPTION: refunds are listed under the payment's _embedded["cnp:refund"], each with an amount
-      const refunds = (pay?._embedded?.["cnp:refund"] ?? []) as { amount?: { value?: unknown }; state?: unknown }[];
-      const refundedFils = refunds.filter((x) => x.state !== "FAILED").reduce((t, x) => t + (Number(x.amount?.value) || 0), 0);
-      return {
-        outlet: typeof j.outletId === "string" ? j.outletId : outlet,
-        reference: typeof j.reference === "string" ? j.reference : "",
-        action: typeof j.action === "string" ? j.action : "",
-        amountFils: Number(amount?.value),
-        currency: typeof amount?.currencyCode === "string" ? amount.currencyCode : "",
-        state: typeof pay?.state === "string" ? pay.state : "UNKNOWN",
-        refundedFils,
-      };
+      return ngOrderAnswer(j, outlet);
     },
   };
 }

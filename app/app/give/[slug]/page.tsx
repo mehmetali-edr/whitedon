@@ -64,6 +64,7 @@ export default function Give({ params }: { params: Promise<{ slug: string }> }) 
       <div className="card pad grid" style={{ gap: 6 }}>
         <h1 style={{ fontSize: 24 }}>{meta.title}</h1>
         <div className="note">{meta.org} · {meta.location} · devnet, no real money</div>
+        <div className="note">A phone gift is general giving (sadaqah), never zakat. To give zakat, use <Link className="x" href="/zakat/pay">the zakat page</Link>.</div>
       </div>
 
       {archived(meta.id) ? (

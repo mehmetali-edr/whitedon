@@ -186,3 +186,61 @@ Then `POST /api/payments/[id]/zakat-match` stores one match record: the payment 
 ## Settlement simulation (test)
 
 A guest payment can be confirmed as **AED only** (the default: nothing on Solana changes) or as a **settlement simulation**, where a separate partner test key funds the campaign vault once with test tokens on a test program after the payment is verified. It is refused in today's production configuration. See [SETTLEMENT-SIMULATION.md](SETTLEMENT-SIMULATION.md).
+
+## Three ways to pay
+
+- **Solana wallet**: the donor's own wallet signs the donation on the campaign page. Zakat and sadaqah.
+- **Card** (test): `/pay-card`. N-Genius when its keys are set, else Tap test mode when a Tap test key is
+  set, else the simulation. No button names N-Genius while it is inactive.
+- **Aani** (simulated): `/pay-card`, a labelled deterministic simulator (approve, decline, expire).
+
+The phone link and QR (Blink, the KIND.gift-style page) are **general giving**, not zakat. Zakat goes
+through `/zakat/pay`, which checks it against the practice period first.
+
+## Provider answers (tested with fixtures)
+
+`lib/payments/ngeniusModel.ts` reads the N-Genius create answer (reference + https payment page), the
+order query (payment state, refunds under `cnp:refund`, failed refunds ignored, our merchant reference)
+and error answers (401/403 credentials, 404 unknown order, 409 reference used, 400/422 refused with
+its code, 5xx "nothing was charged by this call"). Error texts never repeat the raw body.
+`tests/guest-b.test.mts` checks them against fixtures shaped like the documented API. An open order is
+asked again every 5 s for a minute, then every 15 s for three minutes, then only with "Check again".
+
+## Payment links and share links
+
+- A **payment link** (`/pay-card?campaign=<slug>`) asks someone to pay.
+- The **tracking link** (`/pay-card/<id>`) is private to the person who paid: keep it.
+- A **share link** (`/pay-card/s/<token>`) shows one finished payment without its tracking id, owner
+  controls or settlement detail. The owner makes it, can make several and can revoke each one (the link
+  stops working at once). The message preview names the campaign and amount only if the owner ticks the
+  box; otherwise it is generic. The public reference on it is the receipt number's last 8 characters.
+- Give quietly keeps working: a quiet gift's share panel never shows a name.
+
+## Bank transfer (IBAN) test
+
+`lib/payments/iban.ts`: every expected transfer gets a unique reference (`WD` + 8 characters + 2 check
+digits, so a typo is caught). A synthetic bank statement (CSV: id, date, amount, currency, text) is
+matched by reference and exact amount in AED; every other line goes to a review queue with its reason
+(no reference, a typo, not ours, already paid, a wrong amount or currency, the same line twice). The
+IBAN shown in tests is made up; no bank is connected and no transfer is read.
+
+## Closed for now (no buttons)
+
+| Way | Closed because | What opens it |
+| --- | --- | --- |
+| Google Pay | needs a live merchant with the provider and Google's approval of the domain | N-Genius or Tap live keys with Google Pay enabled, the domain verified, a production review |
+| Apple Pay | needs an Apple merchant id and the domain file served from this site | an Apple Developer account, the merchant id and certificate with the provider, the domain verified |
+| Real conversion to USDC | needs a licensed partner to hold AED and release USDC | a signed agreement with a regulated on-ramp, its live API, and a key that is not in this app |
+
+## Who checks what
+
+| What | Checked by |
+| --- | --- |
+| The card was charged, refunded or charged back | the provider (its order state), read by the app |
+| The donation is in the campaign vault, for the right campaign, token and amount | the chain, read by the app (final, then verified) |
+| One donation is paid once; a second success is a duplicate for refund | the app (intent, first success wins) |
+| A settlement that did not match, a duplicate, a refund after settlement | a person (the review queue) |
+| What the charity spends | the campaign's signers and auditor on chain |
+
+After a crash the app picks up where it stopped: each step is saved before the next, the signed
+transaction is saved before it is sent, and a restart looks for it on chain before building another.
