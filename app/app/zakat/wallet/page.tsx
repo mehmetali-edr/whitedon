@@ -12,7 +12,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CAMPAIGNS, metaById } from "@/lib/catalog";
 import { canTakeGifts } from "@/lib/orgTypes";
 import { isPublicId } from "@/lib/publicTotals";
-import { MINT, USDC_MINT, confirmTx, ended, explorer, isUsdc, tokenName, usd } from "@/lib/chain";
+import { MINT, PROGRAM_ID, USDC_MINT, confirmTx, ended, explorer, isUsdc, tokenName, usd } from "@/lib/chain";
 import { buildPlanTx, preflight } from "@/lib/donate";
 import { allocate, autoReason, buildPlan, centsToUsd, parseCents, planGifts, planSplits, remainingNeed } from "@/lib/zakatAllocation";
 import { stateOf } from "@/lib/metalPricing";
@@ -36,6 +36,8 @@ import type { Review } from "@/lib/zakatReport";
 import QuietToggle from "@/components/QuietToggle";
 import { markQuiet } from "@/lib/quiet";
 import CardPayButton from "@/components/CardPayButton";
+import { checkpointBlock, endsHawl } from "@/lib/checkpoint";
+import { PENDING_TEXT, askPending, clearPending, pendingKey, readPending, savePending, type Pending } from "@/lib/zakatPending";
 
 /** Mirrors the program's rule: zakat only reaches these categories (disaster relief, scholarships). */
 const ELIGIBLE = [0, 5];
@@ -144,8 +146,22 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
   const [custom, setCustom] = useState<Record<number, string>>({});
   const [sadaqah, setSadaqah] = useState<{ campaign: number; amount: string }>({ campaign: 0, amount: "" });
   const [overpayOk, setOverpayOk] = useState(false);
+  // a checkpoint that would end the year asks once more first
+  const [endAsk, setEndAsk] = useState(false);
 
   const w = publicKey?.toBase58() ?? "";
+  // one signed payment at a time: kept until Solana and the receipt settle it (shared with /zakat/pay)
+  const program = PROGRAM_ID.toBase58();
+  const [pending, setPending] = useState<Pending | null>(null);
+  // its receipt could not be saved although it landed: the person may put it aside, knowing it is paid
+  const [unsaved, setUnsaved] = useState("");
+  useEffect(() => {
+    const look = () => setPending(readPending(localStorage, w, program));
+    look();
+    const on = (e: StorageEvent) => { if (e.key === null || e.key === pendingKey(w, program)) look(); };
+    window.addEventListener("storage", on);
+    return () => window.removeEventListener("storage", on);
+  }, [w, program]);
   const sess = useSession(); // zakat records are private: only the signed-in owner reads them
   const load = useCallback(async () => {
     if (!w || !sess.active) return setV(null);
@@ -224,6 +240,9 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
   // the estimate can be fixed for the period only from a complete valuation (every price it needs)
   const valuationOk = !!calc?.complete;
   const payBlocked = !fixed && !valuationOk;
+  // a checkpoint is signed only from a balance that was really read: a missing one would look like lost wealth
+  const checkBlock = checkpointBlock({ ready: !!saved, unread: demoTrack ? 0 : wallets.unread ?? 0, connectedUnread: includeTest && !forOther && !connectedListed && bal === null, complete: !!calc?.complete });
+  const checkEnds = !!v?.hawl && endsHawl(v.hawl.madhhab, balance, nisab);
 
   async function run(key: string, f: () => Promise<void>) {
     setBusy(key);
@@ -238,6 +257,11 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
   }
 
   const signRecord = (kind: "start" | "check") => run(kind, async () => {
+    if (kind === "check") {
+      if (checkBlock) throw new Error(checkBlock);
+      if (checkEnds && !endAsk) return setEndAsk(true);
+      setEndAsk(false);
+    }
     const startAt = kind === "start" && !demo && startDate ? Math.floor(new Date(startDate + "T00:00:00").getTime() / 1000) : undefined;
     const { record, memo } = await api<{ record: object; memo: string }>({ action: "prepare", kind, wallet: w, madhhab: madhhab ?? undefined, balance, nisab, demo: kind === "start" && demo, person: ph, startAt });
     const sig = await sendMemo(connection, wallet, memo);
@@ -248,6 +272,9 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
 
   const pay = () => run("pay", async () => {
     if (!publicKey) return setVisible(true);
+    // read again here: another tab may have signed one in the meantime
+    const waiting = readPending(localStorage, w, program);
+    if (waiting) { setPending(waiting); throw new Error("An earlier payment is still waiting. Check it below before paying again."); }
     if (blocked) throw new Error("Fix the shared wallet in step 1 first.");
     if (plan.errors.length) throw new Error(plan.errors[0]);
     if (payBlocked) throw new Error("Some prices are missing, so the estimate is not complete yet.");
@@ -258,21 +285,31 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
     tx.add(memoIx(publicKey, memo));
     const problem = await preflight(connection, tx, publicKey, centsToUsd(plan.total));
     if (problem) throw new Error(problem.reason + (problem.faucet ? " Use “Get test dollars” on the home page first." : ""));
+    // its own blockhash, so a transaction that can no longer land can be told apart later
+    const bh = await connection.getLatestBlockhash();
+    tx.recentBlockhash = bh.blockhash;
+    tx.lastValidBlockHeight = bh.lastValidBlockHeight;
     const sig = await sendTransaction(tx, connection);
-    await confirmTx(connection, sig);
-    const nv = await api<View>({ action: "commit", record, sig });
-    setV(nv);
+    const p: Pending = { record, sig, label: usd(centsToUsd(plan.total), 2), at: Date.now(), lastValid: bh.lastValidBlockHeight, ...(quiet ? { quiet: true } : {}) };
+    savePending(localStorage, w, program, p);
+    setPending(p);
     setNiyyah(false);
-    let quietNote = "";
-    if (quiet) {
-      try {
-        if (!wallet.signMessage) throw new Error("this wallet cannot sign messages");
-        await markQuiet(sig, publicKey.toBase58(), wallet.signMessage);
-        quietNote = " Given quietly: WhiteDon will not show your wallet or the amounts (they stay public on Solana).";
-      } catch (e) {
-        quietNote = ` The payment is made, but it could not be marked as quiet: ${(e as Error).message}`;
-      }
+    try {
+      await confirmTx(connection, sig);
+    } catch (e) {
+      if (/^Transaction failed/.test((e as Error).message)) { clearPending(localStorage, w, program, sig); setPending(null); throw e; }
+      throw new Error("Solana has not confirmed this payment yet. It is kept below: check it there before paying again.");
     }
+    let nv: View;
+    try {
+      nv = await api<View>({ action: "commit", record, sig });
+    } catch (e) {
+      throw new Error(`Paid, but the receipt is not saved yet. Save it below; do not pay again. (${(e as Error).message})`);
+    }
+    clearPending(localStorage, w, program, sig);
+    setPending(null);
+    setV(nv);
+    const quietNote = quiet ? await quietly(sig) : "";
     refresh();
     refreshUsdc();
     refreshChain();
@@ -280,6 +317,31 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
     setSadaqah({ campaign: 0, amount: "" });
     setOverpayOk(false);
     setMsg({ ok: true, text: `Zakat of ${usd(zakatTotal, 2)} paid in one signature and checked against the donation records on Solana. Left for this period: ${usd(nv.period.remaining, 2)}. Start the next period yourself when it begins.${quietNote}`, sig });
+  });
+
+  const quietly = async (sig: string) => {
+    try {
+      if (!publicKey || !wallet.signMessage) throw new Error("this wallet cannot sign messages");
+      await markQuiet(sig, publicKey.toBase58(), wallet.signMessage);
+      return " Given quietly: WhiteDon will not show your wallet or the amounts (they stay public on Solana).";
+    } catch (e) {
+      return ` The payment is made, but it could not be marked as quiet: ${(e as Error).message}`;
+    }
+  };
+
+  /** A payment still waiting: what Solana says, then its receipt. Never a second payment. */
+  const settle = (p: Pending) => run("settle", async () => {
+    const st = await askPending(p);
+    if (st === "unknown") throw new Error(PENDING_TEXT.unknown);
+    if (st === "landed" && p.record) await api<View>({ action: "commit", record: p.record, sig: p.sig }).catch((e) => { setUnsaved(p.sig); throw e; });
+    clearPending(localStorage, w, program, p.sig);
+    setPending(null);
+    if (st !== "landed") return setMsg({ ok: false, text: PENDING_TEXT[st] });
+    const q = p.quiet ? await quietly(p.sig) : "";
+    // the receipt may belong to another person of the list: this person's own view is read again
+    await load();
+    refresh(); refreshUsdc(); refreshChain();
+    setMsg({ ok: true, text: `That payment is on Solana${p.record ? " and its receipt is saved" : ""}.${q}`, sig: p.sig });
   });
 
   // R02: fixes the period's amount without paying (one signed memo, no receipt), so a payment made on
@@ -553,7 +615,12 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
                       <summary className="note">More options</summary>
                       <div className="grid" style={{ gap: 6, marginTop: 6 }}>
                         <span className="note">{v.hawl.declaredStart ? "Your date: " : "Started "}{new Date(v.hawl.startedAt * 1000).toLocaleString()} · <a className="x" href={explorer("tx", v.hawl.startTx)} target="_blank" rel="noreferrer">signed ↗</a> · {v.hawl.checks.length} checkpoint{v.hawl.checks.length === 1 ? "" : "s"}</span>
-                        {!complete && <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={busy !== null} onClick={() => signRecord("check")}>{busy === "check" ? "Signing…" : "Record a checkpoint (sign)"}</button>}
+                        {!complete && <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={busy !== null || !!checkBlock} onClick={() => signRecord("check")}>{busy === "check" ? "Signing…" : "Record a checkpoint (sign)"}</button>}
+                        {!complete && checkBlock && <span className="note">{checkBlock}</span>}
+                        {!complete && !checkBlock && endAsk && checkEnds && <div className="verdict hold grid" role="alert" style={{ gap: 8 }}>
+                          <span><b>This would end your zakat year.</b> The figure read now is {usd(balance, 2)}{v.hawl.madhhab === "hanafi" ? "" : `, below the nisab of ${usd(nisab, 2)}`}. Sign only if that is really all you have; check your wallets and your list first.</span>
+                          <span className="row wrap" style={{ gap: 8 }}><button className="btn sm" disabled={busy !== null} onClick={() => signRecord("check")}>Yes, sign and end this year</button><button className="btn ghost sm" onClick={() => setEndAsk(false)}>Keep my year running</button></span>
+                        </div>}
                         {!v.hawl.demo && (
                           <button className="linkish note" style={{ justifySelf: "start" }} onClick={() => {
                             const a = document.createElement("a");
@@ -644,7 +711,15 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
                 <div><b>Total payment</b><b>{usd(centsToUsd(plan.total), 2)}</b></div>
                 <div className="note">Remaining zakat <span>{usd(centsToUsd(plan.remainingAfter), 2)}</span></div>
               </div>
-              <button className="btn" disabled={!complete || !niyyah || (forOther && !onBehalf) || busy !== null || plan.errors.length > 0 || payBlocked || blocked || !chosen} onClick={pay}>
+              {pending && <div className="verdict hold grid" role="alert" style={{ gap: 8 }}>
+                <span><b>A payment is still waiting.</b> {pending.label}: it was signed, but {pending.record ? "its receipt is not saved yet" : "Solana has not confirmed it yet"}. A new payment opens only after this one is checked.</span>
+                <span className="row wrap" style={{ gap: 10 }}>
+                  <button className="btn sm" disabled={busy !== null} onClick={() => settle(pending)}>{busy === "settle" ? "Checking…" : pending.record ? "Check it and save the receipt" : "Check it"}</button>
+                  <a className="x" href={explorer("tx", pending.sig)} target="_blank" rel="noreferrer">See it on Solana ↗</a>
+                  {unsaved === pending.sig && <button className="linkish note" onClick={() => { clearPending(localStorage, w, program, pending.sig); setPending(null); }}>Put it aside: I know it is already paid</button>}
+                </span>
+              </div>}
+              <button className="btn" disabled={!!pending || !complete || !niyyah || (forOther && !onBehalf) || busy !== null || plan.errors.length > 0 || payBlocked || blocked || !chosen} onClick={pay}>
                 {busy === "pay" ? "Waiting for your wallet…" : `Pay ${usd(centsToUsd(plan.total), 2)} in one signature`}
               </button>
               <div className="note">Devnet: you pay in test dollars, which have no real value.</div>

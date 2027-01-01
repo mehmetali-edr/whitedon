@@ -47,12 +47,25 @@ export const looksLikeSolana = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.te
 export const addressKind = (s: string): "solana" | "evm" | null => (isEvmAddress(s) ? "evm" : looksLikeSolana(s) ? "solana" : null);
 export const looksLikeAddress = (s: string) => addressKind(s) !== null;
 
+/** One spelling per wallet: an EVM address is the same wallet in any letter case; Solana's is not. */
+export const normalAddress = (s: string) => (isEvmAddress(s) ? s.trim().toLowerCase() : s.trim());
+/** A saved list with one entry per wallet (older lists may hold the same EVM wallet twice). */
+export function normalList<T extends { address: string; net: string }>(list: T[]): T[] {
+  const seen = new Set<string>();
+  return list.flatMap((w) => {
+    const address = normalAddress(String(w.address)), k = w.net + ":" + address;
+    if (seen.has(k)) return [];
+    seen.add(k);
+    return [{ ...w, address }];
+  });
+}
+
 /** Add a wallet unless that address and network are already listed. At most 10 wallets. */
 export function addWallet(list: WalletEntry[], w: WalletEntry): WalletEntry[] {
-  const address = w.address.trim();
+  const address = normalAddress(w.address);
   const kind = addressKind(address);
   if (!kind || (kind === "evm") !== (w.net === "evm")) return list;
-  if (list.some((x) => x.address === address && x.net === w.net)) return list;
+  if (list.some((x) => normalAddress(x.address) === address && x.net === w.net)) return list;
   return [...list, { ...w, address }].slice(0, 10);
 }
 

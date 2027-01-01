@@ -4,6 +4,7 @@
 import { PEG_BP } from "./payments/prefill";
 import type { PaymentRecord } from "./payments/model";
 import type { Hawl, ZakatState } from "./hawl";
+import type { DirectClass } from "./statement";
 
 /** period: count it toward my current period · separate: a payment of its own · other: pay for someone else */
 export type Choice = "period" | "separate" | "other";
@@ -177,6 +178,20 @@ export async function claimOnce(io: { get(k: string): Promise<GuestMatch | null>
     await io.set(key, m);
     return m;
   });
+}
+
+/**
+ * A zakat gift that no saved receipt names, by its transaction's memos: no zakat memo = given on a
+ * campaign page (mine); a zakat-wallet memo = the track it was prepared for. "zakat-once" records are
+ * made only for someone else, so one that is not remembered any more is still never counted as mine.
+ */
+export function directClassOf(memos: string[], intents: { memo: string; track: string; demo?: boolean }[], demoTrack: string): DirectClass {
+  const once = memos.filter((x) => x.startsWith("whitedon:zakat-once:"));
+  const mine = memos.filter((x) => x.startsWith("whitedon:zakat:"));
+  if (!once.length && !mine.length) return "page";
+  const i = intents.find((x) => once.includes(x.memo) || mine.includes(x.memo));
+  if (i) return i.demo || i.track === demoTrack ? "demo" : i.track === "me" ? "pending" : "other";
+  return once.length ? "other" : "pending";
 }
 
 // ---------------------------------------------------------------- saving a receipt late
