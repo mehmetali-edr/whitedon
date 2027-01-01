@@ -285,7 +285,7 @@ export async function testControl(pid: string, action: "refund" | "refund_all" |
     });
     return verify(pid, "demo");
   }
-  const step: Step = { at: now, source: "test control (preview)", evidence: action === "settle" ? "test settlement report" : action === "allocate" ? `test allocation note from ${r.terms.recipient}` : "simulated delivery record" };
+  const step: Step = { at: now, source: "test control (preview)", evidence: action === "settle" ? "test settlement report" : action === "allocate" ? `test allocation note from ${r.terms.recipient}` : "test delivery record" };
   // keep every key of this payment alive together, so none is left behind when the others expire
   await store.set(orderKey(ref), pid, demoTtl(orderKey(ref)));
   if (r.provider === "simulated") await updateSim(ref, () => {});
