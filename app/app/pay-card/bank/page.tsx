@@ -52,13 +52,13 @@ export default function BankTest() {
             <tr><td>State</td><td style={{ textAlign: "right" }}>{t.matched ? `matched to statement line ${t.matched}` : "waiting for the bank statement"}</td></tr>
           </tbody></table>
           <div className="note">The reference ends in two check digits, so a typo is caught instead of matching the wrong gift.</div>
-          <button className="btn ghost" style={{ justifySelf: "start" }} disabled={busy} onClick={async () => { const j = await post({ action: "simulate", ref: t.ref }); if (j) { setRes(j); if (j.transfer) setT(j.transfer); } }}>Simulate the bank statement</button>
+          <button className="btn ghost" style={{ justifySelf: "start" }} disabled={busy} onClick={async () => { const j = await post({ action: "simulate", ref: t.ref }); if (j) { setRes(j); if (j.transfer) setT(j.transfer); } }}>Make a test bank statement</button>
         </section>
       )}
 
       {res && (
         <section className="card pad grid" style={{ gap: 10 }}>
-          <h2 style={{ fontSize: 19 }}>Synthetic statement</h2>
+          <h2 style={{ fontSize: 19 }}>Test bank statement</h2>
           <div className="note">Five lines: a wrong amount, the exact transfer, a typo in the reference, no reference, and the exact line again.</div>
           <b>Matched ({res.matched.length})</b>
           {res.matched.length ? <ul className="note" style={{ margin: 0, paddingLeft: 18 }}>{res.matched.map((m) => <li key={m.line.id}>{m.line.id} · {aed(m.line.amountFils)} · “{m.line.text}”</li>)}</ul> : <div className="note">None: this transfer was already matched.</div>}

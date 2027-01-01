@@ -76,6 +76,13 @@ test("A1: the simulation cannot run in today's production configuration, and eac
   // production today: no flag, the live program, devnet, provider test, no partner key
   assert.match(simProblem({ program: LIVE, liveProgram: LIVE, genesis: GENESIS.devnet, rpc: "https://x", providerTest: true, partnerKey: false })!, /off here/);
   assert.match(simProblem({ ...base, program: LIVE })!, /live program/);
+  assert.match(simProblem({ ...base, program: LIVE, liveFlag: "yes" })!, /live program/, "only the exact value on opens it");
+  // the second switch opens the live program on devnet, and nothing else
+  assert.equal(simProblem({ ...base, program: LIVE, liveFlag: "on" }), null);
+  assert.match(simProblem({ ...base, program: LIVE, liveFlag: "on", genesis: GENESIS.mainnet })!, /mainnet/);
+  assert.match(simProblem({ ...base, program: LIVE, liveFlag: "on", flag: undefined })!, /off here/);
+  assert.match(simProblem({ ...base, program: LIVE, liveFlag: "on", providerTest: false })!, /test mode/);
+  assert.match(simProblem({ ...base, program: LIVE, liveFlag: "on", partnerKey: false })!, /key/);
   assert.match(simProblem({ ...base, genesis: GENESIS.mainnet })!, /mainnet/);
   assert.match(simProblem({ ...base, genesis: GENESIS.testnet })!, /testnet/);
   assert.match(simProblem({ ...base, genesis: null })!, /could not be confirmed/);
@@ -250,7 +257,8 @@ test("A7 + A10: the public side carries no identity or payment key; the partner'
   const s = await settler(st, ch, () => NOW).onPayment(pay());
   const pub = JSON.stringify(publicGift(s!));
   for (const secret of ["P1", "I1", s!.id]) assert.ok(!pub.includes(secret), secret);
-  assert.match(pub, /settlement partner \(simulation\)/);
+  assert.match(pub, /WhiteDon settlement partner \(test\)/);
+  assert.ok(!/simulat/i.test(JSON.parse(pub).partner), "no 'simulation' wording on screen");
   assert.equal(s!.partner, "PARTNER", "the donor on chain is the partner, never the guest");
 });
 

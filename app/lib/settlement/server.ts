@@ -42,7 +42,7 @@ function providerTest() {
 }
 
 export async function simEnv(): Promise<SimEnv> {
-  return { flag: process.env.GUEST_SETTLEMENT_SIM, program: PROGRAM_ID.toBase58(), liveProgram: cfg.programId, genesis: await genesisHash(), rpc: RPC, providerTest: providerTest(), partnerKey: !!partnerKey() };
+  return { flag: process.env.GUEST_SETTLEMENT_SIM, liveFlag: process.env.GUEST_SETTLEMENT_LIVE, program: PROGRAM_ID.toBase58(), liveProgram: cfg.programId, genesis: await genesisHash(), rpc: RPC, providerTest: providerTest(), partnerKey: !!partnerKey() };
 }
 /** Why the simulation cannot run here, or null. Checked when the person confirms, and again before signing. */
 export const simUnavailable = async () => simProblem(await simEnv());
@@ -74,7 +74,7 @@ export async function settleAfter(p: Parameters<ReturnType<typeof settler>["onPa
 
 /** A new synthetic quote for a blocked settlement (the old one expired): the person confirms it first. */
 export async function setQuote(k: string, q: Settlement["quote"]) {
-  return storePort.update(k, (cur) => (cur && cur.state === "planned" ? { ...cur, quote: q, blocked: undefined, events: [...cur.events, { at: q.at, note: `new synthetic quote confirmed: ${q.units} token units` }], updatedAt: q.at } : cur));
+  return storePort.update(k, (cur) => (cur && cur.state === "planned" ? { ...cur, quote: q, blocked: undefined, events: [...cur.events, { at: q.at, note: `new test rate confirmed: ${q.units} token units` }], updatedAt: q.at } : cur));
 }
 
 /** The partner's public address (for labels), or null. */

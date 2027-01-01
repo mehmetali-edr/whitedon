@@ -134,3 +134,77 @@ Before signing, the engine reads the partner's test-token account and SOL. Too l
 "blocked" with a plain reason ("The settlement partner's test wallet has $X in test tokens and this
 settlement needs $Y…") and waits; no attempt is used up. The partner on the preview was topped up to
 3,428.18 test dollars and 0.068 SOL (at least 12 payments of AED 1,000).
+
+## On the live site (devnet, test tokens)
+
+The settlement can run on the live program only with a **second** explicit switch:
+`GUEST_SETTLEMENT_SIM=on` **and** `GUEST_SETTLEMENT_LIVE=on`. Every other check stays: the devnet genesis
+hash (mainnet and testnet are refused), the provider in test mode, the partner key present. Without the
+second switch the live program is refused as before.
+
+### Kept out of the headline numbers
+
+`lib/simGifts.ts` splits the partner's gifts out of the chain snapshot in ONE place (`getState` →
+`fetchState`), so every screen and `/api/state` get the same split:
+
+- `campaign.raised`, `zakatRaised`, `donationCount` are the real givers' figures; `campaign.sim` holds the
+  partner's part; `state.donations` holds real gifts only; `state.simDonations` the partner's.
+- `chainOf(c)` restores the chain's own figures where the arithmetic needs them: the vault and what is
+  left (`fundTotals`), refund pools and the donation index (`refundStatus`), what an invoice can use
+  (`auditor`).
+- `fundTotals` returns `raised` (real) and `simulated` separately; `vault = raised + simulated − spent −
+  refunded`. Screens show the partner's part as its own line: "Card payments (test): $X".
+- Partners are recognised by address: `NEXT_PUBLIC_SETTLEMENT_PARTNER` plus the earlier ones in
+  `NEXT_PUBLIC_SETTLEMENT_PARTNERS` (comma-separated), so replacing the key keeps old gifts split.
+
+Places that read raised, donationCount or the donation list, all through the split snapshot: home
+(`publicTotals`: raised, donors, zakat, feed), campaign page (stats, progress bar, donor list), campaign
+shelf and cards, impact, ledger, org page, badges, zakat wallet / statement / pay, track (a partner gift is
+not found by track: it is not a guest's gift), receipts and PDF (`ReceiptButton`, `ReceiptPath`), the
+assistant (remaining need), remaining need for card and zakat payments (`checkRecipient`,
+`zakatAllocation.remainingNeed`), the activity feed (`Motion`), `/api/state`. `donateTx` and the settlement
+engine read the chain accounts directly (they need the real on-chain index).
+
+### Remaining need
+
+The program does not limit a gift by the goal (`create_campaign` only requires `goal > 0`; `donate` has no
+cap), and nothing closes a campaign when it is full: closing is an explicit signed step. The limit is only
+in the app (`remainingNeed`), and it uses the real figure, so the partner's gifts can never fill or close a
+campaign for real givers.
+
+### Daily limits
+
+Reserved under one store key per UTC day, before any order is opened (`lib/settlement/limits.ts`,
+`createPayment`): 3 payments per browser, 6 per network (hashed IP), and a site total of
+`GUEST_SETTLEMENT_DAILY_AED` (default AED 20,000). A payment is counted once (by its confirmed quote), also
+when it is retried. Over a limit the person is told plainly and can choose "Keep it in dirhams". A reserved
+payment that is never paid still counts for the day. The partner balance check before signing stays.
+
+### Store safety on production
+
+- Production has its own `GUEST_STORE_PREFIX`, so the guest-checkout records never share keys with
+  previews ("dubai-preview:") or with live data; the prefix must match `dubai-…:`/`guest-…:`.
+- New fields on payment records (`intent`, `settleQuote`, `opening`, `duplicateOf`) are optional: old
+  records read as before. New keys: `settle:*`, `pay-intent:*`, `pay-dupes`, `pay-share(s):*`,
+  `iban-exp:*`, `iban-review`, `settle-day`, all under the prefix and with the demo expiry.
+- Zakat records on the live program keep their unprefixed keys (`lib/programScope.ts`).
+- Rollback to `78cf297` (the main before this merge) reads everything written since: it ignores the new
+  keys and fields. One thing differs after a rollback: that code does not know the partner, so the
+  partner's test gifts would count as a donor and in raised again. Switch `GUEST_SETTLEMENT_LIVE` off first.
+
+### Production steps
+
+1. Tag the main before the merge (`pre-card-to-vault` at `78cf297`) and note the current production
+   deployment for `vercel promote`.
+2. Make a NEW partner key for production (never the preview's), kept in `.keys/` (gitignored). Fund it with
+   test tokens (the org key is the tUSD mint authority) and a little devnet SOL from the org wallet (keep
+   at least 0.6 SOL there).
+3. Production variables: `GUEST_SETTLEMENT_SIM=on`, `GUEST_SETTLEMENT_LIVE=on`, `GUEST_SETTLEMENT_KEY`
+   (sensitive, piped, never printed), `NEXT_PUBLIC_SETTLEMENT_PARTNER` (its address),
+   `NEXT_PUBLIC_SETTLEMENT_PARTNERS` (the preview partner too), `GUEST_SETTLEMENT_DAILY_AED=20000`. Never
+   `NEXT_PUBLIC_PROGRAM_ID` (a preview setting for card-to-vault only).
+4. Merge card-to-vault into main with a merge commit, push, wait for the deploy.
+5. Check: pages answer 200; `/api/state` is the live program; headline totals unchanged; one small card
+   payment reaches the vault once and does not move the totals.
+6. Rollback: remove `GUEST_SETTLEMENT_LIVE` in production and redeploy (stops new settlements); if that is
+   not enough, promote the noted deployment; revert the merge commit for the code.

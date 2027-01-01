@@ -1,4 +1,6 @@
 "use client";
+import { fundTotals } from "@/lib/fundAccounting";
+import SimLine from "@/components/SimLine";
 import { use, useState } from "react";
 import Link from "next/link";
 import ZakatPayLink from "@/components/ZakatPayLink";
@@ -86,6 +88,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
               <div className="stat"><b>{usd(c ? fundOf(c).vault : 0)}</b><span>in the vault{c && fundOf(c).refunded ? ` (${usd(fundOf(c).refunded)} refunded)` : ""}</span></div>
               <div className="stat"><b>{donations.length}</b><span>donations</span></div>
             </div>
+            {c?.sim && c.sim.raised > 0 && <SimLine f={fundTotals(c, donations)} />}
             {c?.ext && (
               <div className="row wrap" style={{ gap: 8 }}>
                 {ended(c) ? (

@@ -174,7 +174,7 @@ export function amounts(r: PaymentRecord) {
 
 /** How a payment's provider is named on the page and the record. */
 export function providerLabel(p: ProviderName): string {
-  return p === "tap" ? "Tap test payment" : p === "ngenius" ? "N-Genius order" : "simulated provider";
+  return p === "tap" ? "Tap test payment" : p === "ngenius" ? "N-Genius order" : "built-in test payment page";
 }
 
 /** The four steps, each with its own evidence; a missing one says what it waits for and who gives it. */

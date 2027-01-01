@@ -78,7 +78,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
 
   if (err && !v) return (
     <div className="card pad grid" style={{ gap: 10, maxWidth: 560, margin: "40px auto" }}>
-      <div className="row between"><b>Test payment not found</b><span className="chip warn">Test</span></div>
+      <b>Test payment not found</b>
       <div className="note">{err === "No such test payment." ? "There is no test payment with this reference. Check the link you were given; references are long and exact." : err}</div>
       <div className="row wrap" style={{ gap: 8 }}><Link className="btn" href="/pay-card">Start a test payment</Link><Link className="btn ghost" href="/zakat">Back to zakat</Link></div>
     </div>
@@ -89,7 +89,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   const nx = nextFor({ state: v.state, method: v.method, kept: a.kept, reason: v.reason, closesItself: v.provider === "tap", testControls: v.testControls, resumable: !!v.resumeUrl, settled: !!v.steps[1].done, allocated: !!v.steps[2].done, delivered: !!v.steps[3].done });
   // fix 7: a simulation payment has ONE timeline (below) and one money table; the AED-only steps are not shown
   const simMode = v.mode === "settlement_sim";
-  const SIM_NEXT: Record<string, string> = { planned: "Paid. Next, the settlement partner (simulation) funds the campaign vault.", signed: "The partner's transaction is signed and being sent.", submitted: "The partner's transaction is on its way to Solana.", confirmed: "It landed on Solana; WhiteDon checks it once it is final.", verified: "Done: the full converted amount is in the campaign vault, checked on chain. The campaign's own steps follow below.", needs_review: "Kept for review: see the settlement below." };
+  const SIM_NEXT: Record<string, string> = { planned: "Paid. Next, the WhiteDon settlement partner (test) sends it to the campaign vault.", signed: "The partner's transaction is signed and being sent.", submitted: "The partner's transaction is on its way to Solana.", confirmed: "It landed on Solana; WhiteDon checks it once it is final.", verified: "Done: the full converted amount is in the campaign vault, checked on chain. The campaign's own steps follow below.", needs_review: "Kept for review: see the settlement below." };
   const simText = simMode && paidOk ? (v.settlement?.blocked ? `Waiting: ${v.settlement.blocked}` : SIM_NEXT[v.settlement?.state ?? "planned"]) : null;
   const act = simText ? null : nx.action;
   // a payment that ended without money reaching the charity: no step is still waiting
@@ -101,7 +101,8 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
     <>
       <div className="section-title page-hero">
         <div>
-          <h1 style={{ fontSize: 28 }}>{STATE[v.state]} <span className="chip warn" style={{ verticalAlign: "middle" }}>Test</span></h1>
+          <h1 style={{ fontSize: 28 }}>{STATE[v.state]}</h1>
+          <div className="note">Test payment · Solana devnet</div>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>{v.terms.purpose === "zakat" ? "Zakat" : "Sadaqah"} by {methodName(v.method)} to {v.terms.recipient} (sample), for “{v.terms.title}”. Tracking reference <span className="mono">{v.id}</span>.</p>
         </div>
       </div>
@@ -112,7 +113,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
             <span><b>Next:</b> {simText ?? nx.text}</span>
             {act?.kind === "resume" && v.resumeUrl && <Link className="btn sm" href={v.resumeUrl}>{act.label}</Link>}
             {act?.kind === "retry" && (v.canRetry ? <button className="btn sm" disabled={busy} onClick={retry}>Try again (the same donation)</button> : <Link className="btn sm" href="/pay-card">{act.label}</Link>)}
-            {v.provider === "tap" && v.state === "pending" && <Link className="btn ghost sm" href="/pay-card?sim=1">Use the simulated card instead (new order)</Link>}
+            {v.provider === "tap" && v.state === "pending" && <Link className="btn ghost sm" href="/pay-card?sim=1">Use the built-in test card page instead (new order)</Link>}
             {act?.kind === "zakat" && <Link className="btn sm" href="/zakat">{act.label}</Link>}
             {act?.kind === "recheck" && <button className="btn sm" onClick={() => load()}>{act.label}</button>}
             {act?.kind === "controls" && <a className="btn sm" href="#test-controls">{act.label}</a>}
@@ -149,14 +150,15 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
               </>}
             </tbody>
           </table>
-          {v.mode === "settlement_sim" ? <div className="note">Settlement simulation: after the payment was verified, the settlement partner (simulation) gives the full converted amount to the vault with test tokens. That gift is the partner&apos;s, not yours, and it is never counted as a second payment of yours. This payment is linked to a zakat period only if you count it toward your practice period below.</div> : <div className="note">AED only: not a Solana donation. It is not in the campaign&apos;s vault or its totals on Solana, and it is not linked to a zakat period unless you count it toward your practice period below.</div>}
+          {v.mode === "settlement_sim" ? <div className="note">After the payment was confirmed, the WhiteDon settlement partner (test) sends the full converted amount to the vault with test tokens. That gift is the partner&apos;s, not yours, and it is never counted as a second payment of yours. This payment is linked to a zakat period only if you count it toward your practice period below.</div> : <div className="note">AED only: not a Solana donation. It is not in the campaign&apos;s vault or its totals on Solana, and it is not linked to a zakat period unless you count it toward your practice period below.</div>}
           {v.duplicateOf && <div className="note" style={{ color: "var(--warn)" }}>A second real charge of the same donation: kept, in the review queue, and never funded.</div>}
         </aside>
       </div>
       {v.receiptNo && (
         <section className="card pad grid" style={{ gap: 8, marginTop: 16 }}>
-          <div className="row between"><h2 style={{ fontSize: 19 }}>Test payment record</h2><span className="chip warn">Test</span></div>
-          <div className="note">Record {v.receiptNo} · {v.paidAt ? when(v.paidAt) : ""} · {filsText(a.gross)} as {v.terms.purpose} to {v.terms.recipient} for “{v.terms.title}”. {v.provider === "simulated" ? "Made with the simulated payment page: no money moved." : v.provider === "tap" ? "Read from Tap in test mode, made with a test card: no real money moved." : "Read from the payment provider."} This is not the charity&apos;s official receipt.</div>
+          <h2 style={{ fontSize: 19 }}>Test payment record</h2>
+          <div className="note">Test payment · Solana devnet</div>
+          <div className="note">Record {v.receiptNo} · {v.paidAt ? when(v.paidAt) : ""} · {filsText(a.gross)} as {v.terms.purpose} to {v.terms.recipient} for “{v.terms.title}”. {v.provider === "simulated" ? "Made on the built-in test payment page: no money moved." : v.provider === "tap" ? "Read from Tap in test mode, made with a test card: no real money moved." : "Read from the payment provider."} This is not the charity&apos;s official receipt.</div>
           <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => print()}>Print or save as PDF</button>
         </section>
       )}
@@ -164,7 +166,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
       {v.mine && v.terms.purpose === "zakat" && <PracticeMatch id={v.id} completed={v.state === "succeeded"} />}
       {paidOk && origin && (
         <section className="card pad grid" style={{ gap: 10, marginTop: 16 }}>
-          <div className="row between"><h2 style={{ fontSize: 19 }}>Share or keep this page</h2><span className="chip warn">Test</span></div>
+          <h2 style={{ fontSize: 19 }}>Share or keep this page</h2>
           {v.mine ? <ReceiptShares id={v.id} title={v.terms.title} origin={origin} /> : <SharePanel url={`${origin}/pay-card/${v.id}`} title={v.terms.title} quiet={false} sees="this test payment: the campaign, the amount, how it was paid and each step with its evidence. Nothing about your wealth, a wallet or other gifts." />}
           <div className="row wrap" style={{ gap: 8 }}><Link className="btn ghost sm" href="/zakat">Back to zakat</Link><Link className="btn ghost sm" href="/pay-card">Make another test payment</Link></div>
         </section>
@@ -178,7 +180,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
             <button className="btn ghost sm" disabled={busy || !v.steps[1].done || !!v.steps[2].done} onClick={() => control("allocate")}>Allocate to the campaign</button>
             <button className="btn ghost sm" disabled={busy || !v.steps[2].done || !!v.steps[3].done} onClick={() => control("deliver")}>Record the delivery</button>
           </div>}
-          {v.refundControls === false ? <div className="note">Refunds and chargebacks are shown on simulated payments only: this Tap test payment is not refunded from here.</div> : <div className="row wrap" style={{ gap: 8 }}>
+          {v.refundControls === false ? <div className="note">Refunds and chargebacks are shown on built-in test page payments only: this Tap test payment is not refunded from here.</div> : <div className="row wrap" style={{ gap: 8 }}>
             <label className="note">Refund AED <input className="input" style={{ maxWidth: 90 }} inputMode="decimal" value={refund} onChange={(e) => setRefund(e.target.value)} /></label>
             <button className="btn ghost sm" disabled={busy || !paidOk} onClick={() => control("refund", Math.round(Number(refund) * 100))}>Refund part</button>
             <button className="btn ghost sm" disabled={busy || !paidOk} onClick={() => control("refund_all")}>Refund all</button>

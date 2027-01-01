@@ -69,13 +69,14 @@ export default function PayCard() {
     <>
       <div className="section-title page-hero">
         <div>
-          <h1 style={{ fontSize: 30 }}>Give by card or Aani <span className="chip warn" style={{ verticalAlign: "middle" }}>Test</span></h1>
+          <h1 style={{ fontSize: 30 }}>Give by card or Aani</h1>
+          <div className="note">Test payment · Solana devnet</div>
           <p className="muted" style={{ margin: "8px 0 0", maxWidth: 700 }}>Give in dirhams to a sample campaign without a wallet. No real money moves.</p>
         </div>
       </div>
       <div className="card pad grid" style={{ gap: 14, maxWidth: 640 }}>
         <div className="note" style={{ borderLeft: "3px solid var(--warn)", paddingLeft: 10 }}>
-          <b>Test payment.</b> {prov?.name === "tap" && !sim ? "Card payments go to Tap's test page, where you type a test card." : "The payment page is a simulation and asks for no card or bank details."} WhiteDon never sees a card number, a CVV or a bank login: a real provider takes them on its own page, and Aani is approved in your own bank app. The Aani option here is simulated and not connected to Aani. With <b>AED only</b> a payment here is <b>not</b> a Solana donation: it does not show in the campaign&apos;s vault or totals on Solana. With the <b>settlement simulation</b>, a separate partner test key gives test tokens to the vault after the payment is verified; that gift is the partner&apos;s, labelled “Simulation”. Neither is linked to a zakat period unless you count it toward your practice period. You get a test payment record, not the charity&apos;s official receipt.
+          <b>Test payment.</b> {prov?.name === "tap" && !sim ? "Card payments go to Tap's test page, where you type a test card." : "The built-in test payment page asks for no card or bank details."} WhiteDon never sees a card number, a CVV or a bank login: a real provider takes them on its own page, and Aani is approved in your own bank app. The Aani option here is simulated and not connected to Aani. With <b>AED only</b> a payment here is <b>not</b> a Solana donation: it does not show in the campaign&apos;s vault or totals on Solana. With the <b>settlement simulation</b>, a separate partner test key gives test tokens to the vault after the payment is verified; that gift is the partner&apos;s, labelled “Simulation”. Neither is linked to a zakat period unless you count it toward your practice period. You get a test payment record, not the charity&apos;s official receipt.
         </div>
         {!q ? (
           <>
@@ -105,22 +106,22 @@ export default function PayCard() {
               {fils && inLimits(fils) && <span className="note">{filsText(fils)}. {method === "aani" ? `${AANI_FEE_NOTE}.` : `Fee ${filsText(exampleFee(fils))}: ${EXAMPLE_FEE_NOTE}.`}</span>}
             </label>
             <div className="grid" style={{ gap: 6 }}>
-              <span>How do you want to pay? <span className="chip warn">Test</span></span>
+              <span>How do you want to pay?</span>
               <div className="row wrap" style={{ gap: 8 }}>
                 {(["card", "aani"] as const).map((m) => {
                   const why = fils ? methodProblem(m, fils) : null;
                   return <button key={m} className={`btn sm ${method === m ? "" : "ghost"}`} aria-pressed={method === m} disabled={!!why} title={why ?? undefined} onClick={() => setMethod(m)}>{m === "card" ? "Card" : "Aani (instant bank payment)"}</button>;
                 })}
               </div>
-              <span className="note">{method === "card" ? `Debit or credit card, on the payment provider\u2019s own page. Here: ${prov?.note ?? "…"}.` : "A request to pay goes to your bank app; you approve it there. Simulated here."}</span>
+              <span className="note">{method === "card" ? `Debit or credit card, on the payment provider\u2019s own page. Here: ${prov?.note ?? "…"}.` : "A request to pay goes to your bank app; you approve it there. Here a built-in test request page stands in for it."}</span>
               {method === "card" && prov?.name === "tap" && !sim && <TapTestCard />}
-              {method === "card" && sim && <span className="note">Simulated card chosen: a made-up page, no Tap, no card details.</span>}
+              {method === "card" && sim && <span className="note">Built-in test card page chosen: no Tap, no card details.</span>}
               {fils && methodProblem("aani", fils) && <span className="note">{methodProblem("aani", fils)}</span>}
             </div>
             <div className="grid" style={{ gap: 6 }} role="radiogroup" aria-label="How this payment is accounted for">
               <span>How is this payment accounted for?</span>
-              <label className="row" style={{ gap: 8, alignItems: "flex-start" }}><input type="radio" name="mode" checked={mode === "aed_only"} onChange={() => setMode("aed_only")} /><span><b>AED only</b> (default). The payment stays in dirhams; no Solana vault changes.</span></label>
-              <label className="row" style={{ gap: 8, alignItems: "flex-start", opacity: simInfo?.available ? 1 : 0.6 }}><input type="radio" name="mode" disabled={!simInfo?.available} checked={mode === "settlement_sim"} onChange={() => setMode("settlement_sim")} /><span><b>Settlement simulation</b> <span className="chip warn">Simulation</span> After the payment is verified, {simInfo?.partner || "a settlement partner (simulation)"} gives the converted amount to the campaign vault with test tokens, on a test program.{simInfo && !simInfo.available && simInfo.reason ? <> <br /><span className="note">Not available here: {simInfo.reason}</span></> : null}</span></label>
+              <label className="row" style={{ gap: 8, alignItems: "flex-start" }}><input type="radio" name="mode" checked={mode === "aed_only"} onChange={() => setMode("aed_only")} /><span><b>Keep it in dirhams</b> (default). No Solana vault changes.</span></label>
+              <label className="row" style={{ gap: 8, alignItems: "flex-start", opacity: simInfo?.available ? 1 : 0.6 }}><input type="radio" name="mode" disabled={!simInfo?.available} checked={mode === "settlement_sim"} onChange={() => setMode("settlement_sim")} /><span><b>Send it to the campaign vault on Solana</b> Test money on Solana devnet, not real money. After the payment is confirmed, {simInfo?.partner || "the WhiteDon settlement partner (test)"} sends the amount at a test rate to the campaign vault.{simInfo && !simInfo.available && simInfo.reason ? <> <br /><span className="note">Not available here: {simInfo.reason}</span></> : null}</span></label>
             </div>
             {recipient && <div className="note">Recipient · {recipient.org} (sample) · {recipient.title}</div>}
             <button className="btn" disabled={!recipient || !purpose || !fils || !inLimits(fils) || busy || !!(fils && methodProblem(method, fils))} onClick={review}>{busy ? "Checking…" : "Review the payment"}</button>
@@ -136,12 +137,12 @@ export default function PayCard() {
                 <tr><td>Paid with</td><td style={{ textAlign: "right" }}>{methodName(q.terms.method ?? "card")} (test)</td></tr>
                 <tr><td>Amount</td><td style={{ textAlign: "right" }}><b>{filsText(q.terms.amountFils)}</b></td></tr>
                 <tr><td>Possible fee: {joinAmounts(q.terms.feeNote)}</td><td style={{ textAlign: "right" }}>{q.terms.method === "aani" ? "not known yet" : filsText(q.terms.feeFils)}</td></tr>
-                <tr><td>Accounted for as</td><td style={{ textAlign: "right" }}>{q.terms.mode === "settlement_sim" ? "Settlement simulation" : "AED only"}</td></tr>
+                <tr><td>Accounted for as</td><td style={{ textAlign: "right" }}>{q.terms.mode === "settlement_sim" ? "Sent to the campaign vault on Solana" : "Kept in dirhams"}</td></tr>
                 {q.settleQuote ? <>
                   <tr><td>Provider cost, borne by {q.settleQuote.costBorneBy}</td><td style={{ textAlign: "right" }}>{filsText(q.settleQuote.providerCostFils)}</td></tr>
                   <tr><td>Conversion cost (example)</td><td style={{ textAlign: "right" }}>{filsText(q.settleQuote.conversionCostFils)}</td></tr>
                   <tr><td><b>To the campaign vault</b> (the full amount, test tokens)</td><td style={{ textAlign: "right" }}><b>${(Number(q.settleQuote.units) / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })}</b></td></tr>
-                  <tr><td colSpan={2}>Rate {q.settleQuote.rate} AED per test dollar · {q.settleQuote.source} · version {q.settleQuote.version} · rounded {q.settleQuote.rounding} · valid until {new Date(q.settleQuote.expiresAt * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</td></tr>
+                  <tr><td colSpan={2}>Rate {q.settleQuote.rate} AED per test dollar · test rate · version {q.settleQuote.version} · rounded {q.settleQuote.rounding} · valid until {new Date(q.settleQuote.expiresAt * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</td></tr>
                 </> : <tr><td>Would reach the charity</td><td style={{ textAlign: "right" }}>{filsText(q.terms.amountFils - q.terms.feeFils)}</td></tr>}
               </tbody>
             </table>
@@ -153,7 +154,7 @@ export default function PayCard() {
           </>
         )}
         {err && <div className="note" style={{ color: "var(--warn)" }}>{err}</div>}
-        {fallback && q && <button className="btn ghost" disabled={busy} onClick={() => pay(true)}>Use the simulated card instead (made-up page, no Tap, no card details)</button>}
+        {fallback && q && <button className="btn ghost" disabled={busy} onClick={() => pay(true)}>Use the built-in test card page instead (no Tap, no card details)</button>}
       </div>
     </>
   );

@@ -7,7 +7,7 @@
 // would do (take dirhams, convert, fund the vault). No real money is converted.
 
 export type Mode = "aed_only" | "settlement_sim";
-export const PARTNER_LABEL = "WhiteDon settlement partner (simulation)";
+export const PARTNER_LABEL = "WhiteDon settlement partner (test)";
 
 // ---------------------------------------------------------------- A1: where the simulation may run
 export const GENESIS = {
@@ -19,6 +19,8 @@ export const GENESIS = {
 export type SimEnv = {
   /** GUEST_SETTLEMENT_SIM */
   flag?: string;
+  /** GUEST_SETTLEMENT_LIVE: the second, explicit switch that lets it run on the live program (devnet only) */
+  liveFlag?: string;
   /** the program this deployment talks to, and the live one */
   program: string;
   liveProgram: string;
@@ -45,10 +47,11 @@ export function clusterOf(genesis: string | null, rpc: string): "devnet" | "loca
 
 /** Why the settlement simulation cannot run here, or null when every condition holds. */
 export function simProblem(e: SimEnv): string | null {
-  if (e.flag !== "on") return "The settlement simulation is off here (GUEST_SETTLEMENT_SIM is not on).";
-  if (e.program === e.liveProgram) return "The settlement simulation never runs against the live program.";
+  if (e.flag !== "on") return "Sending to the vault is off here.";
+  // the live program needs a second explicit switch; every other check below still applies (mainnet stays impossible)
+  if (e.program === e.liveProgram && e.liveFlag !== "on") return "Sending to the vault is not switched on for the live program.";
   const c = clusterOf(e.genesis, e.rpc);
-  if (c !== "devnet" && c !== "localnet") return c === "unknown" ? "The cluster could not be confirmed as devnet or a local validator." : `The cluster is ${c}: the simulation runs only on devnet or a local validator.`;
+  if (c !== "devnet" && c !== "localnet") return c === "unknown" ? "The cluster could not be confirmed as devnet or a local validator." : `The cluster is ${c}: this runs only on Solana devnet or a local validator.`;
   if (!e.providerTest) return "The payment provider is not in test mode.";
   if (!e.partnerKey) return "The settlement partner's test key is not set here.";
   return null;
@@ -278,10 +281,10 @@ export function timeline(p: PayLike, s: Settlement | null, c: CampaignEvidence):
   const vault: EvState = !sim ? "pending" : !s ? (p.paidAt ? "pending" : "pending") : s.state === "verified" ? "done" : s.state === "needs_review" ? "unknown" : s.blocked ? "expired" : "pending";
   const campaign = (key: string, title: string, e: { at: number; ref: string } | null | undefined): TimelineEvent => ({ key, title, state: e ? "done" : "pending", ...(e ? { at: e.at, evidence: e.ref } : {}), source: "the campaign's own records on Solana", responsible: p.terms.recipient, level: "campaign-level evidence" });
   return [
-    { key: "collected", title: "Collected", state: collected, ...(p.paidAt ? { at: p.paidAt } : {}), source: p.provider === "simulated" ? "simulated provider" : p.provider === "tap" ? "Tap (test mode)" : "N-Genius (sandbox)", responsible: "the payment provider", level: "this payment" },
-    { key: "settled", title: "Settled to the charity account", state: p.settled ? "done" : sim && s?.state === "verified" ? "done" : "pending", ...(p.settled ? { at: p.settled.at, evidence: p.settled.evidence } : sim && s?.verified ? { at: s.verified.at, evidence: "simulated settlement by the partner" } : {}), source: sim ? PARTNER_LABEL : "the provider's settlement report", responsible: sim ? "the settlement partner (simulation)" : "the payment provider", level: "this payment", ...(sim ? { simulation: true as const } : {}) },
+    { key: "collected", title: "Collected", state: collected, ...(p.paidAt ? { at: p.paidAt } : {}), source: p.provider === "simulated" ? "built-in test payment page" : p.provider === "tap" ? "Tap (test mode)" : "N-Genius (sandbox)", responsible: "the payment provider", level: "this payment" },
+    { key: "settled", title: "Settled to the charity account", state: p.settled ? "done" : sim && s?.state === "verified" ? "done" : "pending", ...(p.settled ? { at: p.settled.at, evidence: p.settled.evidence } : sim && s?.verified ? { at: s.verified.at, evidence: "test settlement by the partner" } : {}), source: sim ? PARTNER_LABEL : "the provider's settlement report", responsible: sim ? "the WhiteDon settlement partner (test)" : "the payment provider", level: "this payment", ...(sim ? { simulation: true as const } : {}) },
     { key: "allocated", title: "Allocated to the campaign", state: p.allocated || (sim && s?.state === "verified") ? "done" : "pending", ...(p.allocated ? { at: p.allocated.at, evidence: p.allocated.evidence } : sim && s?.verified ? { at: s.verified.at, evidence: `campaign ${s.campaign}` } : {}), source: sim ? PARTNER_LABEL : p.terms.recipient, responsible: p.terms.recipient, level: "this payment", ...(sim ? { simulation: true as const } : {}) },
-    { key: "vault", title: "Moved to the campaign vault on Solana", state: vault, ...(s?.verified ? { at: s.verified.at, evidence: s.verified.sig } : {}), source: sim ? "Solana devnet (test program), checked by WhiteDon" : "not in this mode: AED only", responsible: sim ? "the settlement partner (simulation)" : "nobody: this payment stays in dirhams", level: "this payment", ...(sim ? { simulation: true as const } : {}) },
+    { key: "vault", title: "Moved to the campaign vault on Solana", state: vault, ...(s?.verified ? { at: s.verified.at, evidence: s.verified.sig } : {}), source: sim ? "Solana devnet (test program), checked by WhiteDon" : "not in this mode: AED only", responsible: sim ? "the WhiteDon settlement partner (test)" : "nobody: this payment stays in dirhams", level: "this payment", ...(sim ? { simulation: true as const } : {}) },
     campaign("invoice", "Invoice approved", c.invoiceApproved),
     campaign("supplier", "Supplier paid", c.supplierPaid),
     campaign("delivered", "Delivered", c.delivered),

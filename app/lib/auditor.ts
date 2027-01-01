@@ -5,6 +5,7 @@
 //
 // Two modes: Claude (when ANTHROPIC_API_KEY is set) and deterministic rules.
 // Rules always run; Claude refines the verdict and writes the explanation.
+import { chainOf } from "./simGifts";
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -83,7 +84,8 @@ export function ruleAudit(inv: InvoiceView, c: CampaignView, state: ChainState, 
     }
   }
 
-  const available = c.raised - c.spent;
+  // what the vault can pay: the chain's figures (simulated test gifts are in it too, lib/simGifts)
+  const available = chainOf(c).raised - c.spent;
   if (inv.amount > available) {
     score += 10;
     reasons.push(`Invoice exceeds the vault balance (${usd(available)}).`);

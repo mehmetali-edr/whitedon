@@ -14,7 +14,8 @@ export async function POST(req: Request) {
   try {
     const url = new URL(req.url);
     const token = ownerToken(req.headers.get("cookie")) ?? newOwnerToken();
-    const res = Response.json(await createPayment(b.quoteId, url.origin, ownerHashOf(token), undefined, b.useSimulated === true));
+    const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+    const res = Response.json(await createPayment(b.quoteId, url.origin, ownerHashOf(token), undefined, b.useSimulated === true, ownerHashOf("ip|" + ip)));
     res.headers.append("Set-Cookie", ownerCookie(token, url.protocol === "https:"));
     return res;
   } catch (e) {

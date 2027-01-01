@@ -32,8 +32,9 @@ export default async function SharedReceipt({ params }: { params: Promise<{ toke
   const ref = publicRef(r.receiptNo);
   return (
     <div className="card pad grid" style={{ gap: 10, maxWidth: 620, margin: "40px auto" }}>
-      <div className="row between"><h1 style={{ fontSize: 24 }}>{t.purpose === "zakat" ? "Zakat" : "Sadaqah"} for “{t.title}”</h1><span className="chip warn">Test</span></div>
-      <div className="note">{filsText(t.amountFils)} by {methodName(methodOf(t))} to {t.recipient} (sample){r.paidAt ? `, ${when(r.paidAt)}` : ""}. {(t.mode ?? "aed_only") === "settlement_sim" ? "Settlement simulation: a partner test key funded the campaign vault with test tokens." : "AED only: not a Solana donation."}</div>
+      <div className="row between"><h1 style={{ fontSize: 24 }}>{t.purpose === "zakat" ? "Zakat" : "Sadaqah"} for “{t.title}”</h1></div>
+      <div className="note">Test payment · Solana devnet</div>
+      <div className="note">{filsText(t.amountFils)} by {methodName(methodOf(t))} to {t.recipient} (sample){r.paidAt ? `, ${when(r.paidAt)}` : ""}. {(t.mode ?? "aed_only") === "settlement_sim" ? "Sent to the campaign vault by the WhiteDon settlement partner (test) with test tokens." : "Kept in dirhams: not a Solana donation."}</div>
       <div className="note">State: {r.state.replace("_", " ")}{ref ? ` · public reference ${ref}` : ""}</div>
       <ol className="note" style={{ paddingLeft: 18, margin: 0 }}>
         <li>Paid: {r.paidAt ? "yes" : "not yet"}</li>

@@ -1,5 +1,6 @@
 // Guest card payments (test): quotes, payments and their verification. Server only.
 // Every record sits under the work's own key prefix (lib/workStore), apart from live data.
+import type { DayUse } from "../settlement/limits";
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { store, update } from "../store";
@@ -74,7 +75,7 @@ export async function quote(slug: unknown, purpose: unknown, amountAed: unknown,
   let settleQuote: SynthQuote | undefined;
   if (terms.mode === "settlement_sim") {
     const s = await simStatus();
-    if (!s.available) throw new Error(s.reason ?? "The settlement simulation is not available here.");
+    if (!s.available) throw new Error(s.reason ?? "Sending to the vault is not available here.");
     settleQuote = synthQuote(terms.amountFils, terms.feeFils, now);
   }
   const q = id(16);
@@ -86,8 +87,11 @@ export async function quote(slug: unknown, purpose: unknown, amountAed: unknown,
 /** Tap could not make the order: the quote is kept, so the person may choose the simulated card for it. */
 export class ProviderDown extends Error {}
 
-export async function createPayment(quoteId: unknown, origin: string, ownerHash?: string, now = Math.floor(Date.now() / 1000), useSimulated = false) {
+export async function createPayment(quoteId: unknown, origin: string, ownerHash?: string, now = Math.floor(Date.now() / 1000), useSimulated = false, ipHash = "unknown") {
   if (typeof quoteId !== "string" || !/^[A-Za-z0-9_-]{20,30}$/.test(quoteId)) throw new Error("Confirm the payment again.");
+  // R03 live: a payment to a campaign vault is reserved in today's limits before anything is opened or signed
+  const peek = await store.get<Quote>(quoteKey(quoteId));
+  if (peek && !peek.used && now < peek.expiresAt && peek.terms.mode === "settlement_sim") await reserveToday(quoteId, ownerHash ?? "none", ipHash, peek.terms.amountFils, now);
   const pid = id();
   let terms: Terms | null = null;
   let sq: SynthQuote | undefined;
@@ -106,6 +110,14 @@ export async function createPayment(quoteId: unknown, origin: string, ownerHash?
   const intent: Intent = { id: id(), institution: t.recipient, campaign: t.campaign, environment, fund: t.purpose, amountFils: t.amountFils, currency: "AED", quoteId, quoteVersion: sq?.version ?? 0, mode: t.mode ?? "aed_only", attempts: [pid], ...(ownerHash ? { ownerHash } : {}), createdAt: now };
   await store.set(intentKey(intent.id), intent, demoTtl(intentKey(intent.id)));
   return openAttempt(pid, t, intent, sq, origin, ownerHash, now, useSimulated, quoteId);
+}
+
+const DAY_KEY = WORK_PREFIX + "settle-day";
+async function reserveToday(key: string, browser: string, ip: string, fils: number, now: number) {
+  const { reserve, limitsFrom } = await import("../settlement/limits");
+  let problem: string | null = null;
+  await update<DayUse | null>(DAY_KEY, null, (cur) => { const r = reserve(cur, { key, browser, ip, fils, now }, limitsFrom({ GUEST_SETTLEMENT_DAILY_AED: process.env.GUEST_SETTLEMENT_DAILY_AED })); problem = r.problem; return r.use; }, 3 * 86400);
+  if (problem) throw new Error(problem);
 }
 
 async function envOf() {
@@ -232,7 +244,7 @@ export async function requote(pid: string, owner: string | null) {
   const now = Math.floor(Date.now() / 1000);
   if (!quoteProblem(r.settleQuote, r.terms.amountFils, now)) return verify(pid, "poll");
   const q = synthQuote(r.terms.amountFils, r.terms.feeFils, now);
-  await update<PaymentRecord | null>(recKey(pid), null, (x) => (x ? { ...x, settleQuote: q, events: [...x.events, { at: now, source: "poll", state: x.state, note: `new synthetic quote confirmed: ${q.units} token units` }] } : x), demoTtl(recKey(pid)));
+  await update<PaymentRecord | null>(recKey(pid), null, (x) => (x ? { ...x, settleQuote: q, events: [...x.events, { at: now, source: "poll", state: x.state, note: `new test rate confirmed: ${q.units} token units` }] } : x), demoTtl(recKey(pid)));
   const { setQuote } = await import("../settlement/server");
   await setQuote(r.intent, q);
   return verify(pid, "poll");
@@ -265,7 +277,7 @@ export async function testControl(pid: string, action: "refund" | "refund_all" |
   const ref = r.providerOrder;
   const now = Math.floor(Date.now() / 1000);
   if (action === "refund" || action === "refund_all" || action === "chargeback") {
-    if (r.provider !== "simulated") throw new Error("Demo refunds and chargebacks work on simulated payments only; a Tap test payment is not refunded from here.");
+    if (r.provider !== "simulated") throw new Error("Demo refunds and chargebacks work on built-in test page payments only; a Tap test payment is not refunded from here.");
     await updateSim(ref, (o) => {
       if (o.state !== "CAPTURED" && o.state !== "PURCHASED") throw new Error("Only a completed payment can be refunded or charged back.");
       if (action === "chargeback") o.chargeback = true;
@@ -273,7 +285,7 @@ export async function testControl(pid: string, action: "refund" | "refund_all" |
     });
     return verify(pid, "demo");
   }
-  const step: Step = { at: now, source: "test control (preview)", evidence: action === "settle" ? "simulated settlement report" : action === "allocate" ? `simulated allocation note from ${r.terms.recipient}` : "simulated delivery record" };
+  const step: Step = { at: now, source: "test control (preview)", evidence: action === "settle" ? "test settlement report" : action === "allocate" ? `test allocation note from ${r.terms.recipient}` : "simulated delivery record" };
   // keep every key of this payment alive together, so none is left behind when the others expire
   await store.set(orderKey(ref), pid, demoTtl(orderKey(ref)));
   if (r.provider === "simulated") await updateSim(ref, () => {});

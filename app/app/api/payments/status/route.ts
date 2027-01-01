@@ -7,6 +7,6 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const on = paymentsEnabled();
   // R03: whether the settlement simulation can be chosen here, and why not
-  const sim = on ? await simStatus().catch(() => ({ available: false, reason: "The settlement simulation could not be checked.", partner: "" })) : null;
+  const sim = on ? await simStatus().catch(() => ({ available: false, reason: "Sending to the vault could not be checked.", partner: "" })) : null;
   return Response.json({ enabled: on, campaigns: on ? CARD_CAMPAIGNS : [], provider: on ? cardProviderInfo().name : null, providerNote: on ? cardProviderInfo().note : null, settlementSim: sim });
 }

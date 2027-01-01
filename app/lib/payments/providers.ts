@@ -86,7 +86,7 @@ const simulated: Provider = {
   },
   async getOrder(reference) {
     const o = await readSim(reference);
-    if (!o) throw new Error("No such simulated order.");
+    if (!o) throw new Error("No such test order.");
     return { outlet: o.outlet, reference: o.reference, action: o.action, amountFils: o.amountFils, currency: o.currency, state: simState(o, Math.floor(Date.now() / 1000)), refundedFils: o.refundedFils, chargeback: o.chargeback };
   },
 };
@@ -107,7 +107,7 @@ export function cardProviderInfo(): { name: ProviderName; note: string } {
   if (process.env.NGENIUS_API_KEY && process.env.NGENIUS_OUTLET_REF) return { name: "ngenius", note: "N-Genius" };
   const tap = tapConfig();
   if (tap.key) return { name: "tap", note: "Tap test mode" };
-  return { name: "simulated", note: tap.problem === "not set" ? "simulation (no provider connected)" : `simulation (Tap key ${tap.problem})` };
+  return { name: "simulated", note: tap.problem === "not set" ? "built-in test page (no provider connected)" : `built-in test page (Tap key ${tap.problem})` };
 }
 /** The provider a stored payment was made with: a simulated payment is never read from N-Genius. */
 export function providerFor(name: ProviderName): Provider {
