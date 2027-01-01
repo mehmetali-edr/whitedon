@@ -4,13 +4,14 @@ import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { nextFor } from "@/lib/payments/next";
 import { SharePanel } from "@/components/ShareTrack";
+import PracticeMatch from "@/components/PracticeMatch";
 import { filsText, joinAmounts, methodName, type Method, type PayEvent, type PayState, type Step, type Terms } from "@/lib/payments/model";
 
 type View = {
   id: string; provider: "ngenius" | "simulated" | "tap"; method: Method; resumeUrl: string | null; state: PayState; review?: string; reason?: string; receiptNo?: string; paidAt?: number; terms: Terms;
   amounts: { gross: number; refunded: number; kept: number; fee: number; net: number };
   steps: { key: string; title: string; done: Step | null; waiting: string }[];
-  events: PayEvent[]; createdAt: number; testControls: boolean; refundControls?: boolean; checkError?: string;
+  events: PayEvent[]; createdAt: number; testControls: boolean; refundControls?: boolean; checkError?: string; mine?: boolean;
 };
 
 const STATE: Record<PayState, string> = {
@@ -110,7 +111,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
               <tr><td><b>To the charity</b></td><td style={{ textAlign: "right" }}><b>{filsText(paidOk ? a.net : 0)}</b></td></tr>
             </tbody>
           </table>
-          <div className="note">Not a Solana donation: it is not in the campaign&apos;s vault or its totals on Solana, and it is not linked to a zakat period in a zakat wallet.</div>
+          <div className="note">Not a Solana donation: it is not in the campaign&apos;s vault or its totals on Solana, and it is not linked to a zakat period unless you count it toward your practice period below.</div>
         </aside>
       </div>
       {v.receiptNo && (
@@ -120,6 +121,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => print()}>Print or save as PDF</button>
         </section>
       )}
+      {v.mine && v.terms.purpose === "zakat" && <PracticeMatch id={v.id} completed={v.state === "succeeded"} />}
       {paidOk && origin && (
         <section className="card pad grid" style={{ gap: 10, marginTop: 16 }}>
           <div className="row between"><h2 style={{ fontSize: 19 }}>Share or keep this page</h2><span className="chip warn">Test</span></div>

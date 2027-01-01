@@ -9,6 +9,7 @@
 // (DirectClass: it carried no zakat-wallet memo). Unchecked or unclear gifts are "needs review".
 import type { DonationView } from "./chain";
 import type { ZakatReceipt } from "./hawl";
+import type { GuestMatch } from "./zakatLink";
 
 export type RowStatus = "verified" | "review" | "declared" | "demo" | "pending";
 /** What the server found in the transaction of a zakat gift that no receipt names:
@@ -17,10 +18,12 @@ export type RowStatus = "verified" | "review" | "declared" | "demo" | "pending";
  *  other = a zakat-wallet payment made for someone else. */
 export type DirectClass = "page" | "demo" | "pending" | "other";
 export type StatementRow = {
-  year: number; at: number; campaign: number; amount: number; via: "wallet" | "page" | "declared";
+  year: number; at: number; campaign: number; amount: number; via: "wallet" | "page" | "declared" | "guest";
   status: RowStatus; tx?: string; donation?: string; receiptYear?: number; track?: string; note?: string;
   /** refunded to the donor when the campaign closed (kept visible, taken out of the net total) */
   refunded?: number;
+  /** what the giver said it was for: counted toward a period, a separate payment, or a separate payment for someone else */
+  link?: "period" | "separate" | "separate-other" | "correction";
   /** the rates stored with the receipt, if any (never today's rate) */
   fx?: { rates: Partial<Record<string, number>>; date: string; source: string };
 };
@@ -53,9 +56,10 @@ export function statementRows(receipts: ZakatReceipt[], donations: DonationView[
       const demo = mode === "personal" && !!r.demo;
       rows.push({
         year: yearOf(r.at), at: r.at, campaign: s.campaign, amount: s.amount, via: r.declared ? "declared" : "wallet",
-        status: demo ? "demo" : r.declared ? "declared" : s.donation ? "verified" : "review",
+        status: demo ? "demo" : r.review ? "review" : r.declared ? "declared" : s.donation ? "verified" : "review",
+        link: r.once ? (r.onBehalf ? "separate-other" : "separate") : r.period ? "period" : undefined,
         tx: r.tx || undefined, donation: s.donation, receiptYear: r.year, track: s.donation ? `/track/${s.donation}` : undefined, refunded: s.donation ? refundOf.get(s.donation) : undefined,
-        note: demo ? "demo payment in test money: not counted" : r.declared ? "declared by you, paid outside WhiteDon" : s.donation ? undefined : "older receipt without a donation record id: check it on Solana",
+        note: demo ? "demo payment in test money: not counted" : r.review ? r.review : r.declared ? "declared by you, paid outside WhiteDon" : s.donation ? undefined : "older receipt without a donation record id: check it on Solana",
         ...(r.fx ? { fx: r.fx } : {}),
       });
     }
@@ -72,9 +76,22 @@ export function statementRows(receipts: ZakatReceipt[], donations: DonationView[
       : cls !== "page" ? ["review", directClass ? "not checked yet: kept out of the total" : "could not be checked right now: kept out of the total"]
       : maybe ? ["review", "may be part of an older receipt above"]
       : ["verified", undefined];
-    rows.push({ year: yearOf(d.time), at: d.time, campaign: d.campaign, amount: d.amount, via: "page", status, donation: d.pda, track: `/track/${d.pda}`, refunded: d.refund?.amount, note });
+    rows.push({ year: yearOf(d.time), at: d.time, campaign: d.campaign, amount: d.amount, via: "page", status, link: "separate", donation: d.pda, track: `/track/${d.pda}`, refunded: d.refund?.amount, note });
   }
   return rows.sort((a, b) => b.at - a.at);
+}
+
+/**
+ * The practice (demo) statement only: guest AED test payments counted toward the practice period, and
+ * their corrections (refunds, chargebacks) as rows of their own, never overwriting the payment's row.
+ */
+export function guestRows(ms: GuestMatch[], campaignOf: (m: GuestMatch) => number = (m) => m.campaign ?? 0): StatementRow[] {
+  const rows: StatementRow[] = [];
+  for (const m of ms) {
+    rows.push({ year: yearOf(m.at), at: m.at, campaign: campaignOf(m), amount: m.usdCents / 100, via: "guest", status: "verified", link: "period", track: `/pay-card/${m.payment}`, note: `card or Aani test payment of AED ${(m.aedFils / 100).toFixed(2)} at ${m.peg}, counted toward the practice period` });
+    for (const c of m.corrections) rows.push({ year: yearOf(c.at), at: c.at, campaign: campaignOf(m), amount: -c.usdCents / 100, via: "guest", status: "verified", link: "correction", track: `/pay-card/${m.payment}`, note: c.kind === "chargeback" ? "correction: chargeback, put back on the practice period" : c.kind === "refund" ? "correction: refunded in full, put back on the practice period" : "correction: partly refunded, put back on the practice period" });
+  }
+  return rows;
 }
 
 /** The zakat gifts of this wallet that no receipt names: the server checks their transactions. */

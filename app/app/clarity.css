@@ -114,3 +114,7 @@ button.giving-calculator,.zw-actions button.zw-card { padding:0; background:none
 @media(max-width:760px) {
  .checkout-grid { grid-template-columns:minmax(0,1fr) }
 }
+/* R02: the review on /zakat/pay lists several lines; only the amount line stands out */
+.pay-summary.link-summary div:nth-last-child(2) { border-top:0; padding-top:0; font-size:inherit; color:inherit }
+.pay-summary.link-summary > div:last-child { border-top:1px solid var(--line); padding-top:12px }
+.pay-summary.link-summary > div > span:last-child { text-align:right }

@@ -92,7 +92,7 @@ The payment page always shows a "Next:" line with one button (`lib/payments/next
 - A state never goes back: a late "pending" after "succeeded" is ignored.
 - Each update runs under the record's lock (`update()` in `lib/store.ts`), so one payment gets one record and one receipt number.
 
-**What a card payment is not.** It is never shown as a Solana donation. It has no signature, is not in the vault and is not in the on-chain totals. It is not linked to a zakat period in the zakat wallet, and the pages say so. The record is a "test payment record", not the charity's official receipt.
+**What a card payment is not.** It is never shown as a Solana donation. It has no signature, is not in the vault and is not in the on-chain totals. It is not linked to a zakat period in the zakat wallet unless the browser that made it counts it toward the practice period (see below), and the pages say so. The record is a "test payment record", not the charity's official receipt.
 
 ## Data
 
@@ -165,3 +165,20 @@ The N-Genius calls are in `lib/payments/providers.ts` (token, create order, read
 **Texts that must stay:** the **Test** label on every payment screen; "No real money"; "Test payment on Tap's test page. No real money. Use a test card, never your own card"; "Not a Solana donation: it is not in the campaign's vault or its totals on Solana…"; "This is not the charity's official receipt"; the example-fee note; no Tap logo and no claim of partnership or approval.
 
 **When Tap cannot make the order** (unreachable, timed out, refused): no Tap charge exists, so the confirmed quote is released and the page offers "Use the simulated card instead" for the same amount. It is never chosen automatically. A pending Tap payment also offers "Use the simulated card instead (new order)" (`/pay-card?sim=1`). The tested card list holds only the card Tap approved in AED with the shared test key (Mastercard 5123 4500 0000 0008, 01/39, CVV 100) and the decline example; Tap's Visa 4508 7500 1574 1019 was declined with code 515 and is left out. The floating assistant is hidden on `/pay-card` pages.
+
+## Counting a test payment toward the practice period
+
+Branch `zakat-period-link`. A completed zakat payment by card or Aani stays separate until two things are proven together:
+
+1. **This browser made it:** the httpOnly owner cookie, which reaches only `/api/payments/*`.
+2. **The signed-in wallet holds the period:** its session, plus a wallet signature over the match record.
+
+Then `POST /api/payments/[id]/zakat-match` stores one match record: the payment to exactly one wallet, person (track) and period. The record holds the AED amount, the USD amount and the fixed peg (3.6725). The receipt itself is not changed.
+
+**Test money.** It reduces only the practice (demo) period. A personal period is refused, and the page says so.
+
+**Once per payment.** Two requests at the same time make one match. A second period, person or wallet is refused.
+
+**Corrections.** A partial refund, a full refund or a chargeback appends a correction, once per event. The correction puts back the right part of what is left, and nothing is overwritten or deleted.
+
+**Where it is stored.** Keys `<GUEST_STORE_PREFIX>zmatch:<payment>` and `zmatch-idx:<wallet>:demo`, with the same 90-day expiry as the payment. Code: `lib/zakatLink.ts` (rules) and `lib/zakatLinkServer.ts`.

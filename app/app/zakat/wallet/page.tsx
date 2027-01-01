@@ -45,7 +45,8 @@ const MADHHAB: { key: Madhhab; name: string; rule: string }[] = [
   { key: "hanbali", name: "Hanbali", rule: "Like Shafi'i: falling below nisab during the year stops the hawl." },
 ];
 type Sums = { estimate: number; verified: number; declared: number; remaining: number };
-type View = ZakatState & { hawlSecs: number; secondsLeft: number | null; complete: boolean; period: Sums; history?: (Sums & { n: number; period: string; startedAt: number; closedAt?: number; current: boolean; demo: boolean })[] };
+/** guest: card or Aani test payments counted toward the practice period (R02), with their corrections */
+type View = ZakatState & { guest?: { paidCents: number; correctedCents: number; netCents: number }; hawlSecs: number; secondsLeft: number | null; complete: boolean; period: Sums; history?: (Sums & { n: number; period: string; startedAt: number; closedAt?: number; current: boolean; demo: boolean })[] };
 
 async function api<T>(body: object): Promise<T> {
   const r = await fetch("/api/zakat", { method: "POST", body: JSON.stringify(body) });
@@ -179,7 +180,7 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
   // this period: the estimate, what was paid (verified through WhiteDon, or declared), what is left
   const [reviews, setReviews] = useState<Review[]>([]);
   useEffect(() => { fetch("/api/zakat-review", { cache: "no-store" }).then((r) => r.json()).then((j) => setReviews(j.reviews ?? [])).catch(() => {}); }, []);
-  const paidPeriod = (v?.period.verified ?? 0) + (v?.period.declared ?? 0);
+  const paidPeriod = (v?.period.verified ?? 0) + (v?.period.declared ?? 0) + (v?.guest?.netCents ?? 0) / 100;
   // once a payment or declaration is recorded, the period keeps the estimate it was made with:
   // paying from the wallet lowers its balance, and that must not move what was due
   const fixed = (v?.period.estimate ?? 0) > 0 ? v!.period.estimate : null;
@@ -465,6 +466,7 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
                 <div className="kpis">
                   <div><span className="note">Paid this period · verified on Solana</span><b>{usd(v.period.verified, 2)}</b></div>
                   <div><span className="note">Declared · paid outside WhiteDon</span><b>{usd(v.period.declared, 2)}</b></div>
+                  {v.guest && <div><span className="note">Card or Aani test payments · practice only{v.guest.correctedCents ? ` · ${usd(v.guest.correctedCents / 100, 2)} put back by refunds` : ""}</span><b>{usd(v.guest.netCents / 100, 2)}</b></div>}
                   <div><span className="note">Left to pay</span><b style={{ color: remaining ? "var(--brand)" : undefined }}>{usd(remaining, 2)}</b></div>
                 </div>
               )}
@@ -660,7 +662,8 @@ function PersonWallet({ panel, setPanel, person, personHash: ph, name, demoTrack
             {v?.receipts.slice().reverse().map((r) => (
               <div key={r.tx} className="li">
                 <div>
-                  <b>Period {r.year}: {usd(r.zakat, 2)} zakat</b>{r.sadaqah ? ` + ${usd(r.sadaqah, 2)} sadaqah` : ""} <span className={"chip " + (r.declared ? "" : r.splits.every((x) => x.donation) ? "ok" : "")}>{r.declared ? "declared" : r.splits.every((x) => x.donation) ? "verified" : "needs review"}</span>{r.demo && <span className="chip warn">demo</span>}
+                  <b>{r.once ? "Separate payment" : r.review ? "Not counted" : `Period ${r.year}`}: {usd(r.zakat, 2)} zakat</b>{r.sadaqah ? ` + ${usd(r.sadaqah, 2)} sadaqah` : ""} <span className={"chip " + (r.declared || r.review ? "" : r.splits.every((x) => x.donation) ? "ok" : "")}>{r.review ? "needs review" : r.declared ? "declared" : r.splits.every((x) => x.donation) ? "verified" : "needs review"}</span>{r.demo && <span className="chip warn">demo</span>}
+                  {(r.once || r.review) && <div className="note">{r.review ?? "made on the one-time page for this person: it does not change any period"}</div>}
                   <div className="note">{r.declared ? `paid outside WhiteDon${r.note ? " · " + r.note : ""}` : `${r.splits.length} campaign${r.splits.length === 1 ? "" : "s"}`} · {MADHHAB.find((m) => m.key === r.madhhab)?.name}{r.onBehalf ? ` · on behalf of ${name} (your statement of permission)` : ""} · <a className="x" href={explorer("tx", r.tx)} target="_blank" rel="noreferrer">tx ↗</a></div>
                 </div>
                 <button className="linkish x note" onClick={async () => {
